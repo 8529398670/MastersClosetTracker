@@ -14,7 +14,7 @@
 
 app:
   title: "Masters Closet"
-  tagline: "Sign in with a login link."
+  tagline: ""
   # Shown to an account with the viewer role, above every screen.
   view_only_badge: "View only"
   view_only_body: "You can look at everything here, but not change anything."

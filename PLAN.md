@@ -120,6 +120,8 @@ Each phase ends with something that works and can be checked. A phase starts whe
 
 ### Phase 1: E2EEDB updates
 
+**Status:** done 2026-12-19.
+
 These are additive, so existing E2EEDB users see no change. They ship from the E2EEDB repository with their own tests.
 
 | Update | Why it is needed |
@@ -137,6 +139,8 @@ Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/b
 **Done when:** `go test ./...` and `scripts/check_crypto.js` pass, the Documents screen still works, and the release is healthy on the server.
 
 ### Phase 2: Scaffold and staging
+
+**Status:** scaffolded, and running on the deployment server since 2026-12-19, rebuilding on each push. Left: the staging https address, the staging E2EEDB account, and a sign-in from a real laptop.
 
 - Scaffold "Masters Closet" from the `go-webserver` template with all features on and the template's optional tests off. The closet's own checks in this plan are still written.
 - Use the module path `github.com/8529398670/MastersClosetTracker`, the repository this will replace.
