@@ -25,6 +25,8 @@ data/
 !/server/
 /manage
 !/manage/
+/masters-closet
+/masters-closet.exe
 /projectportal
 /projectportal.exe
 dist/
@@ -72,3 +74,8 @@ $RECYCLE.BIN/
 .#*
 \#*\#
 *.sublime-workspace
+
+# Private planning notes, and the import tool's working folder (real data).
+*.private.md
+/tools/import/work/
+*.jsonl.gz

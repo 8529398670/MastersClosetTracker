@@ -1,0 +1,11 @@
+# Written by the skill that scaffolded this app; `webserver-upgrade` reads and
+# updates it. Commit it: it is how an update knows where this app started.
+skill: go-webserver
+commit: 3a28c7fce2acdff58b015efbd7f911e9d2c57b20
+project_name: "Masters Closet"
+slug: masters-closet
+module_path: github.com/8529398670/MastersClosetTracker
+port: 26870
+features: [files, api_keys, mcp, webhooks, invite_links, passwords, two_factor, metrics, backups]
+pruned: []
+tests: false

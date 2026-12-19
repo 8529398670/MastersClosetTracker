@@ -1,0 +1,509 @@
+{
+ "cases": [
+  {
+   "function": "setting",
+   "name": "max_family_size = 10 (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": "10"
+   },
+   "want": {
+    "ok": true,
+    "value": 10
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size =  10  (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": " 10 "
+   },
+   "want": {
+    "ok": true,
+    "value": 10
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = 10 (float64)",
+   "input": {
+    "path": "max_family_size",
+    "value": 10
+   },
+   "want": {
+    "ok": true,
+    "value": 10
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = 10.0 (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": "10.0"
+   },
+   "want": {
+    "ok": true,
+    "value": 10
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = 10.5 (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": "10.5"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = 51 (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": "51"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = -1 (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": "-1"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size =  (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": ""
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = ten (string)",
+   "input": {
+    "path": "max_family_size",
+    "value": "ten"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = <nil> (<nil>)",
+   "input": {
+    "path": "max_family_size",
+    "value": null
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "max_family_size = true (bool)",
+   "input": {
+    "path": "max_family_size",
+    "value": true
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "check_in_cooloff_days = 0 (string)",
+   "input": {
+    "path": "check_in_cooloff_days",
+    "value": "0"
+   },
+   "want": {
+    "ok": true,
+    "value": 0
+   }
+  },
+  {
+   "function": "setting",
+   "name": "check_in_cooloff_days = 365 (string)",
+   "input": {
+    "path": "check_in_cooloff_days",
+    "value": "365"
+   },
+   "want": {
+    "ok": true,
+    "value": 365
+   }
+  },
+  {
+   "function": "setting",
+   "name": "check_in_cooloff_days = 366 (string)",
+   "input": {
+    "path": "check_in_cooloff_days",
+    "value": "366"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "similarity_threshold = 0 (string)",
+   "input": {
+    "path": "similarity_threshold",
+    "value": "0"
+   },
+   "want": {
+    "ok": true,
+    "value": 0
+   }
+  },
+  {
+   "function": "setting",
+   "name": "similarity_threshold = 10 (string)",
+   "input": {
+    "path": "similarity_threshold",
+    "value": "10"
+   },
+   "want": {
+    "ok": true,
+    "value": 10
+   }
+  },
+  {
+   "function": "setting",
+   "name": "similarity_threshold = 11 (string)",
+   "input": {
+    "path": "similarity_threshold",
+    "value": "11"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "auto_verify_zipcode = 12345 (string)",
+   "input": {
+    "path": "auto_verify_zipcode",
+    "value": "12345"
+   },
+   "want": {
+    "ok": true,
+    "value": "12345"
+   }
+  },
+  {
+   "function": "setting",
+   "name": "auto_verify_zipcode =  (string)",
+   "input": {
+    "path": "auto_verify_zipcode",
+    "value": ""
+   },
+   "want": {
+    "ok": true,
+    "value": ""
+   }
+  },
+  {
+   "function": "setting",
+   "name": "auto_verify_zipcode = 1234 (string)",
+   "input": {
+    "path": "auto_verify_zipcode",
+    "value": "1234"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "auto_verify_zipcode = 12345-6789 (string)",
+   "input": {
+    "path": "auto_verify_zipcode",
+    "value": "12345-6789"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "auto_verify_zipcode = 12345 (float64)",
+   "input": {
+    "path": "auto_verify_zipcode",
+    "value": 12345
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "time_zone = America/New_York (string)",
+   "input": {
+    "path": "time_zone",
+    "value": "America/New_York"
+   },
+   "want": {
+    "ok": true,
+    "value": "America/New_York"
+   }
+  },
+  {
+   "function": "setting",
+   "name": "time_zone = UTC (string)",
+   "input": {
+    "path": "time_zone",
+    "value": "UTC"
+   },
+   "want": {
+    "ok": true,
+    "value": "UTC"
+   }
+  },
+  {
+   "function": "setting",
+   "name": "time_zone = Nowhere/City (string)",
+   "input": {
+    "path": "time_zone",
+    "value": "Nowhere/City"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "time_zone =  (string)",
+   "input": {
+    "path": "time_zone",
+    "value": ""
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ical_url = https://example.com/calendar.ics (string)",
+   "input": {
+    "path": "ical_url",
+    "value": "https://example.com/calendar.ics"
+   },
+   "want": {
+    "ok": true,
+    "value": "https://example.com/calendar.ics"
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ical_url =  (string)",
+   "input": {
+    "path": "ical_url",
+    "value": ""
+   },
+   "want": {
+    "ok": true,
+    "value": ""
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ical_url = example.com (string)",
+   "input": {
+    "path": "ical_url",
+    "value": "example.com"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ical_url = https://example.com/a b (string)",
+   "input": {
+    "path": "ical_url",
+    "value": "https://example.com/a b"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ticket.handoff_qr = true (bool)",
+   "input": {
+    "path": "ticket.handoff_qr",
+    "value": true
+   },
+   "want": {
+    "ok": true,
+    "value": true
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ticket.handoff_qr = true (string)",
+   "input": {
+    "path": "ticket.handoff_qr",
+    "value": "true"
+   },
+   "want": {
+    "ok": true,
+    "value": true
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ticket.handoff_qr = 1 (string)",
+   "input": {
+    "path": "ticket.handoff_qr",
+    "value": "1"
+   },
+   "want": {
+    "ok": true,
+    "value": true
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ticket.handoff_qr = f (string)",
+   "input": {
+    "path": "ticket.handoff_qr",
+    "value": "f"
+   },
+   "want": {
+    "ok": true,
+    "value": false
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ticket.handoff_qr = yes (string)",
+   "input": {
+    "path": "ticket.handoff_qr",
+    "value": "yes"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "ticket.handoff_qr = 1 (float64)",
+   "input": {
+    "path": "ticket.handoff_qr",
+    "value": 1
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "printer.page_width = 4 (string)",
+   "input": {
+    "path": "printer.page_width",
+    "value": "4"
+   },
+   "want": {
+    "ok": true,
+    "value": 4
+   }
+  },
+  {
+   "function": "setting",
+   "name": "printer.page_width = 4.25 (string)",
+   "input": {
+    "path": "printer.page_width",
+    "value": "4.25"
+   },
+   "want": {
+    "ok": true,
+    "value": 4.25
+   }
+  },
+  {
+   "function": "setting",
+   "name": "printer.page_width = 0.5 (string)",
+   "input": {
+    "path": "printer.page_width",
+    "value": "0.5"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "printer.page_width = 21 (string)",
+   "input": {
+    "path": "printer.page_width",
+    "value": "21"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "printer.page_width = wide (string)",
+   "input": {
+    "path": "printer.page_width",
+    "value": "wide"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  },
+  {
+   "function": "setting",
+   "name": "not.a.setting = 1 (string)",
+   "input": {
+    "path": "not.a.setting",
+    "value": "1"
+   },
+   "want": {
+    "ok": false,
+    "value": null
+   }
+  }
+ ],
+ "generated_by": "tools/testcases"
+}

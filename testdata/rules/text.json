@@ -1,0 +1,481 @@
+{
+ "cases": [
+  {
+   "function": "fold",
+   "name": "",
+   "input": "",
+   "want": ""
+  },
+  {
+   "function": "fold",
+   "name": "José",
+   "input": "José",
+   "want": "jose"
+  },
+  {
+   "function": "fold",
+   "name": "ZOË",
+   "input": "ZOË",
+   "want": "zoe"
+  },
+  {
+   "function": "fold",
+   "name": "Nguyễn",
+   "input": "Nguyễn",
+   "want": "nguyen"
+  },
+  {
+   "function": "fold",
+   "name": "Łukasz",
+   "input": "Łukasz",
+   "want": "łukasz"
+  },
+  {
+   "function": "fold",
+   "name": "Straße",
+   "input": "Straße",
+   "want": "straße"
+  },
+  {
+   "function": "fold",
+   "name": "İpek",
+   "input": "İpek",
+   "want": "ipek"
+  },
+  {
+   "function": "fold",
+   "name": "O'Brien",
+   "input": "O'Brien",
+   "want": "o'brien"
+  },
+  {
+   "function": "fold",
+   "name": "李雷",
+   "input": "李雷",
+   "want": "李雷"
+  },
+  {
+   "function": "fold",
+   "name": "أحمد",
+   "input": "أحمد",
+   "want": "احمد"
+  },
+  {
+   "function": "fold",
+   "name": "ÅSA",
+   "input": "ÅSA",
+   "want": "asa"
+  },
+  {
+   "function": "fold",
+   "name": "é",
+   "input": "é",
+   "want": "e"
+  },
+  {
+   "function": "levenshtein",
+   "name": "/",
+   "input": [
+    "",
+    ""
+   ],
+   "want": 0
+  },
+  {
+   "function": "levenshtein",
+   "name": "/abc",
+   "input": [
+    "",
+    "abc"
+   ],
+   "want": 3
+  },
+  {
+   "function": "levenshtein",
+   "name": "ana/ana",
+   "input": [
+    "ana",
+    "ana"
+   ],
+   "want": 0
+  },
+  {
+   "function": "levenshtein",
+   "name": "pearson/pearsen",
+   "input": [
+    "pearson",
+    "pearsen"
+   ],
+   "want": 1
+  },
+  {
+   "function": "levenshtein",
+   "name": "maria/mariah",
+   "input": [
+    "maria",
+    "mariah"
+   ],
+   "want": 1
+  },
+  {
+   "function": "levenshtein",
+   "name": "ab/ba",
+   "input": [
+    "ab",
+    "ba"
+   ],
+   "want": 2
+  },
+  {
+   "function": "levenshtein",
+   "name": "josé/jose",
+   "input": [
+    "josé",
+    "jose"
+   ],
+   "want": 1
+  },
+  {
+   "function": "levenshtein",
+   "name": "李雷/李梅",
+   "input": [
+    "李雷",
+    "李梅"
+   ],
+   "want": 1
+  },
+  {
+   "function": "levenshtein",
+   "name": "kitten/sitting",
+   "input": [
+    "kitten",
+    "sitting"
+   ],
+   "want": 3
+  },
+  {
+   "function": "names",
+   "name": "ana LOPEZ",
+   "input": [
+    "ana",
+    "",
+    "LOPEZ"
+   ],
+   "want": {
+    "first": "Ana",
+    "last": "Lopez",
+    "middle": "",
+    "name": "Ana Lopez",
+    "search_tokens": [
+     "ana",
+     "lopez"
+    ],
+    "username": "Ana-Lopez"
+   }
+  },
+  {
+   "function": "names",
+   "name": "  mary   ann  o'brien",
+   "input": [
+    "  mary   ann ",
+    "j",
+    "o'brien"
+   ],
+   "want": {
+    "first": "Mary Ann",
+    "last": "O'brien",
+    "middle": "J",
+    "name": "Mary Ann J O'brien",
+    "search_tokens": [
+     "mary",
+     "ann",
+     "j",
+     "o",
+     "brien"
+    ],
+    "username": "Mary-Ann-J-O'brien"
+   }
+  },
+  {
+   "function": "names",
+   "name": "JEAN-LUC de la cruz",
+   "input": [
+    "JEAN-LUC",
+    "",
+    "de la cruz"
+   ],
+   "want": {
+    "first": "Jean-Luc",
+    "last": "De La Cruz",
+    "middle": "",
+    "name": "Jean-Luc De La Cruz",
+    "search_tokens": [
+     "jean",
+     "luc",
+     "de",
+     "la",
+     "cruz"
+    ],
+    "username": "Jean-Luc-De-La-Cruz"
+   }
+  },
+  {
+   "function": "names",
+   "name": "josé núñez",
+   "input": [
+    "josé",
+    "ángel",
+    "núñez"
+   ],
+   "want": {
+    "first": "José",
+    "last": "Núñez",
+    "middle": "Ángel",
+    "name": "José Ángel Núñez",
+    "search_tokens": [
+     "jose",
+     "angel",
+     "nunez"
+    ],
+    "username": "José-Ángel-Núñez"
+   }
+  },
+  {
+   "function": "names",
+   "name": " solo",
+   "input": [
+    "",
+    "",
+    "solo"
+   ],
+   "want": {
+    "first": "",
+    "last": "Solo",
+    "middle": "",
+    "name": "Solo",
+    "search_tokens": [
+     "solo"
+    ],
+    "username": "Solo"
+   }
+  },
+  {
+   "function": "names",
+   "name": "李 雷",
+   "input": [
+    "李",
+    "",
+    "雷"
+   ],
+   "want": {
+    "first": "李",
+    "last": "雷",
+    "middle": "",
+    "name": "李 雷",
+    "search_tokens": [
+     "李",
+     "雷"
+    ],
+    "username": "李-雷"
+   }
+  },
+  {
+   "function": "names",
+   "name": "mcdonald van-dyke smith",
+   "input": [
+    "mcdonald",
+    "",
+    "van-dyke smith"
+   ],
+   "want": {
+    "first": "Mcdonald",
+    "last": "Van-Dyke Smith",
+    "middle": "",
+    "name": "Mcdonald Van-Dyke Smith",
+    "search_tokens": [
+     "mcdonald",
+     "van",
+     "dyke",
+     "smith"
+    ],
+    "username": "Mcdonald-Van-Dyke-Smith"
+   }
+  },
+  {
+   "function": "names",
+   "name": "d'angelo st. john",
+   "input": [
+    "d'angelo",
+    "",
+    "st. john"
+   ],
+   "want": {
+    "first": "D'angelo",
+    "last": "St. John",
+    "middle": "",
+    "name": "D'angelo St. John",
+    "search_tokens": [
+     "d",
+     "angelo",
+     "st",
+     "john"
+    ],
+    "username": "D'angelo-St.-John"
+   }
+  },
+  {
+   "function": "derived_barcode",
+   "name": "family-1",
+   "input": {
+    "id": "family-1",
+    "taken": []
+   },
+   "want": "9113360939"
+  },
+  {
+   "function": "derived_barcode",
+   "name": "family-1 taken once",
+   "input": {
+    "id": "family-1",
+    "taken": [
+     "9113360939"
+    ]
+   },
+   "want": "9667093451"
+  },
+  {
+   "function": "derived_barcode",
+   "name": "family-2",
+   "input": {
+    "id": "family-2",
+    "taken": []
+   },
+   "want": "9633608881"
+  },
+  {
+   "function": "derived_barcode",
+   "name": "family-2 taken once",
+   "input": {
+    "id": "family-2",
+    "taken": [
+     "9633608881"
+    ]
+   },
+   "want": "9951826636"
+  },
+  {
+   "function": "derived_barcode",
+   "name": "00000000-0000-4000-8000-000000000001",
+   "input": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "taken": []
+   },
+   "want": "9760539293"
+  },
+  {
+   "function": "derived_barcode",
+   "name": "00000000-0000-4000-8000-000000000001 taken once",
+   "input": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "taken": [
+     "9760539293"
+    ]
+   },
+   "want": "9661841990"
+  },
+  {
+   "function": "day_label",
+   "name": "2026-06-27",
+   "input": "2026-06-27",
+   "want": "27JUN2026"
+  },
+  {
+   "function": "day_label",
+   "name": "2024-02-29",
+   "input": "2024-02-29",
+   "want": "29FEB2024"
+  },
+  {
+   "function": "day_label",
+   "name": "2026-01-01",
+   "input": "2026-01-01",
+   "want": "01JAN2026"
+  },
+  {
+   "function": "day_label",
+   "name": "not a day",
+   "input": "not a day",
+   "want": "not a day"
+  },
+  {
+   "function": "day_label",
+   "name": "",
+   "input": "",
+   "want": ""
+  },
+  {
+   "function": "parse_day",
+   "name": "27JUN2026",
+   "input": "27JUN2026",
+   "want": {
+    "day": "2026-06-27",
+    "ok": true
+   }
+  },
+  {
+   "function": "parse_day",
+   "name": "27Jun2026",
+   "input": "27Jun2026",
+   "want": {
+    "day": "2026-06-27",
+    "ok": true
+   }
+  },
+  {
+   "function": "parse_day",
+   "name": " 2026-06-27 ",
+   "input": " 2026-06-27 ",
+   "want": {
+    "day": "2026-06-27",
+    "ok": true
+   }
+  },
+  {
+   "function": "parse_day",
+   "name": "31FEB2026",
+   "input": "31FEB2026",
+   "want": {
+    "day": "",
+    "ok": false
+   }
+  },
+  {
+   "function": "parse_day",
+   "name": "1JUN2026",
+   "input": "1JUN2026",
+   "want": {
+    "day": "",
+    "ok": false
+   }
+  },
+  {
+   "function": "parse_day",
+   "name": "june",
+   "input": "june",
+   "want": {
+    "day": "",
+    "ok": false
+   }
+  },
+  {
+   "function": "parse_day",
+   "name": "",
+   "input": "",
+   "want": {
+    "day": "",
+    "ok": false
+   }
+  }
+ ],
+ "generated_by": "tools/testcases"
+}

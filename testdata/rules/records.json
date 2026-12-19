@@ -1,0 +1,4056 @@
+{
+ "cases": [
+  {
+   "function": "normalize",
+   "name": "empty",
+   "input": {
+    "verified": false,
+    "barcodes": null,
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 0,
+    "family_members": null,
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   },
+   "want": {
+    "verified": false,
+    "barcodes": [],
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 1,
+    "family_members": null,
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "normalize",
+   "name": "spaces and case",
+   "input": {
+    "verified": false,
+    "barcodes": null,
+    "email_address": " ana@example.com ",
+    "phone_number": " 555-0100 ",
+    "identity": {
+     "first_name": " ana  maria ",
+     "last_name": "LOPEZ",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": " 12345 "
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 0,
+    "family_members": null,
+    "language": " ES ",
+    "created_at": "0001-01-01T00:00:00Z"
+   },
+   "want": {
+    "verified": false,
+    "barcodes": [],
+    "email_address": "ana@example.com",
+    "phone_number": "555-0100",
+    "identity": {
+     "first_name": "Ana Maria",
+     "last_name": "Lopez",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": "12345"
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 1,
+    "family_members": null,
+    "language": "es",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "normalize",
+   "name": "barcodes trimmed and deduplicated",
+   "input": {
+    "verified": false,
+    "barcodes": [
+     " 100 ",
+     "",
+     "100",
+     "200",
+     "200 "
+    ],
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 0,
+    "family_members": null,
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   },
+   "want": {
+    "verified": false,
+    "barcodes": [
+     "100",
+     "200"
+    ],
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 1,
+    "family_members": null,
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "normalize",
+   "name": "size raised to the people listed",
+   "input": {
+    "verified": false,
+    "barcodes": null,
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 1,
+    "family_members": [
+     {
+      "first_name": "Child1",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 1,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child2",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 2,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child3",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 3,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     }
+    ],
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   },
+   "want": {
+    "verified": false,
+    "barcodes": [],
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 4,
+    "family_members": [
+     {
+      "first_name": "Child1",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 1,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child2",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 2,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child3",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 3,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     }
+    ],
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "normalize",
+   "name": "larger size kept",
+   "input": {
+    "verified": false,
+    "barcodes": null,
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 9,
+    "family_members": [
+     {
+      "first_name": "Child1",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 1,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child2",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 2,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child3",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 3,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     }
+    ],
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   },
+   "want": {
+    "verified": false,
+    "barcodes": [],
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 9,
+    "family_members": [
+     {
+      "first_name": "Child1",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 1,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child2",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 2,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     {
+      "first_name": "Child3",
+      "last_name": "Sample",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 3,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     }
+    ],
+    "language": "",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 12, max 0, existing 0",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 13,
+     "family_members": [
+      {
+       "first_name": "Child1",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 1,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child2",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 2,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child3",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 3,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child4",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 4,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child5",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 5,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child6",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 6,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child7",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 7,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child8",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 8,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child9",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 9,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child10",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 10,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child11",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 11,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child12",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 12,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      }
+     ],
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 0,
+    "max": 0
+   },
+   "want": {
+    "family_size": 13,
+    "members": 12
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 12, max 10, existing 0",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 13,
+     "family_members": [
+      {
+       "first_name": "Child1",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 1,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child2",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 2,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child3",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 3,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child4",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 4,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child5",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 5,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child6",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 6,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child7",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 7,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child8",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 8,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child9",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 9,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child10",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 10,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child11",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 11,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child12",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 12,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      }
+     ],
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 0,
+    "max": 10
+   },
+   "want": {
+    "family_size": 10,
+    "members": 9
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 9, max 10, existing 0",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 10,
+     "family_members": [
+      {
+       "first_name": "Child1",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 1,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child2",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 2,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child3",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 3,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child4",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 4,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child5",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 5,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child6",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 6,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child7",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 7,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child8",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 8,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child9",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 9,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      }
+     ],
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 0,
+    "max": 10
+   },
+   "want": {
+    "family_size": 10,
+    "members": 9
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 12, max 10, existing 12",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 13,
+     "family_members": [
+      {
+       "first_name": "Child1",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 1,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child2",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 2,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child3",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 3,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child4",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 4,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child5",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 5,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child6",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 6,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child7",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 7,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child8",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 8,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child9",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 9,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child10",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 10,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child11",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 11,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child12",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 12,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      }
+     ],
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 12,
+    "max": 10
+   },
+   "want": {
+    "family_size": 12,
+    "members": 11
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 14, max 10, existing 12",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 15,
+     "family_members": [
+      {
+       "first_name": "Child1",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 1,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child2",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 2,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child3",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 3,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child4",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 4,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child5",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 5,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child6",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 6,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child7",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 7,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child8",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 8,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child9",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 9,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child10",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 10,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child11",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 11,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child12",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 12,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child13",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 13,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child14",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 14,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      }
+     ],
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 12,
+    "max": 10
+   },
+   "want": {
+    "family_size": 12,
+    "members": 11
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 3, max 1, existing 0",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 4,
+     "family_members": [
+      {
+       "first_name": "Child1",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 1,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child2",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 2,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      },
+      {
+       "first_name": "Child3",
+       "last_name": "Sample",
+       "middle_name": "",
+       "address": {
+        "street_number": "",
+        "street_name": "",
+        "address_two": "",
+        "city": "",
+        "state": "",
+        "zipcode": ""
+       },
+       "date_of_birth": {
+        "month": "",
+        "day": 0,
+        "year": 0
+       },
+       "age": 3,
+       "sex": "",
+       "height": "",
+       "eye_color": "",
+       "spouse": false
+      }
+     ],
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 0,
+    "max": 1
+   },
+   "want": {
+    "family_size": 1,
+    "members": 0
+   }
+  },
+  {
+   "function": "clamp_family",
+   "name": "members 0, max 5, existing 0",
+   "input": {
+    "client": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 1,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "existing_size": 0,
+    "max": 5
+   },
+   "want": {
+    "family_size": 1,
+    "members": 0
+   }
+  },
+  {
+   "function": "auto_verify",
+   "name": "\"12345\" against \"12345\", verified false",
+   "input": {
+    "setting": "12345",
+    "verified": false,
+    "zipcode": "12345"
+   },
+   "want": true
+  },
+  {
+   "function": "auto_verify",
+   "name": "\"99999\" against \"12345\", verified false",
+   "input": {
+    "setting": "12345",
+    "verified": false,
+    "zipcode": "99999"
+   },
+   "want": false
+  },
+  {
+   "function": "auto_verify",
+   "name": "\"99999\" against \"12345\", verified true",
+   "input": {
+    "setting": "12345",
+    "verified": true,
+    "zipcode": "99999"
+   },
+   "want": true
+  },
+  {
+   "function": "auto_verify",
+   "name": "\"\" against \"\", verified false",
+   "input": {
+    "setting": "",
+    "verified": false,
+    "zipcode": ""
+   },
+   "want": false
+  },
+  {
+   "function": "auto_verify",
+   "name": "\"12345-6789\" against \"12345\", verified false",
+   "input": {
+    "setting": "12345",
+    "verified": false,
+    "zipcode": "12345-6789"
+   },
+   "want": false
+  },
+  {
+   "function": "stored_record",
+   "name": "unknown keys kept, derived keys dropped",
+   "input": {
+    "identity": {
+     "first_name": "Ana"
+    },
+    "favorite_color": "blue",
+    "balance": {
+     "shoes": 1
+    },
+    "check_ins": [
+     1
+    ],
+    "uuid": "x"
+   },
+   "want": {
+    "authorized_aliases": null,
+    "barcodes": null,
+    "created_at": "0001-01-01T00:00:00Z",
+    "email_address": "",
+    "family_members": null,
+    "family_size": 0,
+    "favorite_color": "blue",
+    "identity": {
+     "first_name": "Ana",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "language": "",
+    "phone_number": "",
+    "verified": false
+   }
+  },
+  {
+   "function": "stored_record",
+   "name": "spanish flag becomes a language",
+   "input": {
+    "identity": {
+     "first_name": "Ana"
+    },
+    "spanish": true
+   },
+   "want": {
+    "verified": false,
+    "barcodes": null,
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "Ana",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 0,
+    "family_members": null,
+    "language": "es",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "stored_record",
+   "name": "language beats the spanish flag",
+   "input": {
+    "identity": {
+     "first_name": "Ana"
+    },
+    "language": "fr",
+    "spanish": true
+   },
+   "want": {
+    "verified": false,
+    "barcodes": null,
+    "email_address": "",
+    "phone_number": "",
+    "identity": {
+     "first_name": "Ana",
+     "last_name": "",
+     "middle_name": "",
+     "address": {
+      "street_number": "",
+      "street_name": "",
+      "address_two": "",
+      "city": "",
+      "state": "",
+      "zipcode": ""
+     },
+     "date_of_birth": {
+      "month": "",
+      "day": 0,
+      "year": 0
+     },
+     "age": 0,
+     "sex": "",
+     "height": "",
+     "eye_color": "",
+     "spouse": false
+    },
+    "authorized_aliases": null,
+    "family_size": 0,
+    "family_members": null,
+    "language": "fr",
+    "created_at": "0001-01-01T00:00:00Z"
+   }
+  },
+  {
+   "function": "stamp_barcodes",
+   "name": "new record",
+   "input": {
+    "barcodes": [
+     "100"
+    ],
+    "now": "2026-06-27T15:00:00Z",
+    "previous": null
+   },
+   "want": {
+    "100": "2026-06-27T15:00:00Z"
+   }
+  },
+  {
+   "function": "stamp_barcodes",
+   "name": "dated, undated, new and removed",
+   "input": {
+    "barcodes": [
+     "100",
+     "200",
+     "400"
+    ],
+    "now": "2026-06-27T15:00:00Z",
+    "previous": {
+     "verified": false,
+     "barcodes": [
+      "100",
+      "200",
+      "300"
+     ],
+     "barcode_assigned": {
+      "100": "2025-03-01T12:00:00Z"
+     },
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    }
+   },
+   "want": {
+    "100": "2025-03-01T12:00:00Z",
+    "400": "2026-06-27T15:00:00Z"
+   }
+  },
+  {
+   "function": "compare",
+   "name": "identical, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": true,
+    "address": false,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "identical, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": true,
+    "email": true,
+    "phone": true,
+    "address": true,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "accent only, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "Lopez",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": true,
+    "address": false,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "accent only, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "Lopez",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": true,
+    "email": true,
+    "phone": true,
+    "address": true,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "two edits, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "Lopesz",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": true,
+    "address": false,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "two edits, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "Lopesz",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": true,
+    "email": true,
+    "phone": true,
+    "address": true,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "three edits, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "Lopeszzz",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": true,
+    "address": false,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "three edits, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "Lopeszzz",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": false,
+    "email": true,
+    "phone": true,
+    "address": true,
+    "birthday": true,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "nothing in common, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "Robert",
+      "last_name": "Featherstone",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": false,
+    "address": false,
+    "birthday": false,
+    "barcode": false
+   }
+  },
+  {
+   "function": "compare",
+   "name": "nothing in common, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "Robert",
+      "last_name": "Featherstone",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": false,
+    "address": false,
+    "birthday": false,
+    "barcode": false
+   }
+  },
+  {
+   "function": "compare",
+   "name": "barcode only, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "900",
+      "100"
+     ],
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": false,
+    "address": false,
+    "birthday": false,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "barcode only, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "900",
+      "100"
+     ],
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": false,
+    "address": false,
+    "birthday": false,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "both empty fields, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": false,
+    "address": false,
+    "birthday": false,
+    "barcode": false
+   }
+  },
+  {
+   "function": "compare",
+   "name": "both empty fields, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": null,
+     "email_address": "",
+     "phone_number": "",
+     "identity": {
+      "first_name": "",
+      "last_name": "",
+      "middle_name": "",
+      "address": {
+       "street_number": "",
+       "street_name": "",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "",
+       "day": 0,
+       "year": 0
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": false,
+    "address": false,
+    "birthday": false,
+    "barcode": false
+   }
+  },
+  {
+   "function": "compare",
+   "name": "birthday month case differs, threshold 0",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "may",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 0
+   },
+   "want": {
+    "name": false,
+    "email": false,
+    "phone": true,
+    "address": false,
+    "birthday": false,
+    "barcode": true
+   }
+  },
+  {
+   "function": "compare",
+   "name": "birthday month case differs, threshold 3",
+   "input": {
+    "a": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "May",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "b": {
+     "verified": false,
+     "barcodes": [
+      "100"
+     ],
+     "email_address": "ana@example.com",
+     "phone_number": "555-0100",
+     "identity": {
+      "first_name": "Ana",
+      "last_name": "López",
+      "middle_name": "",
+      "address": {
+       "street_number": "12",
+       "street_name": "Oak St",
+       "address_two": "",
+       "city": "",
+       "state": "",
+       "zipcode": ""
+      },
+      "date_of_birth": {
+       "month": "may",
+       "day": 2,
+       "year": 1980
+      },
+      "age": 0,
+      "sex": "",
+      "height": "",
+      "eye_color": "",
+      "spouse": false
+     },
+     "authorized_aliases": null,
+     "family_size": 0,
+     "family_members": null,
+     "language": "",
+     "created_at": "0001-01-01T00:00:00Z"
+    },
+    "threshold": 3
+   },
+   "want": {
+    "name": true,
+    "email": true,
+    "phone": true,
+    "address": true,
+    "birthday": false,
+    "barcode": true
+   }
+  }
+ ],
+ "generated_by": "tools/testcases"
+}
