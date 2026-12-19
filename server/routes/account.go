@@ -49,6 +49,7 @@ type meReply struct {
 	APIKeysEnabled     bool                  `json:"api_keys_enabled" jsonschema_extras:"x-feature=api_keys"`
 	MCPEnabled         bool                  `json:"mcp_enabled" jsonschema_description:"server.mcp: whether POST /mcp answers." jsonschema_extras:"x-feature=mcp"`
 	FilesEnabled       bool                  `json:"files_enabled" jsonschema_description:"files.enabled: whether the Files screen and routes are on." jsonschema_extras:"x-feature=files"`
+	ClosetEnabled      bool                  `json:"closet_enabled" jsonschema_description:"closet.enabled: whether the family records are on."`
 	InviteLinksEnabled bool                  `json:"invite_links_enabled" jsonschema_description:"Whether invite links are on." jsonschema_extras:"x-feature=invite_links"`
 	WebhooksEnabled    bool                  `json:"webhooks_enabled" jsonschema_description:"webhooks.enabled: whether webhooks are sent." jsonschema_extras:"x-feature=webhooks"`
 	LogsEnabled        bool                  `json:"logs_enabled" jsonschema_extras:"x-feature=logs"`
@@ -170,6 +171,7 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 		APIKeysEnabled:     cfg.APIKeysEnabled,
 		MCPEnabled:         cfg.MCPEnabled,
 		FilesEnabled:       cfg.Files.Enabled,
+		ClosetEnabled:      cfg.Closet.Enabled,
 		InviteLinksEnabled: handlers.inviteLinksOn(),
 		WebhooksEnabled:    cfg.Webhooks.Enabled,
 		// Whether track.js sends anything, and whether it sends clicks.

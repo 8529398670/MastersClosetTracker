@@ -167,6 +167,6 @@ const Join = {
 
   // replace, not assign: the link should not stay in the back button.
   done() {
-    window.location.replace( "/" );
+    window.location.replace( ClosetLink.home() );
   },
 };

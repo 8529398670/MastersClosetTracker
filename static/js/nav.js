@@ -70,7 +70,8 @@ const Nav = {
     const link = event.target.closest ? event.target.closest( "a[href^='/']" ) : null;
     if ( !link || link.target || link.hasAttribute( "download" ) ) return;
     const path = this.clean( link.getAttribute( "href" ) );
-    if ( !this.find( path ) ) return;
+    // The app's name leads home without a page load, which would lock the closet.
+    if ( path !== "/" && !this.find( path ) ) return;
     event.preventDefault();
     this.go( path );
   },

@@ -900,3 +900,13 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 [data-viewing] [data-sign-in] {
   display: none !important;
 }
+
+/* The closet: its screens show once it is unlocked (closet/closet.js). */
+html:not([data-closet-open]) .view[data-closet] { display: none !important; }
+.closet-gate { max-width: 30rem; }
+.closet-pin { max-width: 10rem; letter-spacing: 0.4em; }
+.closet-family { flex: 1 1 16rem; min-width: 0; }
+.closet-search { flex: 1 1 14rem; width: auto; }
+.closet-wide, .closet-widest { display: none; }
+@media (min-width: 768px) { .closet-wide { display: inline; } }
+@media (min-width: 1200px) { .closet-widest { display: inline; } }

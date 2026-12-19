@@ -35,6 +35,7 @@ var notDocumented = map[string]bool{
 	"GET /join/*":  true,
 	"GET /view/*":  true,
 	"GET /i/:scope": true,
+	"GET /sw.js":   true,
 	"GET /docs/*":  true,
 	"GET /api/*":   true,
 	"GET /*":       true,

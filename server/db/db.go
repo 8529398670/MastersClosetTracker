@@ -54,12 +54,17 @@ const (
 	// it exists, empty, in every database so all of them have one shape.
 	// See server/instances.
 	BucketInstances   = "instances"
+	// BucketCloset holds this instance's E2EEDB key, sealed on its own, and
+	// BucketClosetLaptops the browsers that keep an offline copy. See
+	// models/closet.go.
+	BucketCloset        = "closet"
+	BucketClosetLaptops = "closet_laptops"
 	BucketMeta        = "meta"
 	// BucketSchema holds the schema version, unencrypted. See migrate.go.
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketInstances , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketInstances , BucketCloset , BucketClosetLaptops , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

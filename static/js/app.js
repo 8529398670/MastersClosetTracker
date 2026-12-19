@@ -77,13 +77,16 @@ const App = {
     } );
 
     let me = { authenticated: false };
+    let offline = null;
     try {
-      me = await Api.me();
+      me = await Offline.me();
+      me = await this.finishSignOut( me );
     } catch ( error ) {
-      this.showError( I18n.get( "errors.network" ) );
+      offline = Offline.away( error ) ? Offline.remembered() : null;
+      if ( !offline ) this.showError( I18n.get( "errors.network" ) );
     }
 
-    this.currentUser = me.authenticated ? me : null;
+    this.currentUser = me.authenticated ? me : offline;
     Dom.show( Dom.get( "main" ) , true );
 
     if ( this.loginCredential() !== "" ) {
@@ -98,11 +101,56 @@ const App = {
       await Join.init( me );
       return;
     }
+    if ( offline ) {
+      await this.renderOffline( offline );
+      return;
+    }
     if ( !me.authenticated ) {
       this.renderSignedOut();
       return;
     }
     await this.renderSignedIn( me );
+  },
+
+  // Signing out with no network deleted what was in this browser, but the
+  // session is the server's to end: that happens on the first page load that
+  // reaches it.
+  async finishSignOut( me ) {
+    let asked = "";
+    try { asked = window.localStorage.getItem( Closet.signOutKey ); } catch ( error ) { /* nothing was asked */ }
+    if ( !asked ) return me;
+    if ( me.authenticated && String( me.id ) === asked ) {
+      await Api.logout();
+      me = { authenticated: false };
+    }
+    window.localStorage.removeItem( Closet.signOutKey );
+    return me;
+  },
+
+  // The server did not answer, and this browser remembers who was signed in:
+  // the closet's own screens work without it, and the rest are left out.
+  async renderOffline( me ) {
+    Dom.all( ".view" ).forEach( ( view ) => Dom.show( view , false ) );
+    Dom.show( Dom.get( "offline-banner" ) , true );
+    Dom.get( "offline-reload" ).addEventListener( "click" , () => window.location.reload() );
+    Dom.show( Dom.get( "signed-in" ) , true );
+    Dom.show( Dom.get( "app-nav" ) , true );
+    this.showViewOnly( me );
+    this.labelAccount();
+    ThemeEditor.init( me );
+    Shortcuts.signedIn( me );
+    Fresh.init( me );
+    Changes.init();
+    await Closet.init( me );
+    Nav.init();
+  },
+
+  // The closet reached the server after renderOffline.
+  cameBack( me ) {
+    this.currentUser = me;
+    this.showViewOnly( me );
+    Dom.text( Dom.get( "offline-text" ) , I18n.get( "offline.back" ) );
+    Dom.show( Dom.get( "offline-reload" ) , true );
   },
 
   renderSignedOut() {
@@ -122,6 +170,7 @@ const App = {
       Dom.show( Dom.get( "session-ended" ) , I18n.get( "signed_out.session_ended" ) !== "" );
     }
     Password.initLogin();
+    Closet.signedOut().then( ( deleted ) => Dom.show( Dom.get( "closet-deleted" ) , deleted ) );
   },
 
   // A login link is /login/<credential>, and the server answers it with this
@@ -180,7 +229,7 @@ const App = {
           return;
         }
         // replace, not assign: the link should not stay in the back button.
-        window.location.replace( "/" );
+        window.location.replace( ClosetLink.home() );
       } catch ( error ) {
         if ( error.status === 400 ) {
           window.location.replace( "/signed-out/invalid" );
@@ -207,7 +256,7 @@ const App = {
     if ( !me.authenticated || me.viewing ) {
       try {
         await Api.openView( this.viewCredential() , true );
-        window.location.replace( "/" );
+        window.location.replace( ClosetLink.home() );
         return;
       } catch ( error ) {
         if ( error.status === 400 ) {
@@ -235,7 +284,7 @@ const App = {
       try {
         await Api.openView( this.viewCredential() );
         // replace, not assign: the link should not stay in the back button.
-        window.location.replace( "/" );
+        window.location.replace( ClosetLink.home() );
       } catch ( error ) {
         if ( error.status === 400 ) {
           window.location.replace( "/signed-out/invalid" );
@@ -319,6 +368,7 @@ const App = {
     loading.push( ViewLinks.init( me ) );
     About.init( me );
     loading.push( Instances.init( me ) );
+    loading.push( Closet.init( me ) );
     // The owner's control session holds no instance's data: no files, no
     // MCP, no accounts but the owner's (spec INST-8).
     const inControl = me.scope === "c";
@@ -426,7 +476,8 @@ const App = {
       save: ( values ) => Api.createMyLoginLink( LoginLinks.body( values.uses , values.expires ) ),
     } );
     if ( !issued ) return;
-    Dom.text( Dom.get( "my-link-value" ) , window.location.origin + issued.login_path );
+    Dom.text( Dom.get( "my-link-value" ) , ClosetLink.full( issued.login_path ) );
+    Dom.text( Dom.get( "my-link-closet" ) , ClosetLink.note() );
     Dom.text( Dom.get( "my-link-notice" ) , I18n.get( "account.device_link_notice" ).replace( "{summary}" , () => LoginLinks.summary( issued ) ) );
     Qr.hide( Dom.get( "my-link-qr" ) );
     Dom.show( Dom.get( "my-link-box" ) , true );
@@ -461,11 +512,15 @@ const App = {
   },
 
   async onLogout() {
+    if ( !( await Closet.leave() ) ) return;
     try {
       await Api.logout();
     } catch ( error ) {
-      // Even if the call failed, reloading lands on the signed-out page,
-      // which is the honest state to show.
+      // Not reached: the next load that reaches the server ends the session.
+      // Any other failure shows itself when the page loads again.
+      if ( Offline.away( error ) ) {
+        try { window.localStorage.setItem( Closet.signOutKey , String( this.currentUser.id ) ); } catch ( blocked ) { /* it stays signed in */ }
+      }
     }
     window.location.href = "/";
   },
@@ -492,7 +547,8 @@ const App = {
     const box = Dom.get( "login-link-box" );
     Dom.text( Dom.get( "login-link-for" ) , I18n.get( "admin.link_for" ).replace( "{name}" , () => name ) );
     Dom.text( Dom.get( "login-link-notice" ) , I18n.get( "admin.link_notice" ).replace( "{summary}" , () => LoginLinks.summary( issued ) ) );
-    Dom.text( Dom.get( "login-link-value" ) , window.location.origin + issued.login_path );
+    Dom.text( Dom.get( "login-link-value" ) , ClosetLink.full( issued.login_path ) );
+    Dom.text( Dom.get( "login-link-closet" ) , ClosetLink.note() );
     Qr.hide( Dom.get( "login-link-qr" ) );
     Dom.show( box , true );
     // The row that asked for it may be a long way down the Users table.

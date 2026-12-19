@@ -268,6 +268,9 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.Logs.UIClicks = file.Logs.UIClicks
 	next.Logs.Echo = file.Logs.Echo
 
+	next.Closet.Enabled = file.Closet.Enabled
+	next.Closet.E2EEDBURL = strings.TrimRight( file.Closet.E2EEDBURL , "/" )
+	next.Closet.RateLimitMax = file.Closet.RateLimitMax
 	next.Webhooks.Enabled = file.Webhooks.Enabled
 	next.Webhooks.Timeout = seconds( file.Webhooks.TimeoutSeconds )
 	next.Webhooks.AllowPrivateTargets = file.Webhooks.AllowPrivateTargets

@@ -318,6 +318,20 @@ backups:
 metrics:
   enabled: true                    # [live]
 
+# The families, visits and daily counts. They are encrypted in the browser and
+# kept in E2EEDB; this server passes the ciphertext on and cannot read it.
+closet:
+  # false makes every /api/closet route answer 404 and hides the screens.
+  enabled: true                    # [live]
+  # Where E2EEDB is, as a bare origin: http://e2eedb:26862 over a private
+  # Docker network (docker.network), or its https address. Empty: no records
+  # can be read or saved yet. An admin adds the access key in the app.
+  e2eedb_url: ""                   # [live]
+  # How many closet requests one address may make in each
+  # server.rate_limit_window_seconds, beside the limits above. Laptops behind
+  # one router share an address, and sending saved-up work takes many.
+  rate_limit_max: 600              # [live]
+
 # Events sent to the endpoints on the owner's Webhooks screen.
 webhooks:
   # false hides the screen, makes its routes answer 404, queues no new events
@@ -376,6 +390,14 @@ docker:
   cpus: "1"
   pids_limit: 128
   tmpfs_size: 16m                  # the only writable path besides data_dir
+
+  # A private Docker network to join as well, so this app can reach another
+  # app's container on the same machine (E2EEDB, see closet.e2eedb_url) by its
+  # container name. docker/run.sh makes it when there is none by that name,
+  # with no way out to the internet of its own. The published port and the
+  # network above it stay as they are. Every container on the network can
+  # reach this server, so put only the apps that need it there. Empty: none.
+  network: ""
 
 # [scripts] Read by scripts/build.sh.
 build:

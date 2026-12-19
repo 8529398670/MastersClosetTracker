@@ -246,6 +246,7 @@ const (
 	PurposeTOTP     = "totp"     // two-factor secrets, inside the user record
 	PurposeFiles    = "files"    // each uploaded file's own key, inside its record
 	PurposeWebhooks = "webhooks" // each webhook's signing secret, inside its record
+	PurposeCloset   = "closet"   // the E2EEDB key, inside its record
 )
 
 // SubKey is the key one purpose seals with: keyed BLAKE2b-256 of a label,

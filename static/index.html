@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light" />
+  <!-- First of all scripts: it takes a closet key out of the address. -->
+  <script src="/js/closet/link.js"></script>
   <title data-i18n="app.title">&nbsp;</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -46,6 +48,19 @@
       <div id="app-nav" class="d-flex align-items-center gap-2" hidden>
         <!-- The app's own top-level links go here. Your account is in the
              sidebar, not up here. -->
+        <!-- How the closet stands, and Lock. See closet/closet.js. -->
+        <div id="closet-bar" class="d-flex align-items-center gap-2" data-no-track hidden>
+          <a id="closet-bar-link" href="/sync" class="btn btn-sm btn-outline-secondary" role="status">
+            <i id="closet-standing-icon" class="bi bi-lock" aria-hidden="true"></i>
+            <span id="closet-standing" class="closet-wide"></span>
+            <span id="closet-waiting" class="badge text-bg-warning" hidden></span>
+            <span id="closet-last" class="closet-widest text-body-secondary"></span>
+          </a>
+          <button id="closet-lock" type="button" class="btn btn-sm btn-outline-secondary" data-i18n-attr="aria-label:closet.lock,title:closet.lock" hidden>
+            <i class="bi bi-lock" aria-hidden="true"></i>
+            <span class="closet-wide" data-i18n="closet.lock"></span>
+          </button>
+        </div>
       </div>
     </div>
   </nav>
@@ -66,7 +81,9 @@
       </div>
       <div class="offcanvas-body">
         <nav id="sidebar-nav" class="nav nav-pills flex-column w-100 gap-1" data-i18n-attr="aria-label:nav.sidebar_label">
-          <!-- Account, first: its second line names who is signed in (App.labelAccount). -->
+          <a class="nav-link" href="/families" data-nav="families"><i class="bi bi-people" aria-hidden="true"></i><span data-i18n="nav.families"></span></a>
+          <a class="nav-link" href="/sync" data-nav="sync"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span data-i18n="nav.sync"></span></a>
+          <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
           <a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
@@ -78,6 +95,7 @@
             <a class="nav-link" href="/admin/users" data-nav="users"><i class="bi bi-people" aria-hidden="true"></i><span data-i18n="nav.users"></span></a>
             <a class="nav-link" href="/admin/invite-links" data-nav="invite-links"><i class="bi bi-link-45deg" aria-hidden="true"></i><span data-i18n="nav.invite_links"></span></a>
             <a class="nav-link" href="/admin/api-keys" data-nav="all-keys"><i class="bi bi-shield-lock" aria-hidden="true"></i><span data-i18n="nav.all_keys"></span></a>
+            <a class="nav-link" href="/admin/closet" data-nav="closet-setup"><i class="bi bi-key" aria-hidden="true"></i><span data-i18n="nav.closet_setup"></span></a>
             <a class="nav-link" href="/admin/logs" data-nav="logs"><i class="bi bi-journal-text" aria-hidden="true"></i><span data-i18n="nav.logs"></span></a>
             <a class="nav-link" href="/admin/jobs" data-nav="jobs"><i class="bi bi-clock-history" aria-hidden="true"></i><span data-i18n="nav.jobs"></span></a>
             <a class="nav-link" href="/admin/webhooks" data-nav="webhooks"><i class="bi bi-broadcast" aria-hidden="true"></i><span data-i18n="nav.webhooks"></span></a>
@@ -111,6 +129,11 @@
         <span id="viewing-label" class="text-body-secondary"></span>
         <button id="viewing-stop-button" type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-i18n="app.viewing_stop_button"></button>
       </p>
+      <!-- Started without the server: App.renderOffline. -->
+      <p id="offline-banner" class="alert alert-secondary d-flex flex-wrap align-items-center gap-2" role="status" hidden>
+        <span id="offline-text" data-i18n="offline.body"></span>
+        <button id="offline-reload" type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-i18n="offline.reload" hidden></button>
+      </p>
       <p id="maintenance-banner" class="alert alert-warning" role="status" hidden></p>
       <!-- server.announcement, until dismissed. See App.showAnnouncement. -->
       <div id="announcement-banner" class="alert alert-info alert-dismissible" role="status" hidden>
@@ -136,6 +159,8 @@
           <p id="invalid-link" class="alert alert-warning mb-0" data-i18n="signed_out.invalid_link" hidden></p>
           <p id="sign-in-expired" class="alert alert-warning mb-0" data-i18n="signed_out.sign_in_expired" hidden></p>
           <p id="session-ended" class="alert alert-warning mb-0" data-i18n="signed_out.session_ended" hidden></p>
+
+          <p id="closet-deleted" class="alert alert-warning mb-0" data-i18n="closet.deleted_here" hidden></p>
 
           <!-- Only while the owner has auth.passwords on; see password.js. -->
           <div id="password-login" class="mt-3" hidden>
@@ -248,6 +273,129 @@
         screen that does one thing is one card.
       -->
       <section id="signed-in" hidden>
+        <!-- In place of the closet's screens until it is unlocked. -->
+        <section id="closet-gate" class="closet-gate" data-no-track hidden>
+          <section class="card">
+            <div class="card-body">
+              <h2 id="closet-gate-heading" class="h4 card-title"></h2>
+              <p id="closet-problem" class="alert alert-warning" role="alert" hidden></p>
+
+              <form id="closet-unlock-form" autocomplete="off" hidden>
+                <div class="mb-3">
+                  <label for="closet-pin" class="form-label" data-i18n="closet.pin_label"></label>
+                  <input id="closet-pin" class="form-control form-control-lg closet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                </div>
+                <div class="row-actions">
+                  <button type="submit" class="btn btn-primary" data-i18n="closet.unlock"></button>
+                  <button id="closet-repin" type="button" class="btn btn-outline-secondary" data-i18n="closet.repin" hidden></button>
+                </div>
+                <p class="form-text mb-0 mt-3" data-i18n="closet.forgot_pin"></p>
+              </form>
+
+              <form id="closet-pin-form" autocomplete="off" hidden>
+                <p data-i18n="closet.new_pin_body"></p>
+                <div class="mb-3">
+                  <label for="closet-new-pin-one" class="form-label" data-i18n="closet.new_pin_label"></label>
+                  <input id="closet-new-pin-one" class="form-control form-control-lg closet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                </div>
+                <div class="mb-3">
+                  <label for="closet-new-pin-two" class="form-label" data-i18n="closet.new_pin_again"></label>
+                  <input id="closet-new-pin-two" class="form-control form-control-lg closet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                </div>
+                <button type="submit" class="btn btn-primary" data-i18n="closet.new_pin_button"></button>
+              </form>
+
+              <div id="closet-no-key" hidden>
+                <p data-i18n="closet.no_key_body"></p>
+                <form id="closet-paste-form" autocomplete="off">
+                  <div class="mb-3">
+                    <label for="closet-paste" class="form-label" data-i18n="closet.paste_label"></label>
+                    <input id="closet-paste" class="form-control" type="password" autocomplete="off" spellcheck="false" required />
+                  </div>
+                  <button type="submit" class="btn btn-primary" data-i18n="closet.paste_button"></button>
+                </form>
+              </div>
+
+              <div id="closet-not-ready" hidden>
+                <p data-i18n="closet.not_ready_body"></p>
+                <a id="closet-setup-link" href="/admin/closet" class="btn btn-primary" data-i18n="closet.not_ready_link" hidden></a>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- A stand-in for the check-in screens. See closet/closet.js. -->
+        <section class="view" data-view="families" data-path="/families" id="families-panel" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.families_heading"></h2>
+          <section class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <input id="families-search" type="search" class="form-control closet-search" autocomplete="off" data-i18n-attr="placeholder:closet.search,aria-label:closet.search" />
+                <button id="families-add" type="button" class="btn btn-primary" data-i18n="closet.add" data-write></button>
+              </div>
+              <p id="families-broken" class="alert alert-warning" hidden></p>
+              <p id="families-count" class="text-body-secondary small" role="status"></p>
+              <ul id="families-list" class="list-group"></ul>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="sync" data-path="/sync" id="sync-panel" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.sync_heading"></h2>
+          <section class="card">
+            <div class="card-body">
+              <h3 id="sync-state" class="card-title"></h3>
+              <p id="sync-last" class="text-body-secondary"></p>
+              <p id="sync-reason" class="alert alert-warning" hidden></p>
+              <p id="sync-expiry" class="alert alert-warning" hidden></p>
+              <button id="sync-now" type="button" class="btn btn-outline-secondary" data-i18n="closet.sync_now"></button>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="closet.waiting_heading"></h3>
+              <p id="sync-waiting-empty" class="text-body-secondary mb-0" data-i18n="closet.waiting_empty"></p>
+              <ul id="sync-waiting" class="list-group"></ul>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="closet.conflicts_heading"></h3>
+              <p class="text-body-secondary" data-i18n="closet.conflicts_body"></p>
+              <p id="sync-conflicts-empty" class="text-body-secondary mb-0" data-i18n="closet.conflicts_empty"></p>
+              <ul id="sync-conflicts" class="list-group"></ul>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="closet.laptop_heading"></h3>
+              <p id="sync-storage" class="text-body-secondary"></p>
+              <div class="row-actions">
+                <button id="closet-new-pin" type="button" class="btn btn-outline-secondary" data-i18n="closet.change_pin"></button>
+                <button id="closet-remove" type="button" class="btn btn-outline-danger" data-i18n="closet.remove"></button>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" data-view="closet-setup" data-path="/admin/closet" id="closet-setup-panel" data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.setup_heading"></h2>
+          <section class="card">
+            <div class="card-body">
+              <p id="closet-setup-state" class="fw-semibold"></p>
+              <p id="closet-setup-expiry" class="text-body-secondary" hidden></p>
+              <p class="text-body-secondary" data-i18n="closet.setup_body"></p>
+              <form id="closet-setup-form" autocomplete="off">
+                <div class="mb-3">
+                  <label for="closet-setup-key" class="form-label" data-i18n="closet.setup_label"></label>
+                  <input id="closet-setup-key" class="form-control" type="password" autocomplete="off" spellcheck="false" required />
+                </div>
+                <button type="submit" class="btn btn-primary" data-i18n="closet.setup_button"></button>
+              </form>
+            </div>
+          </section>
+        </section>
+
         <!-- Everything about you: who you are, how you sign in, and what can
              act as you. A feature's card stays hidden until its own JS shows it. -->
         <section class="view" data-view="account" data-path="/account" id="account-panel">
@@ -289,6 +437,7 @@
               <div id="my-link-box" class="alert alert-info alert-dismissible mt-3 mb-0" hidden>
                 <button type="button" class="btn-close" data-box-close="my-link-button" data-i18n-attr="aria-label:nav.close"></button>
                 <p id="my-link-notice" class="mb-2"></p>
+                <p id="my-link-closet" class="small mb-2"></p>
                 <div class="link-box">
                   <code id="my-link-value"></code>
                   <button id="my-link-copy-button" class="btn btn-sm btn-outline-secondary" data-i18n="account.copy_button"></button>
@@ -824,6 +973,7 @@
                 <button type="button" class="btn-close" data-box-close="new-name" data-i18n-attr="aria-label:nav.close"></button>
                 <p id="login-link-for" class="fw-semibold mb-1"></p>
                 <p id="login-link-notice" class="mb-2"></p>
+                <p id="login-link-closet" class="small mb-2"></p>
                 <div class="link-box">
                   <code id="login-link-value"></code>
                   <button id="copy-link-button" class="btn btn-sm btn-outline-secondary" data-i18n="admin.copy_button"></button>
@@ -944,6 +1094,7 @@
               <div id="invite-link-box" class="alert alert-info alert-dismissible mt-3 mb-0" hidden>
                 <button type="button" class="btn-close" data-box-close="invite-label" data-i18n-attr="aria-label:nav.close"></button>
                 <p class="mb-2" data-i18n="invite_links.link_notice"></p>
+                <p id="invite-link-closet" class="small mb-2"></p>
                 <div class="link-box">
                   <code id="invite-link-value"></code>
                   <button id="copy-invite-button" class="btn btn-sm btn-outline-secondary" data-i18n="invite_links.copy_button"></button>
@@ -1480,6 +1631,15 @@
   <script src="/js/fresh.js"></script>
   <script src="/js/changes.js"></script>
   <script src="/js/live.js"></script>
+  <script src="/js/closet/docs_crypto.js"></script>
+  <script src="/js/closet/docs_client.js"></script>
+  <script src="/js/closet/docs_api.js"></script>
+  <script src="/js/closet/docs_sync.js"></script>
+  <script src="/js/closet/vault.js"></script>
+  <script src="/js/closet/records.js"></script>
+  <script src="/js/closet/sync.js"></script>
+  <script src="/js/closet/offline.js"></script>
+  <script src="/js/closet/closet.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

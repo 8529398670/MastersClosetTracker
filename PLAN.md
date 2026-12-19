@@ -54,8 +54,8 @@ One E2EEDB account has a root collection, `closet`, with four collections under 
 ### Keys and PIN
 
 1. The project owner creates `closet` and its four collections with the account's master key, then keeps that key offline in two places.
-2. The app uses an E2EEDB access key for `closet`. It has two halves. The API half lives only in the closet server's config. The key half lives only in browsers. Record its expiry date, if it has one, so it cannot lapse on a collection day.
-3. A sign-in or invite link made in an unlocked browser ends in `#k=<key half>`. Browsers never send that part to a server. The page saves it, clears it from the address bar, and asks for a new PIN.
+2. The app uses an E2EEDB access key for `closet`. It has two halves. An admin pastes the whole key once, on the Closet key screen. The API half goes to the closet server, encrypted in that instance's database and never shown again. The key half lives only in browsers. Record its expiry date, if it has one, so it cannot lapse on a collection day.
+3. A sign-in or invite link made in an unlocked browser ends in `#k=<key half>`, never the API half. Browsers never send that part to a server. The page saves it, clears it from the address bar, and asks for a new PIN.
 4. Links made elsewhere carry no key, so the unlock screen also accepts a pasted closet key.
 5. The laptop stores the key wrapped by the PIN (Argon2id) and by a non-exportable browser key.
 6. Ten wrong PINs erase the key. Unsent changes stay on the laptop, encrypted, and can be sent after a new link restores the same key.
@@ -64,6 +64,7 @@ One E2EEDB account has a root collection, `closet`, with four collections under 
 ### Offline and sync
 
 - A service worker saves the app's pages: network first, then the saved copy after about 2.5 seconds. The page and its scripts always come from the same release.
+- Without the server, only the Families and Sync screens open. A new release is used once all of its files are saved.
 - IndexedDB holds the encrypted records, the sync position and an outbox. Every save goes to the outbox before it uploads.
 - The app asks the browser for persistent storage and warns if it is refused. One tab at a time does the syncing.
 - Each outbox entry keeps its encrypted bytes unchanged until the server answers. Encrypting again on a retry would look like a different edit. Newer edits to the same record wait behind it.
@@ -140,7 +141,7 @@ Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/b
 
 ### Phase 2: Scaffold and staging
 
-**Status:** scaffolded, and running on the deployment server since 2026-12-19, rebuilding on each push. Left: the staging https address, the staging E2EEDB account, and a sign-in from a real laptop.
+**Status:** running on the deployment server behind https since 2026-12-19, rebuilding on each push. Left: a sign-in from a real laptop.
 
 - Scaffold "Masters Closet" from the `go-webserver` template with all features on and the template's optional tests off. The closet's own checks in this plan are still written.
 - Use the module path `github.com/8529398670/MastersClosetTracker`, the repository this will replace.
@@ -153,6 +154,8 @@ Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/b
 
 ### Phase 3: Encrypted sync
 
+**Status:** built. The checks below pass on a development machine, except the import and printing ones, with the app and a copy of E2EEDB. `scripts/check_closet.js` runs the sync and PIN ones again. The Families screen is a plain stand-in until phase 5.
+
 Server, kept thin:
 
 - `server/closetdb/`: the E2EEDB relay client.
@@ -163,8 +166,10 @@ Server, kept thin:
 
 Browser, in `static/js/closet/`:
 
-- `vault.js` (key, PIN, idle lock), `store.js` (IndexedDB) and `sync.js`.
-- Reuse `docs_client.js`, `docs_crypto.js` and `vendor/sodium.js` from E2EEDB.
+- `vault.js` (key and PIN), `records.js` (merging and the conflict list), `sync.js` (the relay and the offline store), `offline.js` (the service worker and the last known account), `link.js` (the key in links) and `closet.js` (screens and idle lock).
+- Copied unchanged from E2EEDB: `docs_client.js`, `docs_crypto.js`, `docs_api.js`, `docs_sync.js` and `vendor/sodium.js`. `docs_sync.js` is the outbox, the retries and the one syncing tab.
+- `scripts/make_closet_key.js` creates `closet`, its collections and the access key in an E2EEDB account.
+- `docker.network` puts both containers on one private network.
 
 Build the smallest complete path first: link, PIN, save one invented record offline, reconnect, and see it in a second browser. Then add conflicts, expiry and recovery.
 
@@ -237,7 +242,7 @@ The tool can run again safely. Ids stay the same, and it never overwrites a reco
 
 1. Disable its account and end its sessions. This stops it syncing.
 2. If its disk was not encrypted, rotate the `closet` keys in E2EEDB with the master key. This also cancels the app's access key.
-3. Create a new access key, update the closet server's config, and send every user a new link.
+3. Create a new access key, paste it on the Closet key screen, and send every user a new link.
 
 Upload or export unsent changes on the other laptops before rotating, because they are sealed with the old key. Practice this on staging before phase 8.
 
@@ -260,7 +265,6 @@ Upload or export unsent changes on the other laptops before rotating, because th
 
 | Decision | Needed by | Default |
 |---|---|---|
-| Staging address | Phase 2 | None |
 | Two safe places for the master key | Phase 7 | A password manager and an offline copy |
 | When a laptop must next connect | Phase 8 | At least every 30 days, matching how long deletes are kept |
 | Live address | Phase 8 | None |

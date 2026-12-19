@@ -38,6 +38,7 @@ Commit what lands here. It is part of the app, not a build artifact.
 | `qrcode.js` | qrcode-generator 1.4.4 (MIT), for the two-factor setup screen |
 | `marked/marked.min.js` | marked 15.0.12 (MIT): Markdown to HTML for the /docs pages |
 | `dompurify/purify.min.js` | DOMPurify 3.2.6: sanitises that HTML before it touches the page |
+| `sodium.js` | libsodium.js 0.8.4 (ISC) without its WebAssembly copy, copied unchanged from E2EEDB `7b762a7` with `../js/closet/docs_*.js` |
 
 The icon stylesheet loads its font from `fonts/` next to it, so keep that
 layout. To upgrade, delete these files and fetch the new version:

@@ -26,6 +26,7 @@ const Fresh = {
   newer: "",
   offered: "",
   holds: [],
+  saving: false,
 
   init( me ) {
     this.asked = Date.now();
@@ -73,9 +74,16 @@ const Fresh = {
   // file changed under it (static/js/live.js says "live"). The next screen
   // change reloads; if none comes, the toast asks.
   notice( what ) {
-    if ( what === this.newer ) return;
-    this.newer = what;
-    window.setTimeout( () => this.offer() , this.toastAfterMs );
+    if ( what === this.newer || this.saving ) return;
+    // Not before this browser has all of it, or losing the network during the
+    // reload would leave a page without its scripts (closet/offline.js).
+    this.saving = true;
+    Offline.ready().then( ( saved ) => {
+      this.saving = false;
+      if ( !saved ) return;
+      this.newer = what;
+      window.setTimeout( () => this.offer() , this.toastAfterMs );
+    } );
   },
 
   safe() {

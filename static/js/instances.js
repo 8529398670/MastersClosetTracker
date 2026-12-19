@@ -42,7 +42,7 @@ const Instances = {
         TwoFactor.ask( result.challenge );
         return;
       }
-      window.location.replace( "/" );
+      window.location.replace( ClosetLink.home() );
     } catch ( error ) {
       App.showError( error.message );
     }

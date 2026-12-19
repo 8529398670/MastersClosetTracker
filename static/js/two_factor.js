@@ -28,7 +28,7 @@ const TwoFactor = {
     try {
       await Api.finishSignIn( this.challenge , input.value );
       // replace, not assign: a login link should not stay in the back button.
-      window.location.replace( "/" );
+      window.location.replace( ClosetLink.home() );
     } catch ( error ) {
       if ( error.message === "challenge_invalid" ) {
         window.location.replace( "/signed-out/expired" );

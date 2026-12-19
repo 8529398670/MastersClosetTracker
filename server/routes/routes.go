@@ -208,7 +208,14 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	// The icon in every size, the web manifest and /js/brand.js, made from
 	// app.name, app.accent and app.initials (server/brand). Before the
 	// catch-all, so they win over any file of the same name.
-	brand.New( handlers.Settings , handlers.Static.FS() ).Register( app )
+	icons := brand.New( handlers.Settings , handlers.Static.FS() )
+	icons.Register( app )
+
+	// The worker that opens the page offline, and the release its page names.
+	app.Get( "/sw.js" , handlers.serviceWorker( icons ) )
+	handlers.Static.IndexHeader = func( c fiber.Ctx ) {
+		if release , err := handlers.release( icons ); err == nil { c.Set( releaseHeader , release.name ) }
+	}
 
 	// Catch-all static serving. Must be registered last -- it matches every
 	// remaining path, so anything added after this line never runs.
@@ -226,6 +233,7 @@ func ( handlers *Handlers ) featureGuards() ( guards map[string]fiber.Handler ) 
 		"passwords":    handlers.RequirePasswords,
 		"two_factor":   handlers.RequireTwoFactor,
 		"files":        handlers.RequireFiles,
+		"closet":       handlers.RequireCloset,
 		"webhooks":     handlers.RequireWebhooks,
 		"api_keys":     handlers.RequireAPIKeys,
 		"mcp":          handlers.RequireMCP,

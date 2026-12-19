@@ -82,6 +82,7 @@ func newAuthFixture( t *testing.T ) ( fixture *authFixture ) {
 		TwoFactorEnabled: true,
 		InviteLinksEnabled: true,
 		Webhooks:         config.WebhooksConfig{ Enabled: true },
+		Closet:           config.ClosetConfig{ Enabled: true },
 		SessionTTL:       time.Hour,
 	}
 	manager , store , owner := testInstance( t , cfg )

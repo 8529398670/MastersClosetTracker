@@ -869,6 +869,10 @@
             },
             "type": "array"
           },
+          "closet_enabled": {
+            "description": "closet.enabled: whether the family records are on.",
+            "type": "boolean"
+          },
           "contract": {
             "description": "Which version of the portal contract this app speaks: the Portal contract section of the webserver skills' SKILL.md.",
             "type": "integer"
@@ -1136,6 +1140,7 @@
           "auth",
           "authenticated",
           "capabilities",
+          "closet_enabled",
           "contract",
           "description",
           "display_name",
@@ -3958,6 +3963,114 @@
           "Account"
         ]
       }
+    },
+    "/api/admin/closet/key": {
+      "post": {
+        "description": "Kept encrypted and never shown again. It must be an E2EEDB access key scoped to the collection closet that may write. 409: closet_not_set_up (closet.e2eedb_url is empty), closet_key_refused, closet_key_wrong_scope or closet_unreachable.",
+        "operationId": "post_api_admin_closet_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "api_key": {
+                    "description": "The API key inside the E2EEDB access key. Never the access key itself: its other half opens the records.",
+                    "maxLength": 300,
+                    "minLength": 8,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "api_key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "expires_at": {
+                      "description": "When E2EEDB stops taking the access key, or null when it never does or there is none.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "has_url": {
+                      "description": "Whether closet.e2eedb_url is set.",
+                      "type": "boolean"
+                    },
+                    "ready": {
+                      "description": "Whether an access key was added and closet.e2eedb_url is set.",
+                      "type": "boolean"
+                    },
+                    "saved_at": {
+                      "description": "When the access key was added, or null.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "expires_at",
+                    "has_url",
+                    "ready",
+                    "saved_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add or replace the closet's access key",
+        "tags": [
+          "Closet"
+        ],
+        "x-required-role": "admin"
+      },
+      "x-feature": "closet"
     },
     "/api/admin/files": {
       "get": {
@@ -10331,6 +10444,652 @@
           "Account"
         ]
       }
+    },
+    "/api/closet/changes": {
+      "get": {
+        "description": "E2EEDB's GET /api/changes: every sealed write and delete after change number since. 410 sync_expired: start again from 0.",
+        "operationId": "get_api_closet_changes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_body",
+            "schema": {
+              "enum": [
+                "true"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "What changed in the closet",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/collections": {
+      "get": {
+        "description": "E2EEDB's GET /api/collections for the closet: each collection with its sealed keys. 409 closet_not_set_up: no access key was added. 409 closet_key_refused: E2EEDB no longer takes it. 502 closet_unreachable.",
+        "operationId": "get_api_closet_collections",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The closet's collections",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/collections/{collection}/docs": {
+      "get": {
+        "description": "E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a time.",
+        "operationId": "get_api_closet_collections_collection_docs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_body",
+            "schema": {
+              "enum": [
+                "true"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "One collection's records",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/docs/batch": {
+      "post": {
+        "description": "E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written.",
+        "operationId": "post_api_closet_docs_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "atomic": {
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "if_feed": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "ops": {
+                    "items": {
+                      "properties": {
+                        "body": {
+                          "type": "string"
+                        },
+                        "collection": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "if_version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "op": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "collection",
+                        "id",
+                        "op"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "ops"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Save and delete closet records",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/docs/get": {
+      "post": {
+        "description": "E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.",
+        "operationId": "post_api_closet_docs_get",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "docs": {
+                    "items": {
+                      "properties": {
+                        "collection": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "collection",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "docs"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Read closet records by id",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/laptops": {
+      "post": {
+        "description": "So that the browser can be told to delete its copy once this account is disabled or deleted.",
+        "operationId": "post_api_closet_laptops",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "laptop": {
+                      "description": "This browser's credential, for POST /api/closet/laptops/check. Shown once.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "laptop"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remember a browser that keeps an offline copy",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/laptops/check": {
+      "post": {
+        "operationId": "post_api_closet_laptops_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "laptop": {
+                    "maxLength": 300,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "laptop"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "clear": {
+                      "description": "Delete the offline copy: the account was disabled, expired or deleted. false for anything not known.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "clear"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "Whether a browser must delete its offline copy",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/status": {
+      "get": {
+        "operationId": "get_api_closet_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "expires_at": {
+                      "description": "When E2EEDB stops taking the access key, or null when it never does or there is none.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "has_url": {
+                      "description": "Whether closet.e2eedb_url is set.",
+                      "type": "boolean"
+                    },
+                    "ready": {
+                      "description": "Whether an access key was added and closet.e2eedb_url is set.",
+                      "type": "boolean"
+                    },
+                    "saved_at": {
+                      "description": "When the access key was added, or null.",
+                      "format": "date-time",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "expires_at",
+                    "has_url",
+                    "ready",
+                    "saved_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Whether the closet is set up",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
     },
     "/api/files": {
       "get": {
@@ -17338,6 +18097,9 @@
     },
     {
       "name": "Monitoring"
+    },
+    {
+      "name": "Closet"
     },
     {
       "name": "Instances"

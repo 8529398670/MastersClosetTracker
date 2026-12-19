@@ -85,6 +85,13 @@ const Api = {
     }
   },
 
+  // The closet, apart from its records (closet/sync.js). The last one is asked
+  // after the session has ended, so it has no csrf token.
+  closetStatus()              { return this.request( "/api/closet/status" ); },
+  setClosetKey( api_key )     { return this.post( "/api/admin/closet/key" , { api_key: api_key } ); },
+  addClosetLaptop()           { return this.post( "/api/closet/laptops" ); },
+  checkClosetLaptop( laptop ) { return this.request( "/api/closet/laptops/check" , { method: "POST" , body: { laptop: laptop } } ); },
+
   // The one POST with no CSRF token: there is no session yet to hold one.
   // The server guards it by requiring this JSON body instead -- see the
   // login route on the server side.

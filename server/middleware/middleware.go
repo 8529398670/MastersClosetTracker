@@ -104,6 +104,7 @@ const (
 	budgetGeneral rateBudget = iota
 	budgetSignIn
 	budgetUpload
+	budgetCloset
 	budgetNone
 )
 
@@ -157,6 +158,8 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 	switch {
 	case method == fiber.MethodPost && signInPaths[ normalised ]:
 		budget = budgetSignIn
+	case strings.HasPrefix( normalised , "/api/closet/" ):
+		budget = budgetCloset
 	case uploadChunk( method , normalised ):
 		budget = budgetUpload
 	case staticAsset( method , normalised ):
@@ -183,8 +186,9 @@ func normalisedPath( request_path string ) ( normalised string ) {
 // move to a shared store (limiter.Config.Storage) at that point rather than
 // assuming the limit still holds.
 //
-// Each address has three budgets over the same window: one for signing in, one
-// for the chunks of an upload, and one for everything else. Keeping them apart
+// Each address has four budgets over the same window: one for signing in, one
+// for the chunks of an upload, one for the closet's records, and one for
+// everything else. Keeping them apart
 // means a page full of API calls cannot lock someone out of signing in, and
 // guessing at sign-in does not get the budget the rest of the app has.
 //
@@ -231,6 +235,8 @@ func RateLimit( settings *config.Holder , logger *logs.Logger ) ( handler fiber.
 	sign_in := limited( "sign-in:" , func( cfg *config.Config ) int { return cfg.RateLimitSignInMax } )
 	upload := limited( "upload:" , func( cfg *config.Config ) int { return cfg.RateLimitUploadMax } )
 
+	closet := limited( "closet:" , func( cfg *config.Config ) int { return cfg.Closet.RateLimitMax } )
+
 	var warned atomic.Bool
 	handler = func( c fiber.Ctx ) ( err error ) {
 		if warned.Load() == false { warnProxyHeaders( c , settings.Get() , logger , &warned ) }
@@ -241,6 +247,8 @@ func RateLimit( settings *config.Holder , logger *logs.Logger ) ( handler fiber.
 			err = sign_in( c )
 		case budgetUpload:
 			err = upload( c )
+		case budgetCloset:
+			err = closet( c )
 		default:
 			err = general( c )
 		}

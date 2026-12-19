@@ -17,6 +17,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Owner](#owner)
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
+- [Closet](#closet)
 - [Instances](#instances)
 - [Schemas](#schemas)
 
@@ -4331,6 +4332,231 @@ Prometheus metrics
 
 Text, as `text/plain`.
 
+## Closet
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| POST | [`/api/admin/closet/key`](#post-apiadminclosetkey) | Add or replace the closet's access key | browser session only, admins |
+| GET | [`/api/closet/changes`](#get-apiclosetchanges) | What changed in the closet | browser session only, anyone signed in |
+| GET | [`/api/closet/collections`](#get-apiclosetcollections) | The closet's collections | browser session only, anyone signed in |
+| GET | [`/api/closet/collections/{collection}/docs`](#get-apiclosetcollectionscollectiondocs) | One collection's records | browser session only, anyone signed in |
+| POST | [`/api/closet/docs/batch`](#post-apiclosetdocsbatch) | Save and delete closet records | browser session only, anyone signed in |
+| POST | [`/api/closet/docs/get`](#post-apiclosetdocsget) | Read closet records by id | browser session only, anyone signed in |
+| POST | [`/api/closet/laptops`](#post-apiclosetlaptops) | Remember a browser that keeps an offline copy | browser session only, anyone signed in |
+| POST | [`/api/closet/laptops/check`](#post-apiclosetlaptopscheck) | Whether a browser must delete its offline copy | anyone |
+| GET | [`/api/closet/status`](#get-apiclosetstatus) | Whether the closet is set up | browser session only, anyone signed in |
+
+### POST /api/admin/closet/key
+
+Add or replace the closet's access key
+
+Kept encrypted and never shown again. It must be an E2EEDB access key scoped to the collection closet that may write. 409: closet_not_set_up (closet.e2eedb_url is empty), closet_key_refused, closet_key_wrong_scope or closet_unreachable.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `api_key` | string | yes | 8 to 300 characters | The API key inside the E2EEDB access key. Never the access key itself: its other half opens the records. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) or null | yes |  | When E2EEDB stops taking the access key, or null when it never does or there is none. |
+| `has_url` | boolean | yes |  | Whether closet.e2eedb_url is set. |
+| `ready` | boolean | yes |  | Whether an access key was added and closet.e2eedb_url is set. |
+| `saved_at` | string (date-time) or null | yes |  | When the access key was added, or null. |
+
+### GET /api/closet/changes
+
+What changed in the closet
+
+E2EEDB's GET /api/changes: every sealed write and delete after change number since. 410 sync_expired: start again from 0.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 410, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `since` | query | integer | no | at least 0 |  |
+| `limit` | query | integer | no | 1 to 1000 |  |
+| `include_body` | query | string | no | one of `true` |  |
+
+**Reply 200**: Success
+
+An empty object.
+
+### GET /api/closet/collections
+
+The closet's collections
+
+E2EEDB's GET /api/collections for the closet: each collection with its sealed keys. 409 closet_not_set_up: no access key was added. 409 closet_key_refused: E2EEDB no longer takes it. 502 closet_unreachable.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `offset` | query | integer | no | at least 0 |  |
+| `limit` | query | integer | no | 1 to 1000 |  |
+
+**Reply 200**: Success
+
+An empty object.
+
+### GET /api/closet/collections/{collection}/docs
+
+One collection's records
+
+E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a time.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `collection` | path | string | yes |  |  |
+| `offset` | query | integer | no | at least 0 |  |
+| `limit` | query | integer | no | 1 to 1000 |  |
+| `include_body` | query | string | no | one of `true` |  |
+
+**Reply 200**: Success
+
+An empty object.
+
+### POST /api/closet/docs/batch
+
+Save and delete closet records
+
+E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 413, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `atomic` | boolean | no |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `if_feed` | string | no | at most 64 characters |  |
+| `ops` | array of object | yes |  |  |
+| `ops[].body` | string | no |  |  |
+| `ops[].collection` | string | yes |  |  |
+| `ops[].id` | string | yes |  |  |
+| `ops[].if_version` | integer or null | no |  |  |
+| `ops[].op` | string | yes |  |  |
+
+**Reply 200**: Success
+
+An empty object.
+
+### POST /api/closet/docs/get
+
+Read closet records by id
+
+E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `docs` | array of object | yes |  |  |
+| `docs[].collection` | string | yes |  |  |
+| `docs[].id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+An empty object.
+
+### POST /api/closet/laptops
+
+Remember a browser that keeps an offline copy
+
+So that the browser can be told to delete its copy once this account is disabled or deleted.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 201**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `laptop` | string | yes |  | This browser's credential, for POST /api/closet/laptops/check. Shown once. |
+
+### POST /api/closet/laptops/check
+
+Whether a browser must delete its offline copy
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 400, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `laptop` | string | yes | at most 300 characters |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clear` | boolean | yes |  | Delete the offline copy: the account was disabled, expired or deleted. false for anything not known. |
+
+### GET /api/closet/status
+
+Whether the closet is set up
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) or null | yes |  | When E2EEDB stops taking the access key, or null when it never does or there is none. |
+| `has_url` | boolean | yes |  | Whether closet.e2eedb_url is set. |
+| `ready` | boolean | yes |  | Whether an access key was added and closet.e2eedb_url is set. |
+| `saved_at` | string (date-time) or null | yes |  | When the access key was added, or null. |
+
 ## Instances
 
 | Method | Path | Summary | Who may call |
@@ -4989,6 +5215,7 @@ One of these:
 | `auth` | string | yes |  |  |
 | `authenticated` | boolean | yes |  |  |
 | `capabilities` | array of string | yes |  | The optional parts of that contract this app has on now: viewer_role, account_expiry, key_minting, invite_links, key_sign_in, service_accounts, key_grants, error_codes, key_rotation, admin_sessions, owner_sign_in, user_theme, instances, instance_admin_sign_in, user_data_copy, view_links, user_data_mirror, account_transfer, account_move. |
+| `closet_enabled` | boolean | yes |  | closet.enabled: whether the family records are on. |
 | `contract` | integer | yes |  | Which version of the portal contract this app speaks: the Portal contract section of the webserver skills' SKILL.md. |
 | `csrf_token` | string | no |  | Browser sessions only. |
 | `description` | string | yes |  | app.description. Empty when there is none. |

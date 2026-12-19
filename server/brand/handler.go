@@ -128,3 +128,11 @@ func Build( brand Brand , own []byte ) ( result map[ string ]file ) {
 	}
 	return
 }
+
+// File is the body Register serves at path, for what lists the page's files
+// (server/routes/service_worker.go).
+func ( icons *Icons ) File( path string ) ( body []byte , ok bool ) {
+	found , ok := icons.current()[ path ]
+	body = found.body
+	return
+}

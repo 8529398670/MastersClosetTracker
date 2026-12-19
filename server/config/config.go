@@ -120,6 +120,7 @@ type File struct {
 	Instances InstancesSection `yaml:"instances"`
 	Metrics MetricsSection `yaml:"metrics"`
 	Webhooks WebhooksSection `yaml:"webhooks"`
+	Closet   ClosetSection   `yaml:"closet"`
 	Files    FilesSection    `yaml:"files"`
 	Transfer TransferSection `yaml:"transfer"`
 	Docker DockerSection `yaml:"docker"`
@@ -217,6 +218,12 @@ type WebhooksSection struct {
 	AllowPrivateTargets bool `yaml:"allow_private_targets"`
 }
 
+type ClosetSection struct {
+	Enabled      bool   `yaml:"enabled"`
+	E2EEDBURL    string `yaml:"e2eedb_url"`
+	RateLimitMax int    `yaml:"rate_limit_max"`
+}
+
 type FilesSection struct {
 	Enabled              bool `yaml:"enabled"`
 	MaxFileBytes         int  `yaml:"max_file_bytes"`
@@ -239,6 +246,7 @@ type DockerSection struct {
 	CPUs        string `yaml:"cpus"`
 	PidsLimit   int    `yaml:"pids_limit"`
 	TmpfsSize   string `yaml:"tmpfs_size"`
+	Network     string `yaml:"network"`
 }
 
 type BuildSection struct {
@@ -441,6 +449,8 @@ type Config struct {
 	// Instances is config.yaml's instances section, resolved; see
 	// server/instances.
 	Instances InstancesConfig
+	// Closet is the encrypted family records; see server/closetdb.
+	Closet ClosetConfig
 	// Webhooks is how outbound webhooks are sent; see server/webhooks.
 	Webhooks WebhooksConfig
 	// Files is how uploads are limited; see models/file.go.
@@ -512,6 +522,13 @@ type TransferConfig struct {
 	// MaxBytes is the most an import reads of a bundle, both as sent and
 	// as unpacked.
 	MaxBytes int64
+}
+
+// ClosetConfig is config.yaml's closet section.
+type ClosetConfig struct {
+	Enabled      bool
+	E2EEDBURL    string
+	RateLimitMax int
 }
 
 // WebhooksConfig is config.yaml's webhooks section, resolved.
@@ -782,6 +799,10 @@ func ( cfg *Config ) MaintenanceMode() ( mode string ) {
 	return
 }
 
+// builtInNetworks are the networks Docker makes itself: the container is on
+// the default one already, and the others cannot be joined beside it.
+var builtInNetworks = map[ string ]bool{ "bridge": true , "host": true , "none": true , "default": true }
+
 func ( file *File ) Validate() ( err error ) {
 	var problems []string
 	check := func( ok bool , format string , values ...any ) {
@@ -839,6 +860,9 @@ func ( file *File ) Validate() ( err error ) {
 	check( logs.MaxFileMB >= 1 && logs.MaxFileMB <= logs.MaxTotalMB , "logs.max_file_mb must be positive and no more than logs.max_total_mb" )
 	check( logs.CompressAfterDays >= 0 , "logs.compress_after_days must be 0 (never) or more" )
 
+	check( validPublicURL( file.Closet.E2EEDBURL ) ,
+		"closet.e2eedb_url %q must be empty or a bare origin like http://e2eedb:26862 (http or https, no path)" , file.Closet.E2EEDBURL )
+	check( file.Closet.RateLimitMax > 0 , "closet.rate_limit_max must be positive" )
 	check( file.Webhooks.TimeoutSeconds >= 1 && file.Webhooks.TimeoutSeconds <= 60 , "webhooks.timeout_seconds must be 1-60, got %d" , file.Webhooks.TimeoutSeconds )
 	check( file.Files.MaxFileBytes > 0 , "files.max_file_bytes must be positive" )
 	check( file.Files.QuotaBytesPerUser > 0 , "files.quota_bytes_per_user must be positive" )
@@ -865,6 +889,8 @@ func ( file *File ) Validate() ( err error ) {
 	check( sizePattern.MatchString( docker.Memory ) , "docker.memory must look like 256m, got %q" , docker.Memory )
 	check( cpusPattern.MatchString( docker.CPUs ) , "docker.cpus must be a number like 1 or 0.5, got %q" , docker.CPUs )
 	check( docker.PidsLimit > 0 , "docker.pids_limit must be positive" )
+	check( docker.Network == "" || ( containerPattern.MatchString( docker.Network ) && builtInNetworks[ docker.Network ] == false ) ,
+		"docker.network must be empty or the name of a network of its own (not bridge, host or none), got %q" , docker.Network )
 	check( sizePattern.MatchString( docker.TmpfsSize ) , "docker.tmpfs_size must look like 16m, got %q" , docker.TmpfsSize )
 
 	build := file.Build
@@ -1281,6 +1307,11 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 			Echo:              file.Logs.Echo,
 		},
 
+		Closet: ClosetConfig{
+			Enabled:      file.Closet.Enabled,
+			E2EEDBURL:    strings.TrimRight( file.Closet.E2EEDBURL , "/" ),
+			RateLimitMax: file.Closet.RateLimitMax,
+		},
 		Webhooks: WebhooksConfig{
 			Enabled:             file.Webhooks.Enabled,
 			Timeout:             time.Duration( file.Webhooks.TimeoutSeconds ) * time.Second,

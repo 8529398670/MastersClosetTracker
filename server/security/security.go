@@ -780,6 +780,10 @@ func ViewerMayCall( method string , path string ) ( ok bool ) {
 	// keeps itself current like any other (portal contract v3).
 	case path == "/api/keys/self/rotate":
 		ok = true
+	// A viewer's browser keeps an offline copy too, and asks whether it must
+	// go. Neither touches a record (server/routes/closet.go).
+	case path == "/api/closet/laptops" || path == "/api/closet/laptops/check":
+		ok = true
 	// A viewer key may make a viewer agent key (no stronger than itself), and
 	// revoke itself, which only takes power away.
 	case path == "/api/keys/self/mint" || path == "/api/keys/self/revoke":

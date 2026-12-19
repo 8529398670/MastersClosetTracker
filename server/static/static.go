@@ -27,6 +27,7 @@ import (
 	mime "mime"
 	path "path"
 	regexp "regexp"
+	slices "slices"
 	strings "strings"
 
 	fiber "github.com/gofiber/fiber/v3"
@@ -63,6 +64,9 @@ type Server struct {
 	// browser gets the error page; a stylesheet or script tag keeps this plain
 	// text, which is what makes a missing asset easy to read in the console.
 	NotFound fiber.Handler
+
+	// IndexHeader, when set, adds to a reply that is index.html.
+	IndexHeader func( c fiber.Ctx )
 
 	fsys      fs.FS
 	indexFile string
@@ -186,15 +190,15 @@ func ( server *Server ) Handler( c fiber.Ctx ) ( err error ) {
 // feature or a new screen needs nothing registered here, and only a path with
 // no file behind it ever asks.
 func ( server *Server ) IsScreen( page string ) ( result bool ) {
-	if page == "" { return }
+	result = page != "" && slices.Contains( server.Screens() , "/" + page )
+	return
+}
+
+// Screens is every data-path index.html declares, as written there.
+func ( server *Server ) Screens() ( paths []string ) {
 	body , read_err := fs.ReadFile( server.fsys , server.indexFile )
 	if read_err != nil { return }
-	for _ , match := range screenPath.FindAllSubmatch( body , -1 ) {
-		if string( match[ 1 ] ) == page {
-			result = true
-			return
-		}
-	}
+	for _ , match := range screenPath.FindAllSubmatch( body , -1 ) { paths = append( paths , "/" + string( match[ 1 ] ) ) }
 	return
 }
 
@@ -234,6 +238,7 @@ func ( server *Server ) sendText( c fiber.Ctx , name string , keep bool ) ( err 
 		return
 	}
 
+	if name == server.indexFile && server.IndexHeader != nil { server.IndexHeader( c ) }
 	c.Set( fiber.HeaderVary , "Accept-Encoding" )
 	if keep == false {
 		c.Set( fiber.HeaderCacheControl , "no-store, private" )
