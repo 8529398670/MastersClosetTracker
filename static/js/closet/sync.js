@@ -112,8 +112,57 @@ class ClosetStore {
     } );
   }
 
+  // edit, for a record that may not be there yet: change( null ) then.
+  async change( collection , id , change ) {
+    await this.sync.update( collection , id , ( now ) => {
+      if ( !ClosetRecords.known( now ) ) throw ClosetRecords.fail( "closet_newer" );
+      const before = now === null ? null : now.data;
+      const data = change( before );
+      return DocsSync.same( data , before ) ? undefined : { ...now , ...ClosetRecords.wrap( data ) };
+    } );
+  }
+
   remove( collection , id ) {
     return this.sync.delete( collection , id );
+  }
+
+  // Changes several records at once on the server, or none of them. It needs
+  // the server: an offline queue could end up half sent. refs: [ { collection ,
+  // id } ]. work( data ) gets what they hold now, in that order, and answers
+  // what they become, null to delete one.
+  async together( refs , work ) {
+    await this.sync.sync();
+    const { state } = await this.sync.status();
+    if ( state !== "idle" && state !== "syncing" ) throw ClosetRecords.fail( "closet_needs_server" );
+    const key = ( ref ) => DocsSync.key( ref.collection , ref.id );
+    const held = await this.sync.store.change( async ( tx ) => {
+      const rows = [];
+      for ( const ref of refs ) rows.push( { row: await tx.get( "docs" , key( ref ) ) , waiting: await tx.waiting( key( ref ) ) } );
+      return { feed: ( await tx.get( "meta" , "at" ) ).feed , rows: rows };
+    } );
+    const values = [];
+    for ( const [ at , { row , waiting } ] of held.rows.entries() ) {
+      if ( waiting.length ) throw ClosetRecords.fail( "closet_still_waiting" );
+      if ( !row ) throw ClosetRecords.fail( "closet_gone" );
+      const value = await this.sync.valueOf( refs[ at ].collection , refs[ at ].id , row.body );
+      if ( !ClosetRecords.known( value ) ) throw ClosetRecords.fail( "closet_newer" );
+      values.push( value );
+    }
+    const ops = [];
+    for ( const [ at , data ] of work( values.map( ( value ) => value.data ) ).entries() ) {
+      const op = { op: data === null ? "delete" : "set" , ...refs[ at ] , if_version: held.rows[ at ].row.version };
+      if ( data !== null ) op.body = await this.sync.sealed( op.collection , op.id , { ...values[ at ] , ...ClosetRecords.wrap( data ) } );
+      ops.push( op );
+    }
+    try {
+      await this.client.api.batch( { atomic: true , if_feed: held.feed , ops: ops } );
+    } catch ( error ) {
+      const refused = ( ( error.payload && error.payload.results ) || [] ).find( ( result ) => result.error && result.error !== "not_applied" );
+      if ( refused ) throw ClosetRecords.fail( [ "version_conflict" , "no such document" ].includes( refused.error ) ? "closet_changed" : refused.error );
+      throw error.status === 0 ? ClosetRecords.fail( "closet_needs_server" ) : error;
+    } finally {
+      await this.sync.sync();
+    }
   }
 
   async wipe() {

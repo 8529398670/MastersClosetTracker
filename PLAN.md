@@ -177,10 +177,14 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 ### Phase 4: Rules and search
 
+**Status:** done 2026-12-19. All 702 test cases from phase 0 give the same result (`node scripts/check_rules.js`). `scripts/check_closet.js` covers two laptops registering, checking in, editing, merging and counting, against a running app.
+
 - Port the rules from the old `server/{clients,visits,closet,index,views,settings}` into `rules.js`, `search.js` and `export.js`.
 - Cover cooloff, balances, names, barcodes, family size, auto-verify, duplicates, merging, day totals and both spreadsheet exports.
 - Work out days in the closet's time zone setting, not the laptop's.
-- `local_api.js` answers the same `/api/clients`, `/api/visits` and `/api/settings` calls as the old screens, with the same JSON. It replaces `mct-api.js`, so the screens move over nearly unchanged.
+- `desk.js` is what the screens call, in place of the old server's routes. It does not imitate the old URLs, so phase 5 writes its screens against it.
+- Merging two families needs the server and an admin, and changes all of them or none. The kept family lists the ids merged into it, so a check-in made offline for one of the others still lands on it.
+- The calendar link has no built-in value, because the old one names the closet's account. Phase 7 brings it over from the old settings.
 
 **Done when:** every test case from phase 0 gives the same result in JavaScript.
 

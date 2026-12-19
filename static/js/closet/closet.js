@@ -6,7 +6,8 @@
 //   no_key    this browser has no closet key
 //   new_pin   it was just given one (newKey), which needs a PIN
 //   locked    it has one, behind its PIN
-//   open      unlocked: store is the offline copy, and the key is in memory
+//   open      unlocked: store is the offline copy, desk works on it, and the
+//             key is in memory
 //
 // The list here is a stand-in until the real check-in screens are moved over.
 // Nothing in these screens is tracked (data-no-track), and no undo label
@@ -18,11 +19,10 @@ const Closet = {
   vault: null,
   kept: null,
   store: null,
+  desk: null,
   newKey: "",
   notice: "",
   setup: null,
-  families: [],
-  visits: [],
   settled: null,
   channel: null,
   idleMs: 30 * 60 * 1000,
@@ -214,6 +214,7 @@ const Closet = {
     } );
     this.used( true );
     this.store = store;
+    this.desk = new ClosetDesk( { store: store , who: this.me.display_name } );
     this.newKey = "";
     this.notice = "";
     ClosetLink.share = token;
@@ -229,9 +230,8 @@ const Closet = {
     const store = this.store;
     if ( !store ) return;
     this.store = null;
+    this.desk = null;
     this.settled = null;
-    this.families = [];
-    this.visits = [];
     ClosetLink.share = "";
     Undo.clear();
     // Nothing that was decrypted stays in the page, typed or drawn.
@@ -319,6 +319,7 @@ const Closet = {
     if ( this.store ) {
       const store = this.store;
       this.store = null;
+      this.desk = null;
       ClosetLink.share = "";
       await store.wipe();
     }
@@ -481,11 +482,8 @@ const Closet = {
     const store = this.store;
     if ( !store ) return;
     try {
-      const [ families , visits ] = [ await store.list( "clients" ) , await store.list( "visits" ) ];
+      await this.desk.refresh();
       if ( this.store !== store ) return;
-      this.families = families.records.sort( ( a , b ) => this.nameOf( a.data ).localeCompare( this.nameOf( b.data ) ) );
-      this.visits = visits.records;
-      this.broken = families.broken + visits.broken;
     } catch ( error ) {
       if ( this.store === store ) App.showError( Dom.worded( error ) );
       return;
@@ -494,32 +492,19 @@ const Closet = {
     await this.refreshSync();
   },
 
-  nameOf( data ) {
-    return [ data.first_name , data.last_name ].filter( Boolean ).join( " " );
-  },
-
-  today() {
-    const now = new Date( ClosetClock.now() );
-    const two = ( number ) => String( number ).padStart( 2 , "0" );
-    return { date: now.getFullYear() + "-" + two( now.getMonth() + 1 ) + "-" + two( now.getDate() ) , time: two( now.getHours() ) + ":" + two( now.getMinutes() ) };
-  },
-
   paintFamilies() {
     const holder = Dom.get( "families-list" );
-    if ( !this.store ) return;
-    const words = Dom.get( "families-search" ).value.trim().toLowerCase().split( /\s+/ ).filter( Boolean );
-    const found = this.families.filter( ( family ) => {
-      const text = [ this.nameOf( family.data ) , family.data.phone , ( family.data.barcodes || [] ).join( " " ) , family.data.notes ].join( " " ).toLowerCase();
-      return words.every( ( word ) => text.includes( word ) );
-    } );
-    const doubles = ClosetRecords.doubleVisits( this.visits );
-    const shared = ClosetRecords.sharedBarcodes( this.families );
-    const byFamily = new Map();
-    this.visits.forEach( ( visit ) => byFamily.set( visit.data.client , ( byFamily.get( visit.data.client ) || [] ).concat( visit ) ) );
-    Dom.swap( holder , ...found.slice( 0 , 100 ).map( ( family ) => this.familyRow( family , byFamily.get( family.id ) || [] , doubles , shared ) ) );
-    Dom.text( Dom.get( "families-count" ) , I18n.get( this.families.length ? "closet.count" : "closet.empty" ).replace( "{shown}" , Math.min( found.length , 100 ) ).replace( "{total}" , this.families.length ) );
-    Dom.show( Dom.get( "families-broken" ) , this.broken > 0 );
-    Dom.text( Dom.get( "families-broken" ) , I18n.get( "closet.broken" ).replace( "{count}" , this.broken ) );
+    if ( !this.desk ) return;
+    const { index } = this.desk;
+    const query = Dom.get( "families-search" ).value.trim();
+    const all = Array.from( index.families.values() );
+    const found = query ? Array.from( new Set( index.byBarcode( query ).concat( index.search( query ) ) ) ) : all.slice().sort( ( a , b ) => a.name.localeCompare( b.name ) );
+    const doubles = ClosetRecords.doubleVisits( Array.from( index.visits.values() ) );
+    const shared = ClosetRecords.sharedBarcodes( all );
+    Dom.swap( holder , ...found.slice( 0 , 100 ).map( ( family ) => this.familyRow( family , index.visitsOf( family.id ) , doubles , shared ) ) );
+    Dom.text( Dom.get( "families-count" ) , I18n.get( all.length ? "closet.count" : "closet.empty" ).replace( "{shown}" , Math.min( found.length , 100 ) ).replace( "{total}" , all.length ) );
+    Dom.show( Dom.get( "families-broken" ) , this.desk.broken > 0 );
+    Dom.text( Dom.get( "families-broken" ) , I18n.get( "closet.broken" ).replace( "{count}" , this.desk.broken ) );
   },
 
   familyRow( family , visits , doubles , shared ) {
@@ -527,9 +512,10 @@ const Closet = {
     const badges = [];
     if ( family.pending || visits.some( ( visit ) => visit.pending ) ) badges.push( Dom.badge( I18n.get( "closet.badge_waiting" ) , "secondary" ) );
     if ( visits.some( ( visit ) => doubles.has( visit.id ) ) ) badges.push( Dom.badge( I18n.get( "closet.badge_double" ) , "warning" ) );
-    if ( ( data.barcodes || [] ).some( ( code ) => shared.has( code ) ) ) badges.push( Dom.badge( I18n.get( "closet.badge_barcode" ) , "warning" ) );
-    const last = visits.map( ( visit ) => visit.data.date ).sort().pop();
-    const details = [ data.phone , ( data.barcodes || [] ).join( ", " ) , data.notes , last ? I18n.get( "closet.visits" ).replace( "{count}" , visits.length ).replace( "{date}" , last ) : "" ];
+    if ( data.barcodes.some( ( code ) => shared.has( code ) ) ) badges.push( Dom.badge( I18n.get( "closet.badge_barcode" ) , "warning" ) );
+    const last = ClosetRules.lastVisit( visits );
+    const came = visits.filter( ( visit ) => ClosetRules.counts( visit ) ).length;
+    const details = [ data.phone_number , data.barcodes.join( ", " ) , last ? I18n.get( "closet.visits" ).replace( "{count}" , came ).replace( "{date}" , ClosetDays.label( last.data.day ) ) : "" ];
     const button = ( key , tone , run ) => Dom.el( "button" , { class: "btn btn-sm btn-outline-" + tone , text: I18n.get( key ) , attrs: { type: "button" } , on: { click: run } } );
     const actions = [];
     if ( family.readable ) {
@@ -539,10 +525,10 @@ const Closet = {
     }
     return Dom.el( "li" , { class: "list-group-item d-flex flex-wrap align-items-center gap-2" , children: [
       Dom.el( "div" , { class: "closet-family" , children: [
-        Dom.el( "div" , { class: "fw-semibold d-flex flex-wrap gap-2" , children: [ Dom.el( "span" , { text: this.nameOf( data ) } ) ].concat( badges ) } ),
+        Dom.el( "div" , { class: "fw-semibold d-flex flex-wrap gap-2" , children: [ Dom.el( "span" , { text: family.name } ) ].concat( badges ) } ),
         Dom.el( "div" , { class: "small text-body-secondary text-break" , text: details.filter( Boolean ).join( " · " ) } ),
       ] } ),
-      Dom.el( "div" , { class: "row-actions ms-auto" , attrs: { "data-write": "" , role: "group" , "aria-label": this.nameOf( data ) } , children: actions } ),
+      Dom.el( "div" , { class: "row-actions ms-auto" , attrs: { "data-write": "" , role: "group" , "aria-label": family.name } , children: actions } ),
     ] } );
   },
 
@@ -556,71 +542,75 @@ const Closet = {
   },
 
   fields( family ) {
-    const data = family ? family.data : {};
+    const data = ( family && family.data ) || { identity: {} , barcodes: [] };
     return [
-      { name: "first_name" , label: I18n.get( "closet.first_name" ) , value: data.first_name , required: true , maxLength: 80 },
-      { name: "last_name" , label: I18n.get( "closet.last_name" ) , value: data.last_name , maxLength: 80 },
-      { name: "phone" , label: I18n.get( "closet.phone" ) , value: data.phone , maxLength: 40 },
-      { name: "barcodes" , label: I18n.get( "closet.barcodes" ) , value: ( data.barcodes || [] ).join( ", " ) , maxLength: 400 },
-      { name: "notes" , label: I18n.get( "closet.notes" ) , value: data.notes , maxLength: 1000 },
+      { name: "first_name" , label: I18n.get( "closet.field_identity_first_name" ) , value: data.identity.first_name , required: true , maxLength: 80 },
+      { name: "last_name" , label: I18n.get( "closet.field_identity_last_name" ) , value: data.identity.last_name , maxLength: 80 },
+      { name: "phone_number" , label: I18n.get( "closet.field_phone_number" ) , value: data.phone_number , maxLength: 40 },
+      { name: "barcodes" , label: I18n.get( "closet.field_barcodes" ) , value: data.barcodes.join( ", " ) , maxLength: 400 },
     ];
   },
 
   async onEditFamily( family ) {
-    const before = family ? family.data : null;
+    const desk = this.desk;
     await Dom.form( {
       title: I18n.get( family ? "closet.edit_heading" : "closet.add_heading" ),
       fields: this.fields( family ),
       save: async ( values ) => {
-        const entered = { ...values , barcodes: values.barcodes.split( /[\s,]+/ ).filter( Boolean ) };
-        const store = this.store;
+        const before = family ? family.data : {};
+        const entered = {
+          ...before,
+          identity: { ...before.identity , first_name: values.first_name , last_name: values.last_name },
+          phone_number: values.phone_number,
+          barcodes: values.barcodes.split( /[\s,]+/ ).filter( Boolean ),
+        };
         if ( !family ) {
           const id = DocsCrypto.newId();
           await Undo.run( {
             label: I18n.get( "closet.undo_add" ) , toast: true ,
-            do: () => store.create( "clients" , entered , id ),
-            undo: () => store.remove( "clients" , id ),
+            do: () => desk.register( entered , id ),
+            undo: () => desk.remove( id ),
           } );
           return;
         }
-        // Only what was changed here, so a field someone else edited while
-        // the form was open keeps their edit.
-        const changed = Object.keys( entered ).filter( ( name ) => !DocsSync.same( entered[ name ] , before[ name ] === undefined ? ( name === "barcodes" ? [] : "" ) : before[ name ] ) );
-        if ( !changed.length ) return;
-        const set = ( from ) => store.edit( "clients" , family.id , ( now ) => {
-          const next = { ...now };
-          changed.forEach( ( name ) => {
-            if ( from[ name ] === undefined ) delete next[ name ];
-            else next[ name ] = from[ name ];
-          } );
-          return next;
-        } );
-        await Undo.run( { label: I18n.get( "closet.undo_edit" ) , toast: true , do: () => set( entered ) , undo: () => set( before ) } );
+        if ( DocsSync.same( entered , before ) ) return;
+        await Undo.run( { label: I18n.get( "closet.undo_edit" ) , toast: true , do: () => desk.update( family.id , before , entered ) , undo: () => desk.update( family.id , entered , before ) } );
       },
     } );
   },
 
   onDeleteFamily( family ) {
-    const store = this.store;
-    return this.save( "closet.undo_delete" , () => store.remove( "clients" , family.id ) , () => store.create( "clients" , family.data , family.id ) );
+    const desk = this.desk;
+    return this.save( "closet.undo_delete" , () => desk.remove( family.id ) , () => desk.putBack( family.id , family.data ) );
   },
 
-  onCheckIn( family ) {
-    const store = this.store;
+  async onCheckIn( family ) {
+    const desk = this.desk;
     const id = DocsCrypto.newId();
-    const visit = { client: family.id , ...this.today() , by: this.me.display_name };
-    return this.save( "closet.undo_check_in" , () => store.create( "visits" , visit , id ) , () => store.remove( "visits" , id ) );
+    const run = ( again ) => Undo.run( {
+      label: I18n.get( "closet.undo_check_in" ) , toast: true ,
+      do: () => desk.checkIn( family.id , { ...desk.ticket( family ) , again: again } , id ),
+      undo: () => desk.removeVisit( id ),
+    } );
+    try {
+      await run( false );
+    } catch ( error ) {
+      if ( error.code !== "closet_recent_visit" ) {
+        App.showError( Dom.worded( error ) );
+        return;
+      }
+      if ( !( await Dom.confirm( I18n.get( "closet.again_confirm" ) ) ) ) return;
+      await run( true ).catch( ( failed ) => App.showError( Dom.worded( failed ) ) );
+    }
   },
 
   // ---- the Sync screen ------------------------------------------------------
 
   title( collection , id ) {
-    const name = ( client ) => {
-      const family = this.families.find( ( each ) => each.id === client );
-      return family ? this.nameOf( family.data ) : I18n.get( "closet.unnamed" );
-    };
-    const visit = collection === "visits" ? this.visits.find( ( each ) => each.id === id ) : null;
-    const text = collection === "clients" ? name( id ) : visit ? name( visit.data.client ) + ", " + visit.data.date : I18n.get( "closet.unnamed" );
+    const { index } = this.desk;
+    const family = collection === "clients" ? index.family( id ) : null;
+    const visit = collection === "visits" ? index.visit( id ) : null;
+    const text = family ? family.name : visit ? visit.data.name + ", " + ClosetDays.label( visit.data.day ) : I18n.get( "closet.unnamed" );
     return I18n.get( "closet.kind_" + collection ).replace( "{name}" , () => text );
   },
 
@@ -654,16 +644,21 @@ const Closet = {
     return Dom.el( "li" , { class: "list-group-item d-flex flex-wrap align-items-center gap-2" , children: children } );
   },
 
+  // A family member or shopper: a name when there is one, else what is known.
+  personText( person ) {
+    return [ person.first_name , person.last_name ].filter( Boolean ).join( " " ) || [ person.sex , person.age >= 0 ? person.age : "" ].filter( ( part ) => part !== "" ).join( " " ) || "?";
+  },
+
   noteRow( note ) {
     const show = ( value ) => {
       if ( value === null || value === undefined || value === "" ) return I18n.get( "closet.nothing" );
-      if ( Array.isArray( value ) ) return value.join( ", " ) || I18n.get( "closet.nothing" );
-      if ( typeof value === "object" ) return note.collection === "clients" ? [ this.nameOf( value ) , value.phone , ( value.barcodes || [] ).join( ", " ) , value.notes ].filter( Boolean ).join( " · " ) : JSON.stringify( value );
+      if ( Array.isArray( value ) ) return value.map( ( each ) => ( typeof each === "object" ? this.personText( each ) : each ) ).join( ", " ) || I18n.get( "closet.nothing" );
+      if ( typeof value === "object" ) return value.identity ? [ ClosetRules.name( value ) , value.phone_number , ( value.barcodes || [] ).join( ", " ) ].filter( Boolean ).join( " · " ) : JSON.stringify( value );
       return String( value );
     };
     const lines = note.fields.map( ( field ) => Dom.el( "div" , { class: "small text-break" , text: note.deleted
       ? I18n.get( "closet.conflict_deleted" ).replace( "{dropped}" , () => show( field.dropped ) )
-      : I18n.get( "closet.conflict_field" ).replace( "{field}" , () => I18n.get( "closet." + field.path ) || field.path ).replace( "{kept}" , () => show( field.kept ) ).replace( "{dropped}" , () => show( field.dropped ) ) } ) );
+      : I18n.get( "closet.conflict_field" ).replace( "{field}" , () => I18n.get( "closet.field_" + field.path.replaceAll( "." , "_" ) ) || field.path ).replace( "{kept}" , () => show( field.kept ) ).replace( "{dropped}" , () => show( field.dropped ) ) } ) );
     return Dom.el( "li" , { class: "list-group-item d-flex flex-wrap align-items-center gap-2" , children: [
       Dom.el( "div" , { class: "closet-family" , children: [
         Dom.el( "div" , { children: [ Dom.el( "span" , { text: this.title( note.collection , note.id ) + " · " } ) , Dom.when( new Date( note.at ).toISOString() ) ] } ),

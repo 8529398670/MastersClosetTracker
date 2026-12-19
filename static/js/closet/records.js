@@ -66,9 +66,12 @@ const ClosetRecords = {
       else if ( DocsSync.same( base , theirs.data ) ) return mine;
       merged = later.data;
     } else {
+      // A day without a tally has a blank one, so two laptops that each start
+      // one have that in common.
+      const base = edit.base === null && edit.collection === "day_tallies" ? ClosetRules.tally( null ) : data( edit.base );
       // mergeFields keeps "mine" where both changed a field.
       merged = DocsSync.mergeFields( {
-        base: data( edit.base ),
+        base: base,
         mine: later.data,
         theirs: ( theirs_later ? mine : theirs ).data,
         clashes: edit.clashes,
@@ -107,7 +110,8 @@ const ClosetRecords = {
   doubleVisits( visits ) {
     const days = new Map();
     visits.forEach( ( visit ) => {
-      const key = visit.data.client + "\n" + visit.data.date;
+      if ( !ClosetRules.counts( visit ) ) return;
+      const key = visit.data.client_id + "\n" + visit.data.day;
       days.set( key , ( days.get( key ) || [] ).concat( visit.id ) );
     } );
     return new Set( Array.from( days.values() ).filter( ( ids ) => ids.length > 1 ).flat() );

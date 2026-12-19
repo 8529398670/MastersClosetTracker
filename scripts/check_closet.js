@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Runs the closet's browser scripts against a running app and its E2EEDB, as
-// several laptops would, and checks the PIN lockout. Only for a test closet:
-// it saves and deletes invented families.
+// several laptops would, and checks what the closet does with them (desk.js)
+// and the PIN lockout. Only for a test closet: it saves and deletes invented
+// families. The rules themselves are checked by check_rules.js.
 //
 //   node scripts/check_closet.js <app url> <login link of an admin> <login link of a user>
 //
@@ -30,6 +31,96 @@ class Kept {
     return after === undefined ? before : after;
   }
   get( name ) { return this.update( name , () => undefined ); }
+}
+
+// What the screens call, on two laptops: ann a user's, bob an admin's.
+async function desks( ann , bob ) {
+  const meet = async () => { for ( const at of [ ann , bob , ann ] ) { await at.sync(); await at.desk.refresh(); } };
+  await meet();
+  const before = bob.desk.settings().values;
+  await bob.desk.saveSettings( { time_zone: "America/New_York" , max_family_size: "4" , auto_verify_zipcode: "12345" , similarity_threshold: "3" , "balance.shoes": 2 , "station.name": "Front desk" } );
+  check( "one bad setting saves none" , ( await refused( bob.desk.saveSettings( { "balance.shoes": 9 , max_family_size: "lots" } ) ) ) === "closet_setting_int" && bob.desk.settings().values[ "balance.shoes" ] === 2 );
+  await meet();
+  const values = ann.desk.settings().values;
+  check( "settings reach everyone" , values.max_family_size === 4 && values[ "balance.shoes" ] === 2 && values.auto_verify_zipcode === "12345" , values );
+  check( "a laptop's own stay there" , values[ "station.name" ] === "" && bob.desk.settings().values[ "station.name" ] === "Front desk" );
+
+  // Registered, found and checked in, all without a network.
+  ann.net.down = true;
+  const form = { identity: { first_name: "  marisol " , last_name: "TESTÍNEZ" , address: { zipcode: "12345" } } , phone_number: "555-0177" , family_members: [ 1 , 2 , 3 , 4 , 5 ].map( ( age ) => ( { age: age } ) ) , language: "es" };
+  const made = await ann.desk.register( form );
+  check( "registered by the rules" , made.name_string === "Marisol Testínez" && made.verified && made.family_size === 4 && made.family_members.length === 3 && /^9\d{9}$/.test( made.barcodes[ 0 ] ) , made );
+  check( "found" , [ ann.desk.search( "testinez mari" )[ 0 ] , ann.desk.byBarcode( " " + made.barcodes[ 0 ] + " " ) ].every( ( each ) => each && each.uuid === made.uuid ) && ann.desk.byBarcode( "none" ) === null );
+  const screen = ann.desk.checkInScreen( made.uuid );
+  check( "may come" , screen.result.first_ever && screen.user.balance.shoes.available === 8 && screen.ticket.shopping_for === 4 , screen );
+  const [ came , twice ] = await Promise.allSettled( [ ann.desk.checkIn( made.uuid , screen.ticket ) , ann.desk.checkIn( made.uuid , screen.ticket ) ] );
+  check( "a double click is one check-in" , came.status === "fulfilled" && twice.status === "rejected" && twice.reason.code === "closet_recent_visit" && twice.reason.visit_id === came.value.ULID , [ came , twice ] );
+  check( "the visit" , came.value.shopping.tops === 24 && came.value.station === "Tester" && came.value.name === "Marisol Testínez" , came.value );
+  const now = ann.desk.family( made.uuid );
+  check( "waiting and used up" , !now.allowed_to_checkin && now.balance.shoes.available === 0 && now.check_in_count === 1 , now.balance );
+  check( "still offline" , ( await ann.store.sync.status() ).state === "offline" );
+  check( "a merge needs the server" , ( await refused( ann.desk.merge( made.uuid , [ ( await ann.desk.register( {} ) ).uuid ] ) ) ) === "closet_needs_server" );
+  const temp = ann.desk.index.search( "temp" )[ 0 ];
+  check( "no name yet" , /^Temp \d{6} \d{6}$/.test( temp.name ) , temp.name );
+  ann.net.down = false;
+  await meet();
+  check( "a second laptop sees the check-in" , ( await refused( bob.desk.checkIn( made.uuid , screen.ticket ) ) ) === "closet_recent_visit" );
+  const here = bob.desk.hereToday().find( ( row ) => row.uuid === made.uuid );
+  const day = bob.desk.day( here ? here.last_check_in_date : "01JAN2000" );
+  check( "today" , here && day.check_ins.find( ( each ) => each.uuid === made.uuid ).first_visit === true , day );
+
+  // Two forms open on one family at once, each changing something else.
+  const form_ann = ann.desk.family( made.uuid ) , form_bob = bob.desk.family( made.uuid );
+  await ann.desk.update( made.uuid , form_ann , { ...form_ann , phone_number: "555-0178" } );
+  await meet();
+  await bob.desk.update( made.uuid , form_bob , { ...form_bob , email_address: "marisol@example.com" , barcodes: form_bob.barcodes.concat( "0042" ) } );
+  await meet();
+  const both = ann.desk.family( made.uuid );
+  check( "both forms are kept" , both.phone_number === "555-0178" && both.email_address === "marisol@example.com" && both.barcodes[ 1 ] === "0042" && both.created_date === made.created_date && Object.keys( both.barcode_assigned ).length === 2 , both );
+  const stored = await ann.read( made.uuid );
+  check( "nothing worked out is stored" , ![ "balance" , "check_ins" , "uuid" , "name_string" , "created_date" ].some( ( name ) => name in stored ) && stored.created_at !== "" , Object.keys( stored ) );
+
+  // The same day's paper tickets, counted on two laptops.
+  const label = here.last_check_in_date , manual = ann.desk.day( label ).manual;
+  ann.net.down = bob.net.down = true;
+  await ann.desk.setTally( label , { shopped_for: 7 } );
+  await bob.desk.setTally( label , { note: " printer down " } );
+  ann.net.down = bob.net.down = false;
+  await meet();
+  await meet();
+  for ( const at of [ ann , bob ] ) check( "both tallies" , at.desk.day( label ).manual.shopped_for === 7 && at.desk.day( label ).manual.note === "printer down" , at.desk.day( label ).manual );
+
+  // One person registered twice, and merged while a laptop that does not know
+  // yet checks the other one in.
+  const again = await ann.desk.register( { ...form , barcodes: [ "0077" ] , email_address: "second@example.com" } );
+  await meet();
+  const group = bob.desk.duplicates().find( ( each ) => each.members.some( ( member ) => member.uuid === again.uuid ) );
+  check( "a likely duplicate" , group && group.members.length === 2 && group.members[ 0 ].reasons.includes( "name" ) , group );
+  check( "a user may not merge" , ( await refused( ann.desk.merge( made.uuid , [ again.uuid ] ) ) ) === "admin_only" && ann.desk.index.families.has( again.uuid ) && ann.desk.family( made.uuid ).barcodes.length === 2 );
+  ann.net.down = true;
+  const late = await ann.desk.checkIn( again.uuid , { shopping_for: 1 , shoes_limit: 1 } );
+  const merged = await bob.desk.merge( made.uuid , [ again.uuid ] );
+  check( "merged" , merged.barcodes.join() === [ ...both.barcodes , "0077" ].join() && merged.email_address === "marisol@example.com" && !bob.desk.index.families.has( again.uuid ) , merged );
+  ann.net.down = false;
+  await meet();
+  for ( const at of [ ann , bob ] ) {
+    const family = at.desk.family( again.uuid );
+    check( "the late check-in is found" , family.uuid === made.uuid && family.check_ins.some( ( each ) => each.ULID === late.ULID && each.uuid === made.uuid ) && family.check_in_count === 2 , family.check_ins );
+  }
+  check( "gone is gone" , ( await refused( bob.desk.merge( made.uuid , [ "nobody" ] ) ) ) === "closet_gone" );
+
+  // A spreadsheet is a zip with something in it.
+  for ( const file of [ bob.desk.exportHistory() , bob.desk.exportDay( label ) , bob.desk.exportBarcodes() ] ) {
+    check( "spreadsheet " + file.name , file.bytes[ 0 ] === 0x50 && file.bytes[ 1 ] === 0x4B && file.bytes.length > 2000 , file.bytes.length );
+  }
+
+  // Tidy up, and put the settings and the tally back.
+  for ( const visit of bob.desk.index.visitsOf( made.uuid ).slice() ) await bob.desk.removeVisit( visit.id );
+  for ( const each of [ made.uuid , temp.id ] ) await bob.desk.remove( each );
+  await bob.desk.setTally( label , manual );
+  await bob.desk.saveSettings( before );
+  await meet();
+  check( "the desks are tidy" , !ann.desk.index.families.has( made.uuid ) && ann.desk.index.visitsOf( made.uuid ).length === 0 && ann.desk.settings().values.max_family_size === before.max_family_size );
 }
 
 async function main() {
@@ -68,7 +159,9 @@ async function main() {
     await store.start();
     await store.sync.sync();
     const read = async ( id , collection = "clients" ) => { const found = await store.sync.get( collection , id ); return found && found.value.data; };
-    return { page , net , api , store , stores , read , sync: () => store.sync.sync() , notes: () => store.notes.list() };
+    const own = new Map();
+    const desk = new page.ClosetDesk( { store: store , who: "Tester" , kept: { getItem: ( name ) => own.get( name ) || null , setItem: ( name , value ) => own.set( name , value ) } } );
+    return { page , net , api , store , stores , read , desk , sync: () => store.sync.sync() , notes: () => store.notes.list() };
   };
 
   const first = await load();
@@ -151,7 +244,7 @@ async function main() {
   check( "a setting is whole" , DocsSync.same( await ann.read( setting , "settings" ) , { a: 1 , b: 2 } ) , await ann.read( setting , "settings" ) );
 
   // Two check-ins of one family on one day, and one barcode twice.
-  const visit = { client: id , date: "2026-01-02" , time: "10:00" };
+  const visit = { client_id: id , day: "2026-01-02" , at: "2026-01-02T15:00:00Z" , kind: "normal" };
   const other = await bob.store.create( "clients" , family( { first_name: "Other" , barcodes: [ "900001" ] } ) );
   await ann.store.edit( "clients" , id , ( now ) => ( { ...now , barcodes: [ "900001" ] } ) );
   const visits = [ await ann.store.create( "visits" , visit ) , await bob.store.create( "visits" , visit ) ];
@@ -217,6 +310,8 @@ async function main() {
   const status = await stray.store.sync.status();
   check( "another instance" , status.state === "error" && status.error === "closet_other_instance" , status );
 
+  await desks( await laptop( user ) , await laptop( admin ) );
+
   // The PIN.
   const kept_keys = new Kept();
   const vault = new ClosetVault( "scope" , kept_keys );
@@ -248,7 +343,7 @@ async function main() {
   check( "tidied up" , ( await bob.store.sync.pending() ).length === 0 , await bob.store.sync.pending() );
 
   if ( failed ) throw new Error( failed + " failed" );
-  console.log( "ok: offline, merged, flagged, refused, restored and locked out (PIN " + took + " ms)" );
+  console.log( "ok: offline, merged, flagged, refused, restored, checked in and locked out (PIN " + took + " ms)" );
 }
 
 main().then( () => process.exit( 0 ) , ( error ) => {
