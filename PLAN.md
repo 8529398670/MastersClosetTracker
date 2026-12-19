@@ -154,7 +154,7 @@ Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/b
 
 ### Phase 3: Encrypted sync
 
-**Status:** built. The checks below pass on a development machine, except the import and printing ones, with the app and a copy of E2EEDB. `scripts/check_closet.js` runs the sync and PIN ones again. The Families screen is a plain stand-in until phase 5.
+**Status:** built. The checks below pass on a development machine, except the import and printing ones, with the app and a copy of E2EEDB. The sync, two-browser, PIN and encryption ones also pass on staging over https. `scripts/check_closet.js` runs the sync and PIN ones again. The Families screen is a plain stand-in until phase 5.
 
 Server, kept thin:
 
