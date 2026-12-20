@@ -38,6 +38,10 @@ type Session struct {
 	// the session too (VoidLinksMintedByKeyTx): a key that could sign a
 	// browser in must not leave one signed in after it dies.
 	MintedByKey string `json:"minted_by_key,omitempty"`
+	// Permanent is a laptop client's session (RedeemClientEnrollment): it
+	// does not expire, and ends only when it is signed out, revoked, or the
+	// account is disabled.
+	Permanent bool `json:"permanent,omitempty"`
 	// IssuedBy is the admin who reissued the login link this session came
 	// from, zero when nobody else did (see LoginToken.IssuedBy).
 	IssuedBy uint64 `json:"issued_by,omitempty"`
@@ -153,10 +157,15 @@ func RecordSessionDevice( store *db.Store , credential string , ip string , user
 		} )
 }
 
+// PermanentSessionLife is how far off a permanent session's end is: never, in
+// practice, but a real date, so every check of ExpiresAt still holds.
+const PermanentSessionLife = 100 * 365 * 24 * time.Hour
+
 // sessionExpiry is when a session used now should end: ttl from now, but never
 // later than max_age after it was signed in, and never earlier than it already
 // ends, so shortening the ttl does not cut off a session mid-use.
 func sessionExpiry( session *Session , now time.Time , ttl time.Duration , max_age time.Duration ) ( expires time.Time ) {
+	if session.Permanent { return session.ExpiresAt }
 	expires = now.Add( ttl )
 	if limit := session.CreatedAt.Add( max_age ); expires.After( limit ) {
 		expires = limit

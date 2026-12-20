@@ -147,9 +147,16 @@ func ( guard *Guard ) cfg() ( cfg *config.Config ) {
 // is opaque to anyone reading it out of a browser profile or a proxy log, and
 // that a tampered cookie fails to decrypt instead of reaching the lookup.
 func ( guard *Guard ) SetSessionCookie( c fiber.Ctx , credential string ) ( err error ) {
+	err = guard.SetSessionCookieFor( c , credential , guard.cfg().SessionTTL )
+	return
+}
+
+// SetSessionCookieFor is SetSessionCookie for a session that lasts another
+// time: a laptop client's, which is permanent.
+func ( guard *Guard ) SetSessionCookieFor( c fiber.Ctx , credential string , lifetime time.Duration ) ( err error ) {
 	sealed , err := encryption.ChaChaEncryptString( encryption.SubKey( guard.cfg().SecretKey , encryption.PurposeCookie ) , credential )
 	if err != nil { return }
-	guard.writeSessionCookie( c , sealed , guard.cfg().SessionTTL )
+	guard.writeSessionCookie( c , sealed , lifetime )
 	return
 }
 

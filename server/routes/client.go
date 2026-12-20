@@ -244,7 +244,7 @@ type enrollClientRequest struct {
 //         "403 client_enroll_invalid for every way the token can fail.",
 // )
 func ( handlers *Handlers ) enrollClient( c fiber.Ctx , in *enrollClientRequest ) ( reply *okReply , err error ) {
-	user_id , credential , redeem_err := models.RedeemClientEnrollment( handlers.store( c ) , strings.TrimSpace( in.Token ) , in.Name , handlers.cfg().SessionTTL )
+	user_id , credential , redeem_err := models.RedeemClientEnrollment( handlers.store( c ) , strings.TrimSpace( in.Token ) , in.Name )
 	if redeem_err != nil {
 		if errors.Is( redeem_err , models.ErrClientEnrollmentInvalid ) {
 			handlers.auditAs( c , logs.Anonymous() , logs.KindAuth , logs.LevelWarn , "laptop client enrollment refused" , nil )
@@ -254,7 +254,8 @@ func ( handlers *Handlers ) enrollClient( c fiber.Ctx , in *enrollClientRequest 
 		err = redeem_err
 		return
 	}
-	if err = handlers.Guard.SetSessionCookie( c , credential ); err != nil { return }
+	// The laptop's sign-in is permanent: it ends when it is revoked.
+	if err = handlers.Guard.SetSessionCookieFor( c , credential , models.PermanentSessionLife ); err != nil { return }
 	models.RecordSessionDevice( handlers.store( c ) , credential , c.IP() , logs.Truncate( c.Get( fiber.HeaderUserAgent ) , models.SessionUserAgentMax ) )
 	handlers.auditAs( c , handlers.logUser( c , user_id , security.MethodSession ) , logs.KindAuth , logs.LevelInfo , "laptop client enrolled" , fiber.Map{ "name": models.ClientSessionLabel( in.Name ) } )
 	reply = &okReply{ Ok: true }

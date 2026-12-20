@@ -122,7 +122,7 @@ func ClientSessionLabel( name string ) ( label string ) {
 // makes, minus the two-factor question: the token was made by a signed-in
 // account, which has already answered it, and a program cannot type a code.
 // The session's device name is the computer's.
-func RedeemClientEnrollment( store *db.Store , credential string , name string , session_ttl time.Duration ) ( user_id uint64 , session_credential string , err error ) {
+func RedeemClientEnrollment( store *db.Store , credential string , name string ) ( user_id uint64 , session_credential string , err error ) {
 	id , secret , ok := splitCredential( store , credential )
 	if ok == false {
 		err = ErrClientEnrollmentInvalid
@@ -144,7 +144,8 @@ func RedeemClientEnrollment( store *db.Store , credential string , name string ,
 		now := time.Now().UTC()
 		enrollment.UsedAt = &now
 		if tx_err = tx.Put( db.BucketClientEnrollments , []byte( id ) , enrollment ); tx_err != nil { return }
-		session_id , created , session := newSession( store , owner.ID , session_ttl )
+		session_id , created , session := newSession( store , owner.ID , PermanentSessionLife )
+		session.Permanent = true
 		session.Label = ClientSessionLabel( name )
 		if tx_err = tx.Put( db.BucketSessions , []byte( session_id ) , session ); tx_err != nil { return }
 		user_id , session_credential = owner.ID , created
