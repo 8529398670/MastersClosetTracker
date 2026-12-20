@@ -159,7 +159,8 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 	switch {
 	case method == fiber.MethodPost && signInPaths[ normalised ]:
 		budget = budgetSignIn
-	case strings.HasPrefix( normalised , "/api/closet/" ):
+	// Replacing the closet key sends every record again.
+	case strings.HasPrefix( normalised , "/api/closet/" ) || strings.HasPrefix( normalised , "/api/admin/closet/" ):
 		budget = budgetCloset
 	case uploadChunk( method , normalised ):
 		budget = budgetUpload

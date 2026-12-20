@@ -22,6 +22,9 @@ const housekeepingInterval = time.Hour
 // minute.
 const mirrorInterval = tick
 
+// RemoteBackupJob is the job the "Back up now" button starts.
+const RemoteBackupJob = "remote-backup"
+
 // Housekeeping registers the jobs every app has. prune-logs is left out when
 // the activity log is off: logs.enabled needs a restart, so it cannot appear
 // later.
@@ -36,6 +39,7 @@ func Housekeeping( registry *Registry , manager *instances.Manager , logger *log
 		registry.Register( "prune-logs" , housekeepingInterval , pruneLogs( logger ) )
 	}
 	registry.Register( "backup" , housekeepingInterval , scheduledBackup( manager , logger , settings ) )
+	registry.Register( RemoteBackupJob , housekeepingInterval , remoteBackup( manager , logger , settings ) )
 	registry.Register( "mirrors" , mirrorInterval , PerScope( manager , syncMirrors ) )
 	registry.Register( "files" , housekeepingInterval , PerScope( manager , func( store *db.Store ) Func { return sweepFiles( store , settings ) } ) )
 }
@@ -112,6 +116,9 @@ func purge( store *db.Store ) ( run Func ) {
 		webhooks , webhooks_err := models.PurgeWebhooks( store )
 		note += fmt.Sprintf( ", %d webhook rows" , webhooks )
 		err = errors.Join( err , webhooks_err )
+		deletes , closet_err := models.PurgeCloset( store , time.Now().UTC() )
+		note += fmt.Sprintf( ", %d closet deletes" , deletes )
+		err = errors.Join( err , closet_err )
 		return
 	}
 	return
@@ -151,6 +158,21 @@ func scheduledBackup( manager *instances.Manager , logger *logs.Logger , setting
 		}
 		note = fmt.Sprintf( "wrote %s, removed %d old" , filepath.Base( made.Path ) , removed )
 		logger.System( logs.LevelInfo , "scheduled backup written" , map[string]any{ "path": made.Path , "bytes": made.Bytes , "removed": removed } )
+		return
+	}
+	return
+}
+
+// remoteBackup sends a copy of everything to backups.remote_url, when one is
+// due (backup.RunRemote). A failure is shown on the Jobs screen and the next
+// run tries again.
+func remoteBackup( manager *instances.Manager , logger *logs.Logger , settings *config.Holder ) ( run Func ) {
+	run = func() ( note string , err error ) {
+		state , made , removed , err := backup.RunRemote( manager , settings.Get() )
+		note = string( state )
+		if state != backup.RemoteMade { return }
+		note = fmt.Sprintf( "sent %d KB, removed %d old" , made.Bytes / 1024 , removed )
+		logger.System( logs.LevelInfo , "remote backup sent" , map[string]any{ "bytes": made.Bytes , "removed": removed } )
 		return
 	}
 	return

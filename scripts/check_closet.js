@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// Runs the closet's browser scripts against a running app and its E2EEDB, as
-// several laptops would, and checks what the closet does with them (desk.js)
-// and the PIN lockout. Only for a test closet: it saves and deletes invented
-// families. The rules themselves are checked by check_rules.js.
+// Runs the closet's browser scripts against a running app, as several laptops
+// would, and checks what the closet does with them (desk.js), replacing its key,
+// and the PIN lockout. The app must be new, with no closet yet: this makes one,
+// and saves invented families. The rules themselves are checked by
+// check_rules.js.
 //
-//   node scripts/check_closet.js <app url> <login link of an admin> <login link of a user>
+//   node scripts/check_closet.js <app url> <login link of an admin> <login link of a user> [file]
 //
-// The closet's key is read from stdin: an access key or the key half of a
-// link. It must already be set up in the app (Closet key screen), or be a
-// whole access key, which the admin then sets up.
+// file, when given, gets the closet key in use at the end.
 const fs = require( "fs" );
 const { load } = require( "./closet_page.js" );
 
@@ -135,9 +134,9 @@ async function desks( ann , bob ) {
 }
 
 async function main() {
-  const [ base , admin_link , user_link ] = process.argv.slice( 2 );
-  if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <admin login link> <user login link>  (the closet key on stdin)" );
-  const text = fs.readFileSync( 0 , "utf8" ).trim();
+  const [ base , admin_link , user_link , key_file ] = process.argv.slice( 2 );
+  if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <admin login link> <user login link> [file for the key]" );
+  let text = "";
 
   const signIn = async ( page , link ) => {
     let cookie = "";
@@ -157,7 +156,7 @@ async function main() {
   const laptop = async ( session , options = {} ) => {
     const page = await load( { Api: { csrfToken: session.me.csrf_token } , Changes: { watch: () => () => {} } , Date: options.Date || Date } );
     const net = { down: false , lose: false };
-    const api = new page.ClosetApi( { scope: options.scope || session.me.scope , send: async ( url , init ) => {
+    const api = new page.ClosetApi( { scope: options.scope || session.me.scope , key: page.ClosetKeys.idOf( options.key || text ) , send: async ( url , init ) => {
       if ( net.down ) throw new Error( "down" );
       const response = await session.ask( url , init );
       if ( net.lose && url.endsWith( "/batch" ) ) { net.lose = false; net.down = true; await response.text(); throw new Error( "lost" ); }
@@ -166,7 +165,7 @@ async function main() {
     api.firstWait = 5;
     api.retries = 0;
     const stores = options.stores || { sync: new page.SyncMemory() , notes: new Kept() };
-    const store = new page.ClosetStore( page.ClosetStore.keyHalf( text ) , api , stores );
+    const store = new page.ClosetStore( page.ClosetStore.keyIn( options.key || text ) , api , stores );
     await store.start();
     await store.sync.sync();
     const read = async ( id , collection = "clients" ) => { const found = await store.sync.get( collection , id ); return found && found.value.data; };
@@ -177,17 +176,28 @@ async function main() {
 
   const first = await load();
   const admin = await signIn( first , admin_link ) , user = await signIn( first , user_link );
-  const { DocsSync , DocsCrypto , ClosetStore , ClosetVault , ClosetRecords } = first;
-  const token = DocsCrypto.parseToken( text );
-  check( "the key is a closet key" , ClosetStore.keyHalf( text ) !== "" );
-  check( "the key half has no API key" , !Buffer.from( ClosetStore.keyHalf( text ).split( "." )[ 1 ] , "base64url" ).toString().includes( token.api_key ) || token.api_key === "relay" );
-  check( "a cut key is none" , ClosetStore.keyHalf( text.slice( 0 , -9 ) ) === "" && ClosetStore.keyHalf( "nonsense" ) === "" );
-  if ( token.api_key !== "relay" ) {
-    const saved = await admin.ask( "/api/admin/closet/key" , { method: "POST" , body: JSON.stringify( { api_key: token.api_key , csrf_token: admin.me.csrf_token } ) } );
-    check( "the admin sets it up" , saved.status === 200 , await saved.json() );
-  }
+  const { DocsSync , DocsCrypto , ClosetStore , ClosetKeys , ClosetVault , ClosetRecords } = first;
 
-  const ann = await laptop( user ) , bob = await laptop( admin );
+  // What api.js has for the closet.
+  const post = async ( path , body ) => {
+    const response = await admin.ask( path , { method: "POST" , body: JSON.stringify( { ...body , csrf_token: admin.me.csrf_token } ) } );
+    const payload = await response.json();
+    if ( !response.ok ) throw Object.assign( new Error( payload.error ) , { status: response.status } );
+    return payload;
+  };
+  const calls = {
+    startClosetKey: ( locks ) => post( "/api/admin/closet/key" , { locks: locks } ),
+    stageClosetKey: ( id , docs ) => post( "/api/admin/closet/key/records" , { key_id: id , docs: docs } ),
+    commitClosetKey: ( id ) => post( "/api/admin/closet/key/commit" , { key_id: id } ),
+  };
+  const made = ClosetKeys.make();
+  text = made.token;
+  check( "the closet is made" , ( await post( "/api/admin/closet" , { locks: made.locks } ) ).key_id === made.id && made.id === ClosetKeys.idOf( text ) );
+  check( "only once" , ( await refused( post( "/api/admin/closet" , { locks: ClosetKeys.make().locks } ) ) ) === "closet_exists" );
+  check( "the key is a closet key" , ClosetStore.keyIn( text ) === text );
+  check( "a cut key is none" , ClosetStore.keyIn( text.slice( 0 , -9 ) ) === "" && ClosetStore.keyIn( "nonsense" ) === "" );
+
+  let ann = await laptop( user ) , bob = await laptop( admin );
   const family = ( more ) => ( { first_name: "Testina" , last_name: "Sample" , phone: "555-0100" , barcodes: [] , notes: "" , ...more } );
 
   // Offline on one, then there on the other.
@@ -323,10 +333,46 @@ async function main() {
 
   await desks( await laptop( user ) , await laptop( admin ) );
 
+  // The closet key is replaced while another laptop saves: that is kept too,
+  // and only the new key opens or saves anything afterwards.
+  const cut = await laptop( admin , { key: ClosetKeys.make().token } );
+  check( "some other key" , ( await cut.store.sync.status() ).error === "closet_key_replaced" , await cut.store.sync.status() );
+  const dan = await laptop( user ) , eve = await laptop( admin );
+  const extra = await eve.store.create( "clients" , family( { first_name: "Extra" } ) );
+  await eve.sync();
+  const before = ( await eve.store.list( "clients" ) ).records.length;
+  const { ClosetKeys: hers } = eve.page;
+  hers.firstWait = 5;
+  const next = hers.make();
+  let meanwhile = "";
+  await hers.replace( { store: eve.store , made: next , admin: { ...calls , commitClosetKey: async ( id_next ) => {
+    if ( !meanwhile ) {
+      meanwhile = await dan.store.create( "clients" , family( { first_name: "Meanwhile" } ) );
+      await dan.store.edit( "clients" , id , ( now ) => ( { ...now , notes: "during" } ) );
+      await eve.store.remove( "clients" , extra );
+      await dan.sync();
+      await eve.sync();
+    }
+    return calls.commitClosetKey( id_next );
+  } } } );
+  await dan.store.create( "clients" , family( { first_name: "Too late" } ) );
+  await dan.sync();
+  const told = await dan.store.sync.status();
+  check( "the old key is told" , told.state === "error" && told.error === "closet_key_replaced" && told.pending === 1 , told );
+  text = next.token;
+  ann = await laptop( user );
+  bob = await laptop( admin );
+  const after = await bob.store.list( "clients" );
+  check( "everything opens with the new one" , after.broken === 0 && after.records.length === before && ( await bob.read( meanwhile ) ).first_name === "Meanwhile" && ( await bob.read( id ) ).notes === "during" && ( await bob.read( extra ) ) === null , after );
+  await bob.store.edit( "clients" , id , ( now ) => ( { ...now , notes: "after" } ) );
+  await bob.sync();
+  await ann.sync();
+  check( "and work goes on" , ( await ann.read( id ) ).notes === "after" );
+
   // The PIN.
   const kept_keys = new Kept();
   const vault = new ClosetVault( "scope" , kept_keys );
-  const half = ClosetStore.keyHalf( text );
+  const half = ClosetStore.keyIn( text );
   const started = Date.now();
   await vault.save( half , "0042" );
   const took = Date.now() - started;
@@ -348,11 +394,12 @@ async function main() {
   // Tidy up.
   await bob.sync();
   for ( const each of visits ) await bob.store.remove( "visits" , each );
-  for ( const each of [ id , other , kept ] ) await bob.store.remove( "clients" , each );
+  for ( const each of [ id , other , kept , meanwhile ] ) await bob.store.remove( "clients" , each );
   await bob.store.remove( "settings" , setting );
   await bob.sync();
   check( "tidied up" , ( await bob.store.sync.pending() ).length === 0 , await bob.store.sync.pending() );
 
+  if ( key_file ) fs.writeFileSync( key_file , text + "\n" , { mode: 0o600 } );
   if ( failed ) throw new Error( failed + " failed" );
   console.log( "ok: offline, merged, flagged, refused, restored, checked in and locked out (PIN " + took + " ms)" );
 }

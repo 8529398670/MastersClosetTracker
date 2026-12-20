@@ -54,17 +54,28 @@ const (
 	// it exists, empty, in every database so all of them have one shape.
 	// See server/instances.
 	BucketInstances   = "instances"
-	// BucketCloset holds this instance's E2EEDB key, sealed on its own, and
-	// BucketClosetLaptops the browsers that keep an offline copy. See
+	// The closet's records, sealed in browsers: see models/closet_records.go.
+	// BucketCloset holds its one state record (which keys, the feed),
+	// BucketClosetDocs the records, BucketClosetTombs the deleted ones,
+	// BucketClosetFeed which record each change number was, and
+	// BucketClosetStaged what a key replacement has sealed again so far.
+	BucketCloset       = "closet"
+	BucketClosetDocs   = "closet_docs"
+	BucketClosetTombs  = "closet_tombs"
+	BucketClosetFeed   = "closet_feed"
+	BucketClosetStaged = "closet_staged"
+	// BucketClosetLaptops is the browsers that keep an offline copy. See
 	// models/closet.go.
-	BucketCloset        = "closet"
 	BucketClosetLaptops = "closet_laptops"
+	// BucketRemoteBackup is the owner's access key for the remote backup,
+	// sealed on its own. Only control.db uses it. See models/remote_backup.go.
+	BucketRemoteBackup = "remote_backup"
 	BucketMeta        = "meta"
 	// BucketSchema holds the schema version, unencrypted. See migrate.go.
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketInstances , BucketCloset , BucketClosetLaptops , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketInstances , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketRemoteBackup , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB
@@ -228,13 +239,22 @@ func openWith( path string , root string , encrypt_at_rest bool , steps []Migrat
 // goes on working: a bolt read transaction sees one fixed moment, and writers
 // are not held up by it. The file keeps its encryption, so it needs the same
 // key to read.
+//
+// Only what is in the database is copied, not the file's unused pages. Those
+// still hold what was deleted or written over, such as every record as it was
+// before the closet key was replaced, and can be most of the file.
 func ( store *Store ) Snapshot( path string ) ( err error ) {
-	err = store.bolt.View( func( tx *bolt.Tx ) ( tx_err error ) {
-		tx_err = tx.CopyFile( path , 0o600 )
-		return
-	} )
+	if err = os.Remove( path ); err != nil && errors.Is( err , os.ErrNotExist ) == false { return }
+	copied , err := bolt.Open( path , 0o600 , &bolt.Options{ Timeout: time.Second , NoSync: true } )
+	if err != nil { return }
+	if err = bolt.Compact( copied , store.bolt , snapshotCommitBytes ); err == nil { err = copied.Sync() }
+	if close_err := copied.Close(); err == nil { err = close_err }
+	if err != nil { os.Remove( path ) }
 	return
 }
+
+// snapshotCommitBytes is how much of a snapshot is held in memory at a time.
+const snapshotCommitBytes = 8 << 20
 
 // ErrInUse means another process holds the database.
 var ErrInUse = errors.New( "db: the database is in use" )
@@ -729,6 +749,28 @@ func ( tx *Tx ) ForEach( bucket string , newItem func() any , visit func( key []
 		if err = tx.store.decode( bucket , key , value , item ); err != nil { return }
 		if visit( append( []byte( nil ) , key... ) , item ) == false { return }
 	}
+	return
+}
+
+// Range visits a bucket's records in key order, starting at the first key that
+// is from or after it. open decodes the record, so one that is passed over
+// costs nothing. A visit that answers false, or an error, ends it. The bucket
+// must not be changed while it runs.
+func ( tx *Tx ) Range( bucket string , from []byte , visit func( key []byte , open func( out any ) error ) ( bool , error ) ) ( err error ) {
+	cursor := tx.tx.Bucket( []byte( bucket ) ).Cursor()
+	for key , value := cursor.Seek( from ); key != nil; key , value = cursor.Next() {
+		here := append( []byte( nil ) , key... )
+		more , visit_err := visit( here , func( out any ) error { return tx.store.decode( bucket , here , value , out ) } )
+		if visit_err != nil { return visit_err }
+		if more == false { return }
+	}
+	return
+}
+
+// Clear deletes every record in a bucket.
+func ( tx *Tx ) Clear( bucket string ) ( err error ) {
+	if err = tx.tx.DeleteBucket( []byte( bucket ) ); err != nil { return }
+	_ , err = tx.tx.CreateBucket( []byte( bucket ) )
 	return
 }
 

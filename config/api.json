@@ -350,6 +350,166 @@
         ],
         "type": "object"
       },
+      "ClosetCollection": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lock": {
+            "description": "The collection's keys, sealed with the closet key.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bytes",
+          "count",
+          "id",
+          "name",
+          "parent",
+          "position",
+          "updated_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ClosetFound": {
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "doc": {
+            "description": "Left out when there is none.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClosetRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection",
+          "id"
+        ],
+        "type": "object"
+      },
+      "ClosetRecord": {
+        "properties": {
+          "body": {
+            "description": "The sealed record, in base64. Only the closet key opens it.",
+            "type": "string"
+          },
+          "collection": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "seq": {
+            "description": "Change number, for GET /api/closet/changes?since=.",
+            "type": "integer"
+          },
+          "size": {
+            "description": "Bytes of ciphertext; 0 for a delete.",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Goes up by one on every write and delete.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "collection",
+          "deleted",
+          "id",
+          "seq",
+          "size",
+          "updated_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ClosetResult": {
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "current_version": {
+            "description": "With version_conflict; 0 when there is no such record."
+          },
+          "doc": {
+            "description": "On 200: the record as it is now, without its body.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClosetRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "live": {
+            "description": "With version_conflict: whether there is such a record."
+          },
+          "max_bytes": {
+            "description": "With doc_too_large."
+          },
+          "repeated": {
+            "description": "An earlier send of this already did it.",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "200, 400, 403, 404, 409 or 413. 424 not_applied: fine by itself, but atomic was set and another op was refused.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "collection",
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
       "Error": {
         "properties": {
           "code": {
@@ -1474,6 +1634,59 @@
           "bytes_before",
           "compressed",
           "deleted"
+        ],
+        "type": "object"
+      },
+      "RemoteBackup": {
+        "properties": {
+          "expires_at": {
+            "description": "When the access key stops working, or null.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "folder": {
+            "description": "The E2EEDB folder the key is for.",
+            "type": "string"
+          },
+          "has_key": {
+            "type": "boolean"
+          },
+          "kept": {
+            "description": "How many copies are there.",
+            "type": "integer"
+          },
+          "last_at": {
+            "description": "When the newest copy there was made, or null.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_bytes": {
+            "type": "integer"
+          },
+          "ready": {
+            "description": "Whether copies are made: there is an address and an access key for it.",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "backups.remote_url; empty when it is off.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires_at",
+          "folder",
+          "has_key",
+          "kept",
+          "last_at",
+          "last_bytes",
+          "ready",
+          "url"
         ],
         "type": "object"
       },
@@ -3964,29 +4177,30 @@
         ]
       }
     },
-    "/api/admin/closet/key": {
+    "/api/admin/closet": {
       "post": {
-        "description": "Kept encrypted and never shown again. It must be an E2EEDB access key scoped to the collection closet that may write. 409: closet_not_set_up (closet.e2eedb_url is empty), closet_key_refused, closet_key_wrong_scope or closet_unreachable.",
-        "operationId": "post_api_admin_closet_key",
+        "description": "An instance has one closet. 409 closet_exists: it was made already.",
+        "operationId": "post_api_admin_closet",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "api_key": {
-                    "description": "The API key inside the E2EEDB access key. Never the access key itself: its other half opens the records.",
-                    "maxLength": 300,
-                    "minLength": 8,
-                    "type": "string"
-                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "locks": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Each collection's keys, sealed in the browser with the closet key. Never the closet key itself.",
+                    "type": "object"
                   }
                 },
                 "required": [
-                  "api_key"
+                  "locks"
                 ],
                 "type": "object"
               }
@@ -3995,41 +4209,17 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
-                    "expires_at": {
-                      "description": "When E2EEDB stops taking the access key, or null when it never does or there is none.",
-                      "format": "date-time",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "has_url": {
-                      "description": "Whether closet.e2eedb_url is set.",
-                      "type": "boolean"
-                    },
-                    "ready": {
-                      "description": "Whether an access key was added and closet.e2eedb_url is set.",
-                      "type": "boolean"
-                    },
-                    "saved_at": {
-                      "description": "When the access key was added, or null.",
-                      "format": "date-time",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                    "key_id": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "expires_at",
-                    "has_url",
-                    "ready",
-                    "saved_at"
+                    "key_id"
                   ],
                   "type": "object"
                 }
@@ -4064,7 +4254,308 @@
             "sessionCookie": []
           }
         ],
-        "summary": "Add or replace the closet's access key",
+        "summary": "Create the closet",
+        "tags": [
+          "Closet"
+        ],
+        "x-required-role": "admin"
+      },
+      "x-feature": "closet"
+    },
+    "/api/admin/closet/key": {
+      "post": {
+        "description": "For a lost laptop. Follow with every record sealed again (POST /api/admin/closet/key/records) and POST /api/admin/closet/key/commit. Until then nothing changes for anyone. Starting again drops what an earlier start had.",
+        "operationId": "post_api_admin_closet_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "locks": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Each collection's keys, sealed in the browser with the closet key. Never the closet key itself.",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "locks"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "key_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Start replacing the closet key",
+        "tags": [
+          "Closet"
+        ],
+        "x-required-role": "admin"
+      },
+      "x-feature": "closet"
+    },
+    "/api/admin/closet/key/commit": {
+      "post": {
+        "description": "Puts every record sealed with the new key in place at once, or nothing. Afterwards a page with the old key gets 409 closet_key_replaced.",
+        "operationId": "post_api_admin_closet_key_commit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "done": {
+                      "type": "boolean"
+                    },
+                    "missing": {
+                      "description": "When not done: up to 100 records to send first, because they were never sent or changed since.",
+                      "items": {
+                        "properties": {
+                          "collection": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "collection",
+                          "id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "done",
+                    "missing"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Finish replacing the closet key",
+        "tags": [
+          "Closet"
+        ],
+        "x-required-role": "admin"
+      },
+      "x-feature": "closet"
+    },
+    "/api/admin/closet/key/records": {
+      "post": {
+        "description": "They wait beside the live ones until the commit. 409 not_replacing: another replacement was started, or this one was finished or dropped after a day.",
+        "operationId": "post_api_admin_closet_key_records",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "docs": {
+                    "items": {
+                      "properties": {
+                        "body": {
+                          "type": "string"
+                        },
+                        "collection": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "description": "The version it was sealed again from.",
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "body",
+                        "collection",
+                        "id",
+                        "version"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "key_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "docs",
+                  "key_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send records sealed with the new closet key",
         "tags": [
           "Closet"
         ],
@@ -10447,7 +10938,7 @@
     },
     "/api/closet/changes": {
       "get": {
-        "description": "E2EEDB's GET /api/changes: every sealed write and delete after change number since. 410 sync_expired: start again from 0.",
+        "description": "Every sealed write and delete after change number since, oldest first. 410 sync_expired: start again from 0.",
         "operationId": "get_api_closet_changes",
         "parameters": [
           {
@@ -10483,6 +10974,30 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "properties": {
+                    "changes": {
+                      "items": {
+                        "$ref": "#/components/schemas/ClosetRecord"
+                      },
+                      "type": "array"
+                    },
+                    "feed": {
+                      "description": "Names this run of change numbers. When it is another one, start again from 0 and keep what was not sent.",
+                      "type": "string"
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "next_since": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "changes",
+                    "feed",
+                    "more",
+                    "next_since"
+                  ],
                   "type": "object"
                 }
               }
@@ -10528,40 +11043,46 @@
     },
     "/api/closet/collections": {
       "get": {
-        "description": "E2EEDB's GET /api/collections for the closet: each collection with its sealed keys. 409 closet_not_set_up: no access key was added. 409 closet_key_refused: E2EEDB no longer takes it. 502 closet_unreachable.",
+        "description": "Each collection with its sealed keys and what it holds, all in one page. 409 closet_not_set_up: no closet was made. 409 closet_key_replaced: the key this page holds is not the one in use.",
         "operationId": "get_api_closet_collections",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "offset",
-            "schema": {
-              "minimum": 0,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "maximum": 1000,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
+                  "properties": {
+                    "collections": {
+                      "items": {
+                        "$ref": "#/components/schemas/ClosetCollection"
+                      },
+                      "type": "array"
+                    },
+                    "max_batch": {
+                      "type": "integer"
+                    },
+                    "max_body_bytes": {
+                      "description": "Largest one request may be, as sent.",
+                      "type": "integer"
+                    },
+                    "max_doc_bytes": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "collections",
+                    "max_batch",
+                    "max_body_bytes",
+                    "max_doc_bytes",
+                    "total"
+                  ],
                   "type": "object"
                 }
               }
             },
             "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
           },
           "401": {
             "$ref": "#/components/responses/E401"
@@ -10596,7 +11117,7 @@
     },
     "/api/closet/collections/{collection}/docs": {
       "get": {
-        "description": "E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a time.",
+        "description": "Sealed records by id, a page at a time. A page ends early at 8 MiB of them.",
         "operationId": "get_api_closet_collections_collection_docs",
         "parameters": [
           {
@@ -10640,6 +11161,29 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "properties": {
+                    "docs": {
+                      "items": {
+                        "$ref": "#/components/schemas/ClosetRecord"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "The next page's offset, or null.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "docs",
+                    "next",
+                    "total"
+                  ],
                   "type": "object"
                 }
               }
@@ -10682,7 +11226,7 @@
     },
     "/api/closet/docs/batch": {
       "post": {
-        "description": "E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written.",
+        "description": "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
         "operationId": "post_api_closet_docs_batch",
         "requestBody": {
           "content": {
@@ -10749,6 +11293,18 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "properties": {
+                    "results": {
+                      "description": "One for each op, in order.",
+                      "items": {
+                        "$ref": "#/components/schemas/ClosetResult"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ],
                   "type": "object"
                 }
               }
@@ -10794,7 +11350,7 @@
     },
     "/api/closet/docs/get": {
       "post": {
-        "description": "E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.",
+        "description": "The page uses it when a save met someone else's.",
         "operationId": "post_api_closet_docs_get",
         "requestBody": {
           "content": {
@@ -10841,6 +11397,23 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "properties": {
+                    "docs": {
+                      "description": "One for each asked for, in order.",
+                      "items": {
+                        "$ref": "#/components/schemas/ClosetFound"
+                      },
+                      "type": "array"
+                    },
+                    "more": {
+                      "description": "The answer ended early, at 8 MiB: ask again for the rest.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "docs",
+                    "more"
+                  ],
                   "type": "object"
                 }
               }
@@ -11026,36 +11599,27 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "expires_at": {
-                      "description": "When E2EEDB stops taking the access key, or null when it never does or there is none.",
+                    "key_id": {
+                      "description": "Which closet key is in use. It says nothing about the key itself.",
+                      "type": "string"
+                    },
+                    "key_since": {
+                      "description": "When that key was made, or null.",
                       "format": "date-time",
                       "type": [
                         "string",
                         "null"
                       ]
-                    },
-                    "has_url": {
-                      "description": "Whether closet.e2eedb_url is set.",
-                      "type": "boolean"
                     },
                     "ready": {
-                      "description": "Whether an access key was added and closet.e2eedb_url is set.",
+                      "description": "Whether this instance has a closet.",
                       "type": "boolean"
-                    },
-                    "saved_at": {
-                      "description": "When the access key was added, or null.",
-                      "format": "date-time",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     }
                   },
                   "required": [
-                    "expires_at",
-                    "has_url",
-                    "ready",
-                    "saved_at"
+                    "key_id",
+                    "key_since",
+                    "ready"
                   ],
                   "type": "object"
                 }
@@ -16269,6 +16833,259 @@
         "x-required-role": "owner"
       },
       "x-feature": "api_keys"
+    },
+    "/api/owner/remote-backup": {
+      "get": {
+        "operationId": "get_api_owner_remote_backup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteBackup"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The second copy of the backups",
+        "tags": [
+          "Owner"
+        ],
+        "x-required-role": "owner"
+      },
+      "post": {
+        "description": "token is a read and write access key for one E2EEDB folder used for nothing else. It is tried first, and sets backups.remote_url. It is in no answer afterwards: keep a copy, since it is what opens the backups if this server is lost.",
+        "operationId": "post_api_owner_remote_backup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "token": {
+                    "maxLength": 4000,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token",
+                  "url"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteBackup"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set where the second copy goes",
+        "tags": [
+          "Owner"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "jobs"
+    },
+    "/api/owner/remote-backup/delete": {
+      "post": {
+        "description": "Forgets the access key. The copies already there stay.",
+        "operationId": "post_api_owner_remote_backup_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Stop making the second copy",
+        "tags": [
+          "Owner"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "jobs"
+    },
+    "/api/owner/remote-backup/run": {
+      "post": {
+        "description": "Starts the remote-backup job whether or not a copy is due. GET /api/owner/jobs says how it went.",
+        "operationId": "post_api_owner_remote_backup_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Back up now",
+        "tags": [
+          "Owner"
+        ],
+        "x-required-role": "owner"
+      },
+      "x-feature": "jobs"
     },
     "/api/owner/settings": {
       "get": {

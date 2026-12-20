@@ -311,6 +311,15 @@ backups:
   enabled: true                    # [live]
   interval_hours: 24               # [live]
   keep: 7                          # [live]
+  # A second copy somewhere else, kept in an E2EEDB folder: its address, as a
+  # bare origin (https://docs.example.com, or http://e2eedb:26862 over
+  # docker.network). Empty: none. The owner adds the folder's access key on the
+  # Jobs screen. Each copy is a whole backup with secret.key, encrypted before
+  # it leaves with that access key, so keep the key somewhere safe: it and
+  # `manage fetch-backup` are what rebuild a lost server. The newest 3 are kept,
+  # and one a day for a week.
+  remote_url: ""                   # [live]
+  remote_interval_hours: 1         # [live]
 
 # GET /metrics: request counts, timings and job results in Prometheus's text
 # format. An admin API key reads it, sent as a bearer token, so it needs
@@ -319,14 +328,10 @@ metrics:
   enabled: true                    # [live]
 
 # The families, visits and daily counts. They are encrypted in the browser and
-# kept in E2EEDB; this server passes the ciphertext on and cannot read it.
+# kept in this server's own database, which cannot read them.
 closet:
   # false makes every /api/closet route answer 404 and hides the screens.
   enabled: true                    # [live]
-  # Where E2EEDB is, as a bare origin: http://e2eedb:26862 over a private
-  # Docker network (docker.network), or its https address. Empty: no records
-  # can be read or saved yet. An admin adds the access key in the app.
-  e2eedb_url: ""                   # [live]
   # How many closet requests one address may make in each
   # server.rate_limit_window_seconds, beside the limits above. Laptops behind
   # one router share an address, and sending saved-up work takes many.
@@ -392,7 +397,7 @@ docker:
   tmpfs_size: 16m                  # the only writable path besides data_dir
 
   # A private Docker network to join as well, so this app can reach another
-  # app's container on the same machine (E2EEDB, see closet.e2eedb_url) by its
+  # app's container on the same machine (E2EEDB, see backups.remote_url) by its
   # container name. docker/run.sh makes it when there is none by that name,
   # with no way out to the internet of its own. The published port and the
   # network above it stay as they are. Every container on the network can

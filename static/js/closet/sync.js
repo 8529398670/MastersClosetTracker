@@ -1,18 +1,19 @@
 // The unlocked closet: the offline copy (DocsSync) and its way to the server.
 //
-// E2EEDB's own client talks to this app's relay (server/routes/closet.go),
-// which adds the access key this page never has. Changes by others arrive as
+// E2EEDB's browser client (docs_*.js) talks to this app's own server
+// (server/routes/closet.go), under /api/closet. Changes by others arrive as
 // nudges on the app's live updates (changes.js), not on a stream of their own.
 
 class ClosetApi extends DocsApi {
-  // scope: the instance the key belongs to; the relay refuses any other.
+  // scope: the instance the key belongs to, and key: which closet key this
+  // page holds (ClosetKeys.idOf). The server refuses any other of either.
   // before(): called ahead of a request when there is no csrf token yet, as
   // after a start without the server. onSignedOut(): the session is over.
-  constructor( { scope , before , onSignedOut , send } ) {
+  constructor( { scope , key , before , onSignedOut , send } ) {
     super( {
-      headers: { "X-Closet-Scope": scope },
+      headers: { "X-Closet-Scope": scope , "X-Closet-Key": key },
       body: () => ( { csrf_token: Api.csrfToken } ),
-      fetch: ( url , options ) => this.relay( url , options ),
+      fetch: ( url , options ) => this.toCloset( url , options ),
       retries: 1,
     } );
     this.before = before || ( async () => {} );
@@ -20,7 +21,7 @@ class ClosetApi extends DocsApi {
     this.send = send || ( ( url , options ) => fetch( url , options ) );
   }
 
-  async relay( url , options ) {
+  async toCloset( url , options ) {
     const began = Date.now();
     const response = await this.send( "/api/closet" + url.slice( "/api".length ) , options );
     ClosetClock.heard( response.headers.get( "Date" ) , began , Date.now() );
@@ -71,11 +72,10 @@ class ClosetStore {
     return "closet-" + DocsCrypto.b64( scope.key.id );
   }
 
-  // What a browser or a link holds: the half that opens records, without the
-  // E2EEDB API key an access key also has. "" when text is no closet key.
-  static keyHalf( text ) {
+  // The closet key in text, written as ClosetKeys.make does, or "".
+  static keyIn( text ) {
     const scope = DocsCrypto.parseToken( text );
-    return ClosetStore.usable( scope ) ? DocsCrypto.makeToken( "relay" , scope.key ) : "";
+    return ClosetStore.usable( scope ) ? DocsCrypto.makeToken( "closet" , scope.key ) : "";
   }
 
   // The note is saved before the merge is, so a dropped value is never lost.

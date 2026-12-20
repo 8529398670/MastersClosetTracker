@@ -1,5 +1,5 @@
-// The closet's browser scripts in Node, without a page, for check_closet.js,
-// check_rules.js and make_closet_key.js. As in E2EEDB's
+// The closet's browser scripts in Node, without a page, for check_closet.js
+// and check_rules.js. As in E2EEDB's
 // scripts/check_docs_sync.js.
 const fs = require( "fs" );
 const path = require( "path" );
@@ -45,6 +45,7 @@ async function load( more = {} ) {
   run( "js/closet/vault.js" , "ClosetVault" , "VaultStore" );
   run( "js/closet/records.js" , "ClosetClock" , "ClosetRecords" , "ClosetNotes" );
   run( "js/closet/sync.js" , "ClosetApi" , "ClosetStore" );
+  run( "js/closet/keys.js" , "ClosetKeys" );
   RULES.forEach( ( each ) => run( ...each ) );
   run( "js/closet/pass.js" , "ClosetPass" );
   run( "js/closet/desk.js" , "ClosetDesk" );

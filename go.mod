@@ -5,6 +5,7 @@ go 1.26.0
 toolchain go1.26.9
 
 require (
+	github.com/8529398670/E2EEDB v1.0.26
 	github.com/go-text/typesetting v0.3.5
 	github.com/gofiber/fiber/v3 v3.6.1
 	github.com/invopop/jsonschema v0.14.0

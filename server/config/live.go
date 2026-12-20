@@ -269,7 +269,6 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.Logs.Echo = file.Logs.Echo
 
 	next.Closet.Enabled = file.Closet.Enabled
-	next.Closet.E2EEDBURL = strings.TrimRight( file.Closet.E2EEDBURL , "/" )
 	next.Closet.RateLimitMax = file.Closet.RateLimitMax
 	next.Webhooks.Enabled = file.Webhooks.Enabled
 	next.Webhooks.Timeout = seconds( file.Webhooks.TimeoutSeconds )
@@ -282,6 +281,8 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.Backups.Enabled = file.Backups.Enabled
 	next.Backups.Interval = time.Duration( file.Backups.IntervalHours ) * time.Hour
 	next.Backups.Keep = file.Backups.Keep
+	next.Backups.RemoteURL = strings.TrimRight( file.Backups.RemoteURL , "/" )
+	next.Backups.RemoteInterval = time.Duration( file.Backups.RemoteIntervalHours ) * time.Hour
 	return
 }
 

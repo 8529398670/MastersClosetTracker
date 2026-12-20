@@ -206,6 +206,8 @@ type BackupsSection struct {
 	Enabled       bool `yaml:"enabled"`
 	IntervalHours int  `yaml:"interval_hours"`
 	Keep          int  `yaml:"keep"`
+	RemoteURL           string `yaml:"remote_url"`
+	RemoteIntervalHours int    `yaml:"remote_interval_hours"`
 }
 
 type MetricsSection struct {
@@ -220,7 +222,6 @@ type WebhooksSection struct {
 
 type ClosetSection struct {
 	Enabled      bool   `yaml:"enabled"`
-	E2EEDBURL    string `yaml:"e2eedb_url"`
 	RateLimitMax int    `yaml:"rate_limit_max"`
 }
 
@@ -449,7 +450,7 @@ type Config struct {
 	// Instances is config.yaml's instances section, resolved; see
 	// server/instances.
 	Instances InstancesConfig
-	// Closet is the encrypted family records; see server/closetdb.
+	// Closet is the encrypted family records; see models/closet_records.go.
 	Closet ClosetConfig
 	// Webhooks is how outbound webhooks are sent; see server/webhooks.
 	Webhooks WebhooksConfig
@@ -527,7 +528,6 @@ type TransferConfig struct {
 // ClosetConfig is config.yaml's closet section.
 type ClosetConfig struct {
 	Enabled      bool
-	E2EEDBURL    string
 	RateLimitMax int
 }
 
@@ -557,6 +557,9 @@ type BackupsConfig struct {
 	Dir      string
 	Interval time.Duration
 	Keep     int
+	// RemoteURL is the E2EEDB that keeps a second copy, or "".
+	RemoteURL      string
+	RemoteInterval time.Duration
 }
 
 // layout is what the container image pins, regardless of config.yaml. See
@@ -860,8 +863,6 @@ func ( file *File ) Validate() ( err error ) {
 	check( logs.MaxFileMB >= 1 && logs.MaxFileMB <= logs.MaxTotalMB , "logs.max_file_mb must be positive and no more than logs.max_total_mb" )
 	check( logs.CompressAfterDays >= 0 , "logs.compress_after_days must be 0 (never) or more" )
 
-	check( validPublicURL( file.Closet.E2EEDBURL ) ,
-		"closet.e2eedb_url %q must be empty or a bare origin like http://e2eedb:26862 (http or https, no path)" , file.Closet.E2EEDBURL )
 	check( file.Closet.RateLimitMax > 0 , "closet.rate_limit_max must be positive" )
 	check( file.Webhooks.TimeoutSeconds >= 1 && file.Webhooks.TimeoutSeconds <= 60 , "webhooks.timeout_seconds must be 1-60, got %d" , file.Webhooks.TimeoutSeconds )
 	check( file.Files.MaxFileBytes > 0 , "files.max_file_bytes must be positive" )
@@ -877,6 +878,8 @@ func ( file *File ) Validate() ( err error ) {
 	check( instances.DefaultRequestsPerMinute >= 0 , "instances.default_requests_per_minute must be 0 (no limit) or more" )
 	backups := file.Backups
 	check( backups.IntervalHours >= 1 , "backups.interval_hours must be at least 1, got %d" , backups.IntervalHours )
+	check( validPublicURL( backups.RemoteURL ) , "backups.remote_url %q must be empty or a bare origin like https://docs.example.com (http or https, no path)" , backups.RemoteURL )
+	check( backups.RemoteIntervalHours >= 1 , "backups.remote_interval_hours must be at least 1, got %d" , backups.RemoteIntervalHours )
 	check( backups.Keep >= 1 , "backups.keep must be at least 1, got %d" , backups.Keep )
 
 	docker := file.Docker
@@ -1309,7 +1312,6 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 
 		Closet: ClosetConfig{
 			Enabled:      file.Closet.Enabled,
-			E2EEDBURL:    strings.TrimRight( file.Closet.E2EEDBURL , "/" ),
 			RateLimitMax: file.Closet.RateLimitMax,
 		},
 		Webhooks: WebhooksConfig{
@@ -1339,6 +1341,8 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 			Dir:      filepath.Join( paths.AppDir , BackupsDirName ),
 			Interval: time.Duration( file.Backups.IntervalHours ) * time.Hour,
 			Keep:     file.Backups.Keep,
+			RemoteURL:      strings.TrimRight( file.Backups.RemoteURL , "/" ),
+			RemoteInterval: time.Duration( file.Backups.RemoteIntervalHours ) * time.Hour,
 		},
 
 		file: file,

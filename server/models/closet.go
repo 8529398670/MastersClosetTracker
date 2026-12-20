@@ -8,46 +8,6 @@ import (
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
 )
 
-// The server's half of the closet's E2EEDB access key. The other half opens
-// the records and is only ever in browsers. This half is sealed on its own,
-// whatever server.encrypt_at_rest says, and never leaves the server again.
-
-var closetKeyRecord = []byte( "key" )
-
-// ClosetKey is the stored key. Key is sealed: read it with OpenClosetKey.
-type ClosetKey struct {
-	Key       string    `json:"key"`
-	ExpiresAt time.Time `json:"expires_at,omitzero"`
-	SavedAt   time.Time `json:"saved_at"`
-	SavedBy   uint64    `json:"saved_by"`
-}
-
-// SaveClosetKey replaces this instance's key.
-func SaveClosetKey( store *db.Store , api_key string , expires_at time.Time , user_id uint64 ) ( saved *ClosetKey , err error ) {
-	sealed , err := encryption.ChaChaEncryptString( encryption.SubKey( store.Root() , encryption.PurposeCloset ) , api_key )
-	if err != nil { return }
-	saved = &ClosetKey{ Key: sealed , ExpiresAt: expires_at , SavedAt: time.Now().UTC() , SavedBy: user_id }
-	err = store.Put( db.BucketCloset , closetKeyRecord , saved )
-	return
-}
-
-// GetClosetKey is this instance's key record, or nil when it has none: then
-// this instance has no closet.
-func GetClosetKey( store *db.Store ) ( found *ClosetKey , err error ) {
-	found = &ClosetKey{}
-	err = store.Get( db.BucketCloset , closetKeyRecord , found )
-	if errors.Is( err , db.ErrNotFound ) { found , err = nil , nil }
-	return
-}
-
-// OpenClosetKey is the key itself, or "" when this instance has none.
-func OpenClosetKey( store *db.Store ) ( api_key string , err error ) {
-	found , err := GetClosetKey( store )
-	if err != nil || found == nil { return }
-	api_key , err = encryption.ChaChaDecryptBase64String( encryption.SubKey( store.Root() , encryption.PurposeCloset ) , found.Key )
-	return
-}
-
 // ClosetLaptop is a browser that keeps an offline copy, and whose it is. Its
 // credential outlives the sign-in, for one purpose: to be told that the
 // account was disabled or deleted, so the copy must go.

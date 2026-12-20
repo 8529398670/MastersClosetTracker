@@ -6,6 +6,7 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 |---|---|
 | `link.js` | Takes the closet key out of a link's `#k=` before any other script runs, and puts it in links made here |
 | `vault.js` | Keeps the key in this browser, behind a PIN |
+| `keys.js` | Makes the closet key, and replaces it by sealing every record again |
 | `records.js` | What a record looks like, how two edits are merged, and what a merge dropped |
 | `sync.js` | Opens the offline copy and connects it to the server |
 | `rules.js` | The closet's rules, with no storage or screen: days, names, barcodes, family size, cooloff, balances, merging, day totals, settings |
@@ -29,4 +30,5 @@ E2EEDB at commit `7b762a7`. Fix a problem in them there, then copy them again.
 
 `node scripts/check_rules.js` compares the rules with the old app's answers in
 `testdata/rules`. `node scripts/check_closet.js` runs the rest, except the
-screens, against a running app and its E2EEDB as several laptops would.
+screens, against a new running app with no closet yet, as several laptops would.
+Neither needs an E2EEDB: the app's server stores the records itself.

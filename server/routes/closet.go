@@ -4,44 +4,50 @@ import (
 	bytes "bytes"
 	json "encoding/json"
 	errors "errors"
-	http "net/http"
-	url "net/url"
 	regexp "regexp"
-	strconv "strconv"
 	time "time"
 
 	fiber "github.com/gofiber/fiber/v3"
 
 	apidoc "github.com/8529398670/MastersClosetTracker/server/apidoc"
-	closetdb "github.com/8529398670/MastersClosetTracker/server/closetdb"
 	logs "github.com/8529398670/MastersClosetTracker/server/logs"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 	security "github.com/8529398670/MastersClosetTracker/server/security"
 )
 
-// The closet's records, passed between a signed-in browser and E2EEDB
-// (server/closetdb). They are sealed in the browser: this server sees ids,
-// sizes and times, and never a name or the key that opens them. What it adds
-// is who may do what:
+// The closet's records, kept in this instance's database
+// (models/closet_records.go) and worked on in signed-in browsers. They are
+// sealed in the browser: this server sees ids, sizes and times, and never a
+// name or the key that opens them. What it adds is who may do what:
 //
 //   - A viewer reads, a user also writes, and only an admin deletes a family
-//     or a visit.
-//   - Only an instance an admin gave an E2EEDB key has a closet. Any other
-//     has nothing to send, and is refused.
+//     or a visit, starts the closet, or replaces its key.
 //   - Only a browser session gets here. An API key or MCP tool could not open
 //     the records, and deletes by one could not be undone by looking.
 //
-// The paths under /api/closet are E2EEDB's own less its /api, and the answers
-// are its answers, so its browser scripts (static/js/docs_*.js) work over
-// them unchanged. Only these few are here; nothing else in E2EEDB is
-// reachable.
+// The paths under /api/closet and their answers are those E2EEDB's browser
+// client expects (static/js/closet/docs_*.js), less its /api.
 
 // closetTopic is what open pages hear when a record changed.
 const closetTopic = "closet"
 
-const closetScopeHeader = "X-Closet-Scope"
+const (
+	// closetScopeHeader is the instance the page's records are for. The
+	// browser may have been signed in to another one since, in another tab.
+	closetScopeHeader = "X-Closet-Scope"
+	// closetKeyHeader is the id of the closet key the page holds. One that was
+	// replaced is told so, before it fetches records it cannot open.
+	closetKeyHeader = "X-Closet-Key"
+	// closetPageBytes ends a page of records early, so a request cannot ask
+	// for gigabytes.
+	closetPageBytes = 8 << 20
+	closetBatchMax  = 100
+)
 
-var errOtherInstance = errors.New( "closet: the page's records are another instance's" )
+var (
+	errOtherInstance  = errors.New( "closet_other_instance" )
+	errClosetReplaced = errors.New( "closet_key_replaced" )
+)
 
 // closetCollections is where a record may be written, and whether only an
 // admin deletes there.
@@ -59,68 +65,61 @@ func ( handlers *Handlers ) RequireCloset( c fiber.Ctx ) ( err error ) {
 	return
 }
 
-// closetAnswer is a JSON answer from here, shaped like one of E2EEDB's.
-func closetAnswer( c fiber.Ctx , status int , message string , extra fiber.Map ) ( err error ) {
-	body := apidoc.ErrorBody( status , message , "" )
-	for name , value := range extra { body[ name ] = value }
-	err = c.Status( status ).JSON( body )
-	return
-}
-
-// closetRefusal is the status and word for a request that never got an
-// answer. None is a 401: that would tell the page its own sign-in had ended.
-func closetRefusal( cause error ) ( status int , message string , ok bool ) {
-	ok = true
+// closetRefusal is the answer to what the store said no with, or cause itself
+// when that is a failure of the server.
+func closetRefusal( cause error ) ( err error ) {
+	var conflict *models.ClosetConflict
+	err = cause
 	switch {
-	case errors.Is( cause , closetdb.ErrNotSetUp ):
-		status , message = fiber.StatusConflict , "closet_not_set_up"
-	case errors.Is( cause , errOtherInstance ):
-		status , message = fiber.StatusConflict , "closet_other_instance"
-	case errors.Is( cause , closetdb.ErrKeyRefused ):
-		status , message = fiber.StatusConflict , "closet_key_refused"
-	case errors.Is( cause , closetdb.ErrUnreachable ):
-		status , message = fiber.StatusBadGateway , "closet_unreachable"
-	default:
-		ok = false
+	case errors.As( cause , &conflict ):
+		err = refuse( fiber.StatusConflict , "version_conflict" , fiber.Map{ "current_version": conflict.Current , "live": conflict.Live } )
+	case errors.Is( cause , models.ErrClosetNotFound ):
+		err = refuse( fiber.StatusNotFound , cause.Error() )
+	case errors.Is( cause , models.ErrClosetBadBody ) , errors.Is( cause , models.ErrClosetBadLock ):
+		err = refuse( fiber.StatusBadRequest , cause.Error() )
+	case errors.Is( cause , models.ErrClosetTooLarge ):
+		err = refuse( fiber.StatusRequestEntityTooLarge , cause.Error() , fiber.Map{ "max_bytes": models.ClosetMaxDocBytes } )
+	case errors.Is( cause , models.ErrClosetSyncExpired ):
+		err = refuse( fiber.StatusGone , cause.Error() )
+	case errors.Is( cause , models.ErrClosetNotSetUp ) , errors.Is( cause , models.ErrClosetExists ) , errors.Is( cause , models.ErrClosetStaleKey ) ,
+		errors.Is( cause , models.ErrClosetFeedChanged ) , errors.Is( cause , models.ErrClosetNotReplacing ) ,
+		errors.Is( cause , errOtherInstance ) , errors.Is( cause , errClosetReplaced ):
+		err = refuse( fiber.StatusConflict , cause.Error() )
 	}
 	return
 }
 
-// closetDo sends one request to E2EEDB with this instance's key.
-func ( handlers *Handlers ) closetDo( c fiber.Ctx , method string , path string , body []byte ) ( reply *closetdb.Reply , err error ) {
-	// The page says which instance its records are for. The browser may have
-	// been signed in to another one in the meantime, in another tab.
+// closetOpen is the closet's state, once the page is known to be about this
+// instance and to hold the key in use.
+func ( handlers *Handlers ) closetOpen( c fiber.Ctx ) ( state *models.ClosetState , err error ) {
 	if scope := c.Get( closetScopeHeader ); scope != "" && scope != security.ScopeFrom( c ) {
-		err = errOtherInstance
+		err = closetRefusal( errOtherInstance )
 		return
 	}
-	key , err := models.OpenClosetKey( handlers.store( c ) )
-	if err != nil { return }
-	reply , err = closetdb.Do( handlers.cfg().Closet.E2EEDBURL , key , method , path , body )
+	state , err = models.GetClosetState( handlers.store( c ) )
+	if key := c.Get( closetKeyHeader ); err == nil && key != "" && key != state.KeyID { err = errClosetReplaced }
+	if err != nil { err = closetRefusal( err ) }
 	return
 }
 
-// closetPass is closetDo with the answer handed straight on.
-func ( handlers *Handlers ) closetPass( c fiber.Ctx , method string , path string , body []byte ) ( status int , err error ) {
-	reply , do_err := handlers.closetDo( c , method , path , body )
-	if do_err != nil {
-		message , known := "" , false
-		if status , message , known = closetRefusal( do_err ); known == false {
-			err = serverError( c , do_err )
-			return
-		}
-		err = closetAnswer( c , status , message , nil )
-		return
-	}
-	status = reply.Status
-	err = closetSend( c , reply )
-	return
+// closetDocRow is one record. Body is left out of a list that did not ask for
+// bodies, and of a delete.
+type closetDocRow struct {
+	Collection string    `json:"collection"`
+	ID         string    `json:"id"`
+	Version    int64     `json:"version" jsonschema_description:"Goes up by one on every write and delete."`
+	Seq        int64     `json:"seq" jsonschema_description:"Change number, for GET /api/closet/changes?since=."`
+	UpdatedAt  time.Time `json:"updated_at"`
+	Size       int       `json:"size" jsonschema_description:"Bytes of ciphertext; 0 for a delete."`
+	Deleted    bool      `json:"deleted"`
+	Body       string    `json:"body,omitempty" jsonschema_description:"The sealed record, in base64. Only the closet key opens it."`
 }
 
-func closetSend( c fiber.Ctx , reply *closetdb.Reply ) ( err error ) {
-	if reply.RetryAfter != "" { c.Set( fiber.HeaderRetryAfter , reply.RetryAfter ) }
-	c.Set( fiber.HeaderContentType , fiber.MIMEApplicationJSON )
-	err = c.Status( reply.Status ).Send( reply.Body )
+func ( closetDocRow ) APIName() ( name string ) { name = "ClosetRecord"; return }
+
+func newClosetDocRow( doc models.ClosetDoc , with_body bool ) ( row closetDocRow ) {
+	row = closetDocRow{ Collection: doc.Collection , ID: doc.ID , Version: doc.Version , Seq: doc.Seq , UpdatedAt: doc.UpdatedAt , Size: doc.Size , Deleted: doc.Deleted }
+	if with_body { row.Body = doc.Body }
 	return
 }
 
@@ -129,21 +128,49 @@ type closetPageRequest struct {
 	Limit  int `json:"limit,omitempty" query:"limit" jsonschema:"minimum=1,maximum=1000" error:"limit must be 1-1000"`
 }
 
-func ( in closetPageRequest ) query() ( values url.Values ) {
-	values = url.Values{}
-	if in.Offset > 0 { values.Set( "offset" , strconv.Itoa( in.Offset ) ) }
-	if in.Limit > 0 { values.Set( "limit" , strconv.Itoa( in.Limit ) ) }
-	return
+func closetLimit( limit int ) int {
+	if limit == 0 { return 200 }
+	return limit
+}
+
+type closetCollectionRow struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Parent    string    `json:"parent"`
+	Position  int       `json:"position"`
+	Version   int64     `json:"version"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Lock      string    `json:"lock,omitempty" jsonschema_description:"The collection's keys, sealed with the closet key."`
+	Count     int       `json:"count"`
+	Bytes     int64     `json:"bytes"`
+}
+
+func ( closetCollectionRow ) APIName() ( name string ) { name = "ClosetCollection"; return }
+
+type closetCollectionsReply struct {
+	Collections  []closetCollectionRow `json:"collections"`
+	Total        int                   `json:"total"`
+	MaxDocBytes  int                   `json:"max_doc_bytes"`
+	MaxBatch     int                   `json:"max_batch"`
+	MaxBodyBytes int                   `json:"max_body_bytes" jsonschema_description:"Largest one request may be, as sent."`
 }
 
 // @route("GET /api/closet/collections", summary="The closet's collections",
-//     tag="Closet", access=SESSION_ONLY, feature="closet", reply_type="application/json", errors=(409,),
-//     description="E2EEDB's GET /api/collections for the closet: each collection with its sealed keys. 409 "
-//         "closet_not_set_up: no access key was added. 409 closet_key_refused: E2EEDB no longer takes it. "
-//         "502 closet_unreachable.",
+//     tag="Closet", access=SESSION_ONLY, feature="closet", errors=(409,),
+//     description="Each collection with its sealed keys and what it holds, all in one page. 409 "
+//         "closet_not_set_up: no closet was made. 409 closet_key_replaced: the key this page holds is not "
+//         "the one in use.",
 // )
-func ( handlers *Handlers ) closetListCollections( c fiber.Ctx , in *closetPageRequest ) ( err error ) {
-	_ , err = handlers.closetPass( c , http.MethodGet , "/api/collections?" + in.query().Encode() , nil )
+func ( handlers *Handlers ) closetListCollections( c fiber.Ctx , in *apidoc.None ) ( reply *closetCollectionsReply , err error ) {
+	state , err := handlers.closetOpen( c )
+	if err != nil { return }
+	counts , err := models.ClosetCounts( handlers.store( c ) )
+	if err != nil { return }
+	rows := []closetCollectionRow{ { ID: models.ClosetRoot , Name: models.ClosetRoot , Version: 1 , UpdatedAt: state.At } }
+	for index , id := range models.ClosetCollections {
+		rows = append( rows , closetCollectionRow{ ID: id , Name: id , Parent: models.ClosetRoot , Position: index , Version: 1 , UpdatedAt: state.At , Lock: state.Locks[ id ] , Count: counts[ id ].Docs , Bytes: counts[ id ].Bytes } )
+	}
+	reply = &closetCollectionsReply{ Collections: rows , Total: len( rows ) , MaxDocBytes: models.ClosetMaxDocBytes , MaxBatch: closetBatchMax , MaxBodyBytes: handlers.cfg().BodyLimit }
 	return
 }
 
@@ -153,18 +180,27 @@ type closetDocsRequest struct {
 	IncludeBody string `json:"include_body,omitempty" query:"include_body" jsonschema:"enum=true" error:"include_body must be true"`
 }
 
+type closetDocsReply struct {
+	Docs  []closetDocRow `json:"docs"`
+	Total int            `json:"total"`
+	Next  *int           `json:"next" jsonschema_description:"The next page's offset, or null."`
+}
+
 // @route("GET /api/closet/collections/{collection}/docs", summary="One collection's records",
-//     tag="Closet", access=SESSION_ONLY, feature="closet", reply_type="application/json", errors=(404, 409),
-//     description="E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a time.",
+//     tag="Closet", access=SESSION_ONLY, feature="closet", errors=(404, 409),
+//     description="Sealed records by id, a page at a time. A page ends early at 8 MiB of them.",
 // )
-func ( handlers *Handlers ) closetListDocs( c fiber.Ctx , in *closetDocsRequest ) ( err error ) {
+func ( handlers *Handlers ) closetListDocs( c fiber.Ctx , in *closetDocsRequest ) ( reply *closetDocsReply , err error ) {
 	if _ , known := closetCollections[ in.Collection ]; known == false {
-		err = closetAnswer( c , fiber.StatusNotFound , "no such collection" , nil )
+		err = refuse( fiber.StatusNotFound , "no such collection" )
 		return
 	}
-	query := in.query()
-	if in.IncludeBody != "" { query.Set( "include_body" , "true" ) }
-	_ , err = handlers.closetPass( c , http.MethodGet , "/api/collections/" + in.Collection + "/docs?" + query.Encode() , nil )
+	if _ , err = handlers.closetOpen( c ); err != nil { return }
+	docs , total , err := models.ClosetList( handlers.store( c ) , in.Collection , in.Offset , closetLimit( in.Limit ) , closetPageBytes )
+	if err != nil { return }
+	reply = &closetDocsReply{ Docs: []closetDocRow{} , Total: total }
+	for _ , doc := range docs { reply.Docs = append( reply.Docs , newClosetDocRow( doc , in.IncludeBody != "" ) ) }
+	if end := in.Offset + len( docs ); end < total { reply.Next = &end }
 	return
 }
 
@@ -174,16 +210,30 @@ type closetChangesRequest struct {
 	IncludeBody string `json:"include_body,omitempty" query:"include_body" jsonschema:"enum=true" error:"include_body must be true"`
 }
 
+type closetChangesReply struct {
+	Feed      string         `json:"feed" jsonschema_description:"Names this run of change numbers. When it is another one, start again from 0 and keep what was not sent."`
+	Changes   []closetDocRow `json:"changes"`
+	NextSince int64          `json:"next_since"`
+	More      bool           `json:"more"`
+}
+
 // @route("GET /api/closet/changes", summary="What changed in the closet",
-//     tag="Closet", access=SESSION_ONLY, feature="closet", reply_type="application/json", errors=(409, 410),
-//     description="E2EEDB's GET /api/changes: every sealed write and delete after change number since. 410 "
-//         "sync_expired: start again from 0.",
+//     tag="Closet", access=SESSION_ONLY, feature="closet", errors=(409, 410),
+//     description="Every sealed write and delete after change number since, oldest first. 410 sync_expired: "
+//         "start again from 0.",
 // )
-func ( handlers *Handlers ) closetChanges( c fiber.Ctx , in *closetChangesRequest ) ( err error ) {
-	query := url.Values{ "since": { strconv.FormatInt( in.Since , 10 ) } }
-	if in.Limit > 0 { query.Set( "limit" , strconv.Itoa( in.Limit ) ) }
-	if in.IncludeBody != "" { query.Set( "include_body" , "true" ) }
-	_ , err = handlers.closetPass( c , http.MethodGet , "/api/changes?" + query.Encode() , nil )
+func ( handlers *Handlers ) closetChanges( c fiber.Ctx , in *closetChangesRequest ) ( reply *closetChangesReply , err error ) {
+	if _ , err = handlers.closetOpen( c ); err != nil { return }
+	page , err := models.ClosetChanges( handlers.store( c ) , in.Since , closetLimit( in.Limit ) , closetPageBytes )
+	if err != nil {
+		err = closetRefusal( err )
+		return
+	}
+	reply = &closetChangesReply{ Feed: page.Feed , Changes: []closetDocRow{} , NextSince: in.Since , More: page.More }
+	for _ , doc := range page.Docs {
+		reply.Changes = append( reply.Changes , newClosetDocRow( doc , in.IncludeBody != "" ) )
+		reply.NextSince = doc.Seq
+	}
 	return
 }
 
@@ -196,24 +246,49 @@ type closetGetRequest struct {
 	Docs []closetRef `json:"docs" jsonschema:"minItems=1,maxItems=100" error:"docs must name 1-100 records"`
 }
 
+type closetFoundRow struct {
+	closetRef
+	Doc *closetDocRow `json:"doc,omitempty" jsonschema_description:"Left out when there is none."`
+}
+
+func ( closetFoundRow ) APIName() ( name string ) { name = "ClosetFound"; return }
+
+type closetGetReply struct {
+	Docs []closetFoundRow `json:"docs" jsonschema_description:"One for each asked for, in order."`
+	More bool             `json:"more" jsonschema_description:"The answer ended early, at 8 MiB: ask again for the rest."`
+}
+
 // @route("POST /api/closet/docs/get", summary="Read closet records by id",
-//     tag="Closet", access=SESSION_ONLY, feature="closet", reply_type="application/json", errors=(404, 409),
-//     description="E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.",
+//     tag="Closet", access=SESSION_ONLY, feature="closet", errors=(404, 409),
+//     description="The page uses it when a save met someone else's.",
 // )
-func ( handlers *Handlers ) closetGetDocs( c fiber.Ctx , in *closetGetRequest ) ( err error ) {
+func ( handlers *Handlers ) closetGetDocs( c fiber.Ctx , in *closetGetRequest ) ( reply *closetGetReply , err error ) {
+	if _ , err = handlers.closetOpen( c ); err != nil { return }
+	places := [][2]string{}
 	for _ , ref := range in.Docs {
 		if _ , known := closetCollections[ ref.Collection ]; known == false || closetID.MatchString( ref.ID ) == false {
-			err = closetAnswer( c , fiber.StatusNotFound , "no such collection" , nil )
+			err = refuse( fiber.StatusNotFound , "no such collection" )
 			return
 		}
+		places = append( places , [2]string{ ref.Collection , ref.ID } )
 	}
-	body , err := json.Marshal( in )
-	if err != nil { return }
-	_ , err = handlers.closetPass( c , http.MethodPost , "/api/docs/get" , body )
+	docs , err := models.ClosetGet( handlers.store( c ) , places )
+	if err != nil { return nil , closetRefusal( err ) }
+	reply = &closetGetReply{ Docs: []closetFoundRow{} }
+	used := 0
+	for index , doc := range docs {
+		row := closetFoundRow{ closetRef: in.Docs[ index ] }
+		if doc != nil {
+			if used += doc.Size; index > 0 && used > closetPageBytes { reply.More = true; return }
+			found := newClosetDocRow( *doc , true )
+			row.Doc = &found
+		}
+		reply.Docs = append( reply.Docs , row )
+	}
 	return
 }
 
-// closetOp is one write or delete, as E2EEDB takes it.
+// closetOp is one write or delete.
 type closetOp struct {
 	Op         string `json:"op"`
 	Collection string `json:"collection"`
@@ -238,158 +313,226 @@ type closetBatchRequest struct {
 	Ops    []closetOp `json:"ops" jsonschema:"minItems=1,maxItems=100" error:"ops must be 1-100 writes and deletes"`
 }
 
-// closetOpRefused is why this account may not send op, or "". if_version is
-// required: without it a write would replace whatever is there, and a second
-// send of one whose answer was lost would count as another edit.
-func closetOpRefused( op closetOp , is_admin bool ) ( status int , reason string ) {
+// closetOpRefused is why this account may not send op, or nil. if_version is
+// required for a write: without it one would replace whatever is there, and a
+// second send of one whose answer was lost would count as another edit.
+func closetOpRefused( op closetOp , is_admin bool ) ( refused error ) {
 	admin_deletes , known := closetCollections[ op.Collection ]
 	switch {
 	case known == false:
-		status , reason = fiber.StatusForbidden , "no such collection"
-	case closetID.MatchString( op.ID ) == false || ( op.Op != "set" && op.Op != "delete" ):
-		status , reason = fiber.StatusBadRequest , "bad_op"
+		refused = refuse( fiber.StatusForbidden , "no such collection" )
+	case closetID.MatchString( op.ID ) == false || ( op.Op != "set" && op.Op != "delete" ) || ( op.IfVersion != nil && *op.IfVersion < 0 ):
+		refused = refuse( fiber.StatusBadRequest , "bad_op" )
 	case op.IfVersion == nil && op.Op == "set":
-		status , reason = fiber.StatusBadRequest , "if_version_required"
+		refused = refuse( fiber.StatusBadRequest , "if_version_required" )
 	case op.Op == "delete" && admin_deletes && is_admin == false:
-		status , reason = fiber.StatusForbidden , "admin_only"
+		refused = refuse( fiber.StatusForbidden , "admin_only" )
 	}
 	return
 }
 
-// closetBatch sends saved-up work. What this account may not do is refused op
+// closetResultRow is what became of one op.
+type closetResultRow struct {
+	Status         int           `json:"status" jsonschema_description:"200, 400, 403, 404, 409 or 413. 424 not_applied: fine by itself, but atomic was set and another op was refused."`
+	Collection     string        `json:"collection"`
+	ID             string        `json:"id"`
+	Doc            *closetDocRow `json:"doc,omitempty" jsonschema_description:"On 200: the record as it is now, without its body."`
+	Repeated       bool          `json:"repeated,omitempty" jsonschema_description:"An earlier send of this already did it."`
+	Error          string        `json:"error,omitempty"`
+	CurrentVersion any           `json:"current_version,omitempty" jsonschema_description:"With version_conflict; 0 when there is no such record."`
+	Live           any           `json:"live,omitempty" jsonschema_description:"With version_conflict: whether there is such a record."`
+	MaxBytes       any           `json:"max_bytes,omitempty" jsonschema_description:"With doc_too_large."`
+}
+
+func ( closetResultRow ) APIName() ( name string ) { name = "ClosetResult"; return }
+
+func newClosetResultRow( op closetOp , result models.ClosetOpResult , applied bool ) ( row closetResultRow , err error ) {
+	row = closetResultRow{ Collection: op.Collection , ID: op.ID , Repeated: result.Repeated }
+	switch {
+	case result.Err != nil:
+		var refused *refusal
+		if errors.As( closetRefusal( result.Err ) , &refused ) == false { return row , result.Err }
+		row.Status , row.Error = refused.status , refused.message
+		row.CurrentVersion , row.Live , row.MaxBytes = refused.extra[ "current_version" ] , refused.extra[ "live" ] , refused.extra[ "max_bytes" ]
+	case applied == false && result.Repeated == false:
+		row.Status , row.Error = fiber.StatusFailedDependency , "not_applied"
+	default:
+		doc := newClosetDocRow( result.Doc , false )
+		row.Status , row.Doc = fiber.StatusOK , &doc
+	}
+	return
+}
+
+type closetBatchReply struct {
+	Results []closetResultRow `json:"results" jsonschema_description:"One for each op, in order."`
+}
+
+// closetBatch takes saved-up work. What this account may not do is refused op
 // by op and the rest goes on: refusing the request whole would leave a
 // laptop's queue stuck behind one delete.
 //
 // @route("POST /api/closet/docs/batch", summary="Save and delete closet records",
-//     tag="Closet", access=SESSION_ONLY, feature="closet", reply_type="application/json", errors=(409, 413),
-//     description="E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients or visits is "
-//         "for admins: for anyone else that op's result is 403 admin_only and the others still apply. With "
-//         "atomic, any refusal is 409 batch_refused and nothing is written.",
+//     tag="Closet", access=SESSION_ONLY, feature="closet", errors=(409, 413),
+//     description="Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send "
+//         "again as it was after a lost answer. Deleting in clients or visits is for admins: for anyone else "
+//         "that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 "
+//         "batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 // )
-func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) ( err error ) {
+func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) ( reply *closetBatchReply , err error ) {
+	if _ , err = handlers.closetOpen( c ); err != nil { return }
 	is_admin := security.ActorFrom( c ).IsAdmin()
-	results := make( []json.RawMessage , len( in.Ops ) )
-	sent := []closetOp{}
-	places := []int{}
-	for index , op := range in.Ops {
-		status , reason := closetOpRefused( op , is_admin )
-		if reason == "" {
-			sent = append( sent , op )
-			places = append( places , index )
-			continue
+	seen := map[closetRef]bool{}
+	ops := []models.ClosetOp{}
+	for _ , op := range in.Ops {
+		at := closetRef{ op.Collection , op.ID }
+		if seen[ at ] {
+			err = refuse( fiber.StatusBadRequest , "ops has the same record twice" )
+			return
 		}
-		results[ index ] , _ = json.Marshal( fiber.Map{ "status": status , "collection": op.Collection , "id": op.ID , "error": reason } )
+		seen[ at ] = true
+		ops = append( ops , models.ClosetOp{ Delete: op.Op == "delete" , Collection: op.Collection , ID: op.ID , Body: op.Body , IfVersion: op.IfVersion , Refused: closetOpRefused( op , is_admin ) } )
 	}
-	if len( sent ) < len( in.Ops ) && in.Atomic {
-		for _ , index := range places {
-			op := in.Ops[ index ]
-			results[ index ] , _ = json.Marshal( fiber.Map{ "status": fiber.StatusFailedDependency , "collection": op.Collection , "id": op.ID , "error": "not_applied" } )
-		}
-		err = closetAnswer( c , fiber.StatusConflict , "batch_refused" , fiber.Map{ "results": results } )
+	results , applied , err := models.ClosetBatch( handlers.store( c ) , ops , in.IfFeed , in.Atomic )
+	if err != nil {
+		err = closetRefusal( err )
 		return
 	}
-	if len( sent ) == 0 {
-		err = c.JSON( fiber.Map{ "results": results } )
+	rows , wrote := make( []closetResultRow , len( results ) ) , false
+	for index , result := range results {
+		if rows[ index ] , err = newClosetResultRow( in.Ops[ index ] , result , applied ); err != nil { return }
+		wrote = wrote || ( applied && result.Err == nil && result.Repeated == false )
+	}
+	if wrote { handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic ) }
+	if applied == false {
+		err = refuse( fiber.StatusConflict , "batch_refused" , fiber.Map{ "results": rows } )
 		return
 	}
-	body , err := json.Marshal( closetBatchRequest{ Atomic: in.Atomic , IfFeed: in.IfFeed , Ops: sent } )
-	if err != nil { return }
-	reply , do_err := handlers.closetDo( c , http.MethodPost , "/api/docs/batch" , body )
-	if do_err != nil {
-		// The work may have landed all the same: whoever is watching looks.
-		if errors.Is( do_err , closetdb.ErrUnreachable ) { handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic ) }
-		status , message , known := closetRefusal( do_err )
-		if known == false { return serverError( c , do_err ) }
-		return closetAnswer( c , status , message , nil )
-	}
-	if reply.Status != fiber.StatusOK {
-		err = closetSend( c , reply )
-		return
-	}
-	handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic )
-	if len( sent ) == len( in.Ops ) {
-		err = closetSend( c , reply )
-		return
-	}
-	answered := struct{ Results []json.RawMessage `json:"results"` }{}
-	if json.Unmarshal( reply.Body , &answered ) != nil || len( answered.Results ) != len( sent ) {
-		err = closetAnswer( c , fiber.StatusBadGateway , "closet_unreachable" , nil )
-		return
-	}
-	for at , index := range places { results[ index ] = answered.Results[ at ] }
-	err = c.JSON( fiber.Map{ "results": results } )
+	reply = &closetBatchReply{ Results: rows }
 	return
 }
 
 type closetStatusReply struct {
-	Ready     bool       `json:"ready" jsonschema_description:"Whether an access key was added and closet.e2eedb_url is set."`
-	HasURL    bool       `json:"has_url" jsonschema_description:"Whether closet.e2eedb_url is set."`
-	SavedAt   *time.Time `json:"saved_at" jsonschema_description:"When the access key was added, or null."`
-	ExpiresAt *time.Time `json:"expires_at" jsonschema_description:"When E2EEDB stops taking the access key, or null when it never does or there is none."`
+	Ready     bool       `json:"ready" jsonschema_description:"Whether this instance has a closet."`
+	KeyID     string     `json:"key_id" jsonschema_description:"Which closet key is in use. It says nothing about the key itself."`
+	KeySince  *time.Time `json:"key_since" jsonschema_description:"When that key was made, or null."`
 }
 
 // @route("GET /api/closet/status", summary="Whether the closet is set up",
 //     tag="Closet", access=SESSION_ONLY, feature="closet",
 // )
 func ( handlers *Handlers ) closetStatus( c fiber.Ctx , in *apidoc.None ) ( reply *closetStatusReply , err error ) {
-	key , err := models.GetClosetKey( handlers.store( c ) )
+	state , err := models.GetClosetState( handlers.store( c ) )
+	if errors.Is( err , models.ErrClosetNotSetUp ) { return &closetStatusReply{} , nil }
 	if err != nil { return }
-	reply = newClosetStatus( key , handlers.cfg().Closet.E2EEDBURL != "" )
+	reply = &closetStatusReply{ Ready: true , KeyID: state.KeyID , KeySince: &state.At }
 	return
 }
 
-func newClosetStatus( key *models.ClosetKey , has_url bool ) ( reply *closetStatusReply ) {
-	reply = &closetStatusReply{ HasURL: has_url , Ready: has_url && key != nil }
-	if key == nil { return }
-	saved := key.SavedAt
-	reply.SavedAt = &saved
-	if key.ExpiresAt.IsZero() == false {
-		expires := key.ExpiresAt
-		reply.ExpiresAt = &expires
-	}
-	return
+type closetLocksRequest struct {
+	Locks map[string]string `json:"locks" jsonschema_description:"Each collection's keys, sealed in the browser with the closet key. Never the closet key itself."`
 }
 
-type closetKeyRequest struct {
-	APIKey string `json:"api_key" jsonschema:"minLength=8,maxLength=300" jsonschema_description:"The API key inside the E2EEDB access key. Never the access key itself: its other half opens the records." error:"that is not an E2EEDB API key"`
+type closetKeyReply struct {
+	KeyID string `json:"key_id"`
 }
 
-// setClosetKey takes the half of the access key this server needs. It is
-// tried first, so a wrong or narrower key never replaces a working one, and
-// it must be for the closet alone: a key to a whole E2EEDB account would
-// reach far more than this app should.
+// createCloset starts the closet. The browser made its key, and nothing in
+// the request opens a record.
 //
-// @route("POST /api/admin/closet/key", summary="Add or replace the closet's access key",
-//     tag="Closet", role=ADMIN, access=SESSION_ONLY, feature="closet", errors=(409,),
-//     description="Kept encrypted and never shown again. It must be an E2EEDB access key scoped to the "
-//         "collection closet that may write. 409: closet_not_set_up (closet.e2eedb_url is empty), "
-//         "closet_key_refused, closet_key_wrong_scope or closet_unreachable.",
+// @route("POST /api/admin/closet", summary="Create the closet",
+//     tag="Closet", role=ADMIN, access=SESSION_ONLY, feature="closet", status=201, errors=(409,),
+//     description="An instance has one closet. 409 closet_exists: it was made already.",
 // )
-func ( handlers *Handlers ) setClosetKey( c fiber.Ctx , in *closetKeyRequest ) ( reply *closetStatusReply , err error ) {
-	answer , do_err := closetdb.Do( handlers.cfg().Closet.E2EEDBURL , in.APIKey , http.MethodGet , "/api/docs/access" , nil )
-	if do_err != nil {
-		_ , message , known := closetRefusal( do_err )
-		if known == false { return nil , do_err }
-		return nil , refuse( fiber.StatusConflict , message )
+func ( handlers *Handlers ) createCloset( c fiber.Ctx , in *closetLocksRequest ) ( reply *closetKeyReply , err error ) {
+	state , err := models.CreateCloset( handlers.store( c ) , in.Locks )
+	if err != nil {
+		err = closetRefusal( err )
+		return
 	}
-	access := struct {
-		Collection string     `json:"collection"`
-		Write      bool       `json:"write"`
-		ExpiresAt  *time.Time `json:"expires_at"`
-	}{}
-	if answer.Status != fiber.StatusOK || json.Unmarshal( answer.Body , &access ) != nil {
-		return nil , refuse( fiber.StatusConflict , "closet_key_refused" )
-	}
-	if access.Collection != "closet" || access.Write == false {
-		return nil , refuse( fiber.StatusConflict , "closet_key_wrong_scope" )
-	}
-	expires := time.Time{}
-	if access.ExpiresAt != nil { expires = *access.ExpiresAt }
-	saved , err := models.SaveClosetKey( handlers.store( c ) , in.APIKey , expires , security.UserFrom( c ).ID )
-	if err != nil { return }
-	handlers.audit( c , logs.KindAdmin , "closet access key saved" , fiber.Map{ "expires_at": access.ExpiresAt } )
+	handlers.audit( c , logs.KindAdmin , "closet created" , fiber.Map{ "key_id": state.KeyID } )
 	handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic )
-	reply = newClosetStatus( saved , true )
+	reply = &closetKeyReply{ KeyID: state.KeyID }
+	return
+}
+
+// @route("POST /api/admin/closet/key", summary="Start replacing the closet key",
+//     tag="Closet", role=ADMIN, access=SESSION_ONLY, feature="closet", errors=(409,),
+//     description="For a lost laptop. Follow with every record sealed again (POST /api/admin/closet/key/records) "
+//         "and POST /api/admin/closet/key/commit. Until then nothing changes for anyone. Starting again drops "
+//         "what an earlier start had.",
+// )
+func ( handlers *Handlers ) startClosetKey( c fiber.Ctx , in *closetLocksRequest ) ( reply *closetKeyReply , err error ) {
+	if _ , err = handlers.closetOpen( c ); err != nil { return }
+	key_id , err := models.StartClosetKeys( handlers.store( c ) , in.Locks )
+	if err != nil {
+		err = closetRefusal( err )
+		return
+	}
+	handlers.audit( c , logs.KindAdmin , "closet key replacement started" , fiber.Map{ "key_id": key_id } )
+	reply = &closetKeyReply{ KeyID: key_id }
+	return
+}
+
+type closetStageRow struct {
+	closetRef
+	Version int64  `json:"version" jsonschema:"minimum=1" jsonschema_description:"The version it was sealed again from."`
+	Body    string `json:"body"`
+}
+
+type closetStageRequest struct {
+	KeyID string           `json:"key_id"`
+	Docs  []closetStageRow `json:"docs" jsonschema:"minItems=1,maxItems=100" error:"docs must be 1-100 records"`
+}
+
+// @route("POST /api/admin/closet/key/records", summary="Send records sealed with the new closet key",
+//     tag="Closet", role=ADMIN, access=SESSION_ONLY, feature="closet", errors=(409, 413),
+//     description="They wait beside the live ones until the commit. 409 not_replacing: another replacement was "
+//         "started, or this one was finished or dropped after a day.",
+// )
+func ( handlers *Handlers ) stageClosetKey( c fiber.Ctx , in *closetStageRequest ) ( reply *okReply , err error ) {
+	ops := []models.ClosetOp{}
+	for index := range in.Docs {
+		doc := &in.Docs[ index ]
+		if _ , known := closetCollections[ doc.Collection ]; known == false || closetID.MatchString( doc.ID ) == false {
+			err = refuse( fiber.StatusBadRequest , "bad_op" )
+			return
+		}
+		ops = append( ops , models.ClosetOp{ Collection: doc.Collection , ID: doc.ID , Body: doc.Body , IfVersion: &doc.Version } )
+	}
+	if err = models.StageCloset( handlers.store( c ) , in.KeyID , ops ); err != nil {
+		err = closetRefusal( err )
+		return
+	}
+	reply = &okReply{ Ok: true }
+	return
+}
+
+type closetCommitRequest struct {
+	KeyID string `json:"key_id"`
+}
+
+type closetCommitReply struct {
+	Done    bool        `json:"done"`
+	Missing []closetRef `json:"missing" jsonschema_description:"When not done: up to 100 records to send first, because they were never sent or changed since."`
+}
+
+// @route("POST /api/admin/closet/key/commit", summary="Finish replacing the closet key",
+//     tag="Closet", role=ADMIN, access=SESSION_ONLY, feature="closet", errors=(409,),
+//     description="Puts every record sealed with the new key in place at once, or nothing. Afterwards a page "
+//         "with the old key gets 409 closet_key_replaced.",
+// )
+func ( handlers *Handlers ) commitClosetKey( c fiber.Ctx , in *closetCommitRequest ) ( reply *closetCommitReply , err error ) {
+	missing , err := models.CommitClosetKeys( handlers.store( c ) , in.KeyID )
+	if err != nil {
+		err = closetRefusal( err )
+		return
+	}
+	reply = &closetCommitReply{ Done: len( missing ) == 0 , Missing: []closetRef{} }
+	for _ , place := range missing { reply.Missing = append( reply.Missing , closetRef{ place[ 0 ] , place[ 1 ] } ) }
+	if reply.Done {
+		handlers.audit( c , logs.KindAdmin , "closet key replaced" , fiber.Map{ "key_id": in.KeyID } )
+		handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic )
+	}
 	return
 }
 

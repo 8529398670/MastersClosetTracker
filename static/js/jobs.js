@@ -13,6 +13,7 @@ const Jobs = {
   async init( me ) {
     if ( !me.is_owner ) return;
     Dom.show( Dom.get( "jobs-panel" ) , true );
+    RemoteBackup.init();
     Changes.watch( "jobs" , { screen: "jobs" , refresh: () => this.refresh() } );
     await this.refresh();
   },
@@ -52,6 +53,7 @@ const Jobs = {
       App.showError( error.message );
       return;
     }
+    RemoteBackup.refresh();
     const body = Dom.get( "jobs-table" ).querySelector( "tbody" );
     Dom.swap( body , ...payload.jobs.map( ( job ) => Dom.el( "tr" , { attrs: { "data-key": "job-" + job.name } , children: [
         Dom.el( "td" , { text: this.label( job ) } ),

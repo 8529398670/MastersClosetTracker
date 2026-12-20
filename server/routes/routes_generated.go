@@ -140,15 +140,43 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Access: apidoc.SessionOnly,
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.revokeMyViewLink , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/admin/closet" , apidoc.Op{
+		Summary: "Create the closet",
+		Description: "An instance has one closet. 409 closet_exists: it was made already.",
+		Tag: "Closet",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Admin,
+		Feature: "closet",
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.createCloset , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "POST" , "/api/admin/closet/key" , apidoc.Op{
-		Summary: "Add or replace the closet's access key",
-		Description: "Kept encrypted and never shown again. It must be an E2EEDB access key scoped to the collection closet that may write. 409: closet_not_set_up (closet.e2eedb_url is empty), closet_key_refused, closet_key_wrong_scope or closet_unreachable.",
+		Summary: "Start replacing the closet key",
+		Description: "For a lost laptop. Follow with every record sealed again (POST /api/admin/closet/key/records) and POST /api/admin/closet/key/commit. Until then nothing changes for anyone. Starting again drops what an earlier start had.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Role: apidoc.Admin,
 		Feature: "closet",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.setClosetKey , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
+	} , handlers.startClosetKey , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/admin/closet/key/commit" , apidoc.Op{
+		Summary: "Finish replacing the closet key",
+		Description: "Puts every record sealed with the new key in place at once, or nothing. Afterwards a page with the old key gets 409 closet_key_replaced.",
+		Tag: "Closet",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Admin,
+		Feature: "closet",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.commitClosetKey , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/admin/closet/key/records" , apidoc.Op{
+		Summary: "Send records sealed with the new closet key",
+		Description: "They wait beside the live ones until the commit. 409 not_replacing: another replacement was started, or this one was finished or dropped after a day.",
+		Tag: "Closet",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Admin,
+		Feature: "closet",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 413 },
+	} , handlers.stageClosetKey , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "GET" , "/api/admin/files" , apidoc.Op{
 		Summary: "List everyone's files",
 		Description: "Every account's files, a page at a time, with whose each one is (user_id, user_name). next is the offset of the following page, or null on the last one.",
@@ -676,49 +704,44 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyType: "text/event-stream",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.streamChanges , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.MountStream( app , "GET" , "/api/closet/changes" , apidoc.Op{
+	apidoc.Mount( app , "GET" , "/api/closet/changes" , apidoc.Op{
 		Summary: "What changed in the closet",
-		Description: "E2EEDB's GET /api/changes: every sealed write and delete after change number since. 410 sync_expired: start again from 0.",
+		Description: "Every sealed write and delete after change number since, oldest first. 410 sync_expired: start again from 0.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",
-		ReplyType: "application/json",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 410 },
 	} , handlers.closetChanges , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.MountStream( app , "GET" , "/api/closet/collections" , apidoc.Op{
+	apidoc.Mount( app , "GET" , "/api/closet/collections" , apidoc.Op{
 		Summary: "The closet's collections",
-		Description: "E2EEDB's GET /api/collections for the closet: each collection with its sealed keys. 409 closet_not_set_up: no access key was added. 409 closet_key_refused: E2EEDB no longer takes it. 502 closet_unreachable.",
+		Description: "Each collection with its sealed keys and what it holds, all in one page. 409 closet_not_set_up: no closet was made. 409 closet_key_replaced: the key this page holds is not the one in use.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",
-		ReplyType: "application/json",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+		Errors: []int{ 401 , 403 , 404 , 409 },
 	} , handlers.closetListCollections , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.MountStream( app , "GET" , "/api/closet/collections/{collection}/docs" , apidoc.Op{
+	apidoc.Mount( app , "GET" , "/api/closet/collections/{collection}/docs" , apidoc.Op{
 		Summary: "One collection's records",
-		Description: "E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a time.",
+		Description: "Sealed records by id, a page at a time. A page ends early at 8 MiB of them.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",
-		ReplyType: "application/json",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.closetListDocs , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.MountStream( app , "POST" , "/api/closet/docs/batch" , apidoc.Op{
+	apidoc.Mount( app , "POST" , "/api/closet/docs/batch" , apidoc.Op{
 		Summary: "Save and delete closet records",
-		Description: "E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written.",
+		Description: "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",
-		ReplyType: "application/json",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 413 },
 	} , handlers.closetBatch , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.MountStream( app , "POST" , "/api/closet/docs/get" , apidoc.Op{
+	apidoc.Mount( app , "POST" , "/api/closet/docs/get" , apidoc.Op{
 		Summary: "Read closet records by id",
-		Description: "E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.",
+		Description: "The page uses it when a save met someone else's.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",
-		ReplyType: "application/json",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.closetGetDocs , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "POST" , "/api/closet/laptops" , apidoc.Op{
@@ -1247,6 +1270,42 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "api_keys",
 		Errors: []int{ 400 , 403 , 404 },
 	} , handlers.setPortalOwnerSignIn , handlers.featureGuards()[ "api_keys" ] , handlers.Guard.RequireOwner , handlers.RequirePortal )
+	apidoc.Mount( app , "GET" , "/api/owner/remote-backup" , apidoc.Op{
+		Summary: "The second copy of the backups",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Feature: "jobs",
+		Errors: []int{ 404 },
+	} , handlers.getRemoteBackup , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/owner/remote-backup" , apidoc.Op{
+		Summary: "Set where the second copy goes",
+		Description: "token is a read and write access key for one E2EEDB folder used for nothing else. It is tried first, and sets backups.remote_url. It is in no answer afterwards: keep a copy, since it is what opens the backups if this server is lost.",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Feature: "jobs",
+		Errors: []int{ 400 , 403 , 404 , 409 },
+	} , handlers.saveRemoteBackup , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/owner/remote-backup/delete" , apidoc.Op{
+		Summary: "Stop making the second copy",
+		Description: "Forgets the access key. The copies already there stay.",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Feature: "jobs",
+		Errors: []int{ 400 , 403 , 404 },
+	} , handlers.deleteRemoteBackup , handlers.Guard.RequireOwner )
+	apidoc.Mount( app , "POST" , "/api/owner/remote-backup/run" , apidoc.Op{
+		Summary: "Back up now",
+		Description: "Starts the remote-backup job whether or not a copy is due. GET /api/owner/jobs says how it went.",
+		Tag: "Owner",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Owner,
+		Feature: "jobs",
+		Status: 202,
+		Errors: []int{ 400 , 403 , 404 , 409 },
+	} , handlers.runRemoteBackup , handlers.Guard.RequireOwner )
 	apidoc.Mount( app , "GET" , "/api/owner/settings" , apidoc.Op{
 		Summary: "config.yaml, as a form",
 		Tag: "Owner",

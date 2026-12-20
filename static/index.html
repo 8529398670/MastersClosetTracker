@@ -567,8 +567,8 @@
               <h3 id="sync-state" class="card-title"></h3>
               <p id="sync-last" class="text-body-secondary"></p>
               <p id="sync-reason" class="alert alert-warning" hidden></p>
-              <p id="sync-expiry" class="alert alert-warning" hidden></p>
               <button id="sync-now" type="button" class="btn btn-outline-secondary" data-i18n="closet.sync_now"></button>
+              <button id="sync-new-key" type="button" class="btn btn-primary" data-i18n="closet.enter_new_key" hidden></button>
             </div>
           </section>
           <section class="card">
@@ -603,14 +603,32 @@
           <section class="card">
             <div class="card-body">
               <p id="closet-setup-state" class="fw-semibold"></p>
-              <p id="closet-setup-expiry" class="text-body-secondary" hidden></p>
-              <p class="text-body-secondary" data-i18n="closet.setup_body"></p>
-              <form id="closet-setup-form" autocomplete="off">
-                <div class="mb-3">
-                  <label for="closet-setup-key" class="form-label" data-i18n="closet.setup_label"></label>
-                  <input id="closet-setup-key" class="form-control" type="password" autocomplete="off" spellcheck="false" required />
+
+              <div id="closet-setup-create">
+                <p class="text-body-secondary" data-i18n="closet.create_body"></p>
+                <button id="closet-create" type="button" class="btn btn-primary" data-i18n="closet.create_button"></button>
+              </div>
+
+              <div id="closet-setup-replace" hidden>
+                <p class="text-body-secondary" data-i18n="closet.replace_body"></p>
+                <button id="closet-replace" type="button" class="btn btn-outline-danger" data-i18n="closet.replace_button"></button>
+              </div>
+
+              <!-- A key just made, before anything uses it. -->
+              <form id="closet-made" hidden>
+                <p class="alert alert-warning" data-i18n="closet.made_body"></p>
+                <p class="mb-2"><code id="closet-made-key" class="text-break"></code></p>
+                <div class="row-actions mb-3">
+                  <button id="closet-made-copy" type="button" class="btn btn-outline-secondary" data-i18n="ui.copy"></button>
+                  <button id="closet-made-file" type="button" class="btn btn-outline-secondary" data-i18n="closet.made_file"></button>
                 </div>
-                <button type="submit" class="btn btn-primary" data-i18n="closet.setup_button"></button>
+                <div class="form-check mb-3">
+                  <input id="closet-made-saved" class="form-check-input" type="checkbox" required />
+                  <label for="closet-made-saved" class="form-check-label" data-i18n="closet.made_saved"></label>
+                </div>
+                <p id="closet-made-progress" class="text-body-secondary" role="status" hidden></p>
+                <button type="submit" id="closet-made-finish" class="btn btn-primary"></button>
+                <button id="closet-made-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
               </form>
             </div>
           </section>
@@ -1684,6 +1702,33 @@
         <section class="view" data-view="jobs" data-path="/admin/jobs" id="jobs-panel" hidden>
           <h2 class="view-title" data-i18n="jobs.heading"></h2>
           <p class="view-description" data-i18n="jobs.description"></p>
+
+          <!-- The second copy of the backups; see js/remote_backup.js. -->
+          <section class="card" id="remote-backup">
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="remote_backup.heading"></h3>
+              <p class="text-body-secondary" data-i18n="remote_backup.body"></p>
+              <p id="remote-backup-state" class="fw-semibold"></p>
+              <p id="remote-backup-last" class="text-body-secondary" hidden></p>
+              <p id="remote-backup-expiry" class="alert alert-warning" hidden></p>
+              <div id="remote-backup-actions" class="row-actions mb-3" hidden>
+                <button id="remote-backup-run" type="button" class="btn btn-primary" data-i18n="remote_backup.run_button"></button>
+                <button id="remote-backup-remove" type="button" class="btn btn-outline-danger" data-i18n="remote_backup.remove_button"></button>
+              </div>
+              <form id="remote-backup-form" autocomplete="off">
+                <div class="mb-3">
+                  <label for="remote-backup-url" class="form-label" data-i18n="remote_backup.url_label"></label>
+                  <input id="remote-backup-url" class="form-control" type="url" placeholder="https://docs.example.com" autocomplete="off" required />
+                </div>
+                <div class="mb-3">
+                  <label for="remote-backup-token" class="form-label" data-i18n="remote_backup.token_label"></label>
+                  <input id="remote-backup-token" class="form-control" type="password" autocomplete="off" spellcheck="false" required />
+                  <p class="form-text mb-0" data-i18n="remote_backup.token_help"></p>
+                </div>
+                <button type="submit" class="btn btn-outline-secondary" data-i18n="remote_backup.save_button"></button>
+              </form>
+            </div>
+          </section>
           <section class="card">
             <div class="card-body">
               <div class="table-responsive">
@@ -1845,6 +1890,7 @@
   <script src="/js/invites.js"></script>
   <script src="/js/logs.js"></script>
   <script src="/js/jobs.js"></script>
+  <script src="/js/remote_backup.js"></script>
   <script src="/js/webhooks.js"></script>
   <script src="/js/settings.js"></script>
   <script src="/js/themes_editor.js"></script>
@@ -1859,6 +1905,7 @@
   <script src="/js/closet/vault.js"></script>
   <script src="/js/closet/records.js"></script>
   <script src="/js/closet/sync.js"></script>
+  <script src="/js/closet/keys.js"></script>
   <script src="/js/closet/rules.js"></script>
   <script src="/js/closet/search.js"></script>
   <script src="/js/closet/export.js"></script>

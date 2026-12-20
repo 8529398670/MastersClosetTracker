@@ -537,6 +537,9 @@ var controlPaths = map[string]bool{
 	"/api/mcp.json": true,
 	"/api/mcp.md":   true,
 	"/api/logs/events": true,
+	// Which topic has news, in control's own scope (server/changes): no data.
+	// The Jobs screen goes by it.
+	"/api/changes": true,
 	// Live reload of the frontend's own files (server/livereload): no data.
 	"/api/live": true,
 }

@@ -4,11 +4,12 @@
 
 Masters Closet is a clothing closet that checks families in on laptops, often with unreliable wifi. Today each laptop runs a full copy of the app and syncs through a separate hub.
 
-The remake is one web app on a server, used from the browser. It keeps the existing screens, keeps working offline, and encrypts family data in the browser before it is sent anywhere. [E2EEDB](https://github.com/8529398670/E2EEDB) stores the encrypted records.
+The remake is one web app on a server, used from the browser. It keeps the existing screens, keeps working offline, and encrypts family data in the browser before it is sent anywhere. The server keeps the encrypted records in its own database, on a device used for nothing else. [E2EEDB](https://github.com/8529398670/E2EEDB) can hold an automatic copy somewhere else.
 
 **Decisions made**
 
-- The server runs the app. A laptop needs only a browser and a small print helper.
+- The server runs the app and stores the records itself. It needs no other server to work; the remote backup is optional.
+- The server runs on its own device. A laptop needs only a browser and a small print helper.
 - Search, scan, register, edit, check in and print all work offline. Deleting and merging families, exports of the full history, and managing accounts may require a connection.
 - Sign-in uses a link and a session cookie. A 4-digit PIN then unlocks the data each session, and again after 30 idle minutes.
 - Data from every older version is combined and deduplicated.
@@ -28,8 +29,8 @@ This repository is public.
 
 ```
 Browser (screens, rules, search, encryption, offline copy)
-  |-- https --> Closet app: sign-in, static files, ciphertext relay
-  |                 '-- private network --> E2EEDB: stores ciphertext
+  |-- https --> Closet app: sign-in, static files, the encrypted records
+  |                 '-- every hour, if turned on --> E2EEDB: encrypted backups
   '-- http://127.0.0.1:5961 --> Print helper --> label printer
 ```
 
@@ -38,7 +39,7 @@ Browser (screens, rules, search, encryption, offline copy)
 
 ### Records
 
-One E2EEDB account has a root collection, `closet`, with four collections under it:
+The server's database (`app.db`) has four collections:
 
 | Collection | Record id | When two edits conflict |
 |---|---|---|
@@ -53,13 +54,25 @@ One E2EEDB account has a root collection, `closet`, with four collections under 
 
 ### Keys and PIN
 
-1. The project owner creates `closet` and its four collections with the account's master key, then keeps that key offline in two places.
-2. The app uses an E2EEDB access key for `closet`. It has two halves. An admin pastes the whole key once, on the Closet key screen. The API half goes to the closet server, encrypted in that instance's database and never shown again. The key half lives only in browsers. Record its expiry date, if it has one, so it cannot lapse on a collection day.
-3. A sign-in or invite link made in an unlocked browser ends in `#k=<key half>`, never the API half. Browsers never send that part to a server. The page saves it, clears it from the address bar, and asks for a new PIN.
+1. An admin presses "Create the closet" on the Closet key screen. The browser makes the closet key and shows it once. The closet is created only after the admin confirms that the key is saved, in two places that are not the closet's laptops.
+2. The key lives only in browsers. The server gets the key's id, and each collection's own keys locked with it. It accepts only sealed records, and refuses a browser that holds a replaced key.
+3. A sign-in or invite link made in an unlocked browser ends in `#k=<closet key>`. Browsers never send that part to a server. The page saves it, clears it from the address bar, and asks for a new PIN.
 4. Links made elsewhere carry no key, so the unlock screen also accepts a pasted closet key.
 5. The laptop stores the key wrapped by the PIN (Argon2id) and by a non-exportable browser key.
 6. Ten wrong PINs erase the key. Unsent changes stay on the laptop, encrypted, and can be sent after a new link restores the same key.
 7. Sign-out erases the key and the offline copy. If changes are unsent, it warns first.
+8. "Replace closet key" seals every record again under a new key, in the admin's browser. The server changes over all at once, and only when nothing is missing, so records saved meanwhile are kept. Every other laptop then needs a new link or the new key.
+
+### Backups
+
+- **Local:** the daily backup in the data directory has the records, accounts, settings and files.
+- **Remote, optional:** the owner makes an E2EEDB folder used for nothing else and a read and write access key for it, and saves both on the Jobs screen. Every hour a full backup is encrypted on this server and sent there. The newest three stay, and the newest of each of the last seven days, or fewer when the folder is nearly full. An old copy is deleted only after a new one has arrived.
+- A failed upload shows on the Jobs screen and is tried again at the next run. The closet does not depend on it.
+- The remote copy includes `secret.key`, so it and the folder's access key are enough to rebuild a lost server. The records in it stay sealed by the closet key, which no backup has. Keep the access key and the closet key away from the device.
+- To recover on a new device: `manage fetch-backup -url <address> -token-file <file> -out backup.tar.gz`, then `docker/restore.sh backup.tar.gz`.
+- Whatever was saved after the last copy, up to about an hour, is lost if the device dies.
+- A backup from before the closet key was replaced needs the old closet key.
+- A backup of 1,000 families and 5,000 visits is about 8 MB.
 
 ### Offline and sync
 
@@ -92,7 +105,7 @@ Each phase ends with something that works and can be checked. A phase starts whe
 | Phase | Result | Depends on |
 |---|---|---|
 | 0. Preparation | Access and baseline ready | None |
-| 1. E2EEDB updates | The database supports this app | None |
+| 1. Records and sync format | The server stores encrypted records | None |
 | 2. Scaffold and staging | An empty app on https | 0 |
 | 3. Encrypted sync | One test record syncs offline and back | 1, 2 |
 | 4. Rules and search | Old behavior matched in the browser | 2 |
@@ -119,25 +132,18 @@ Each phase ends with something that works and can be checked. A phase starts whe
 
 **Found for phase 7:** the hub keeps deleted records, and the import must not bring those back from older databases. The original app and the older remote database hold some families and visits the hub lacks. Some of their visits also carry a later stamp than the hub's copy, so check why before letting "newest wins" replace hub data.
 
-### Phase 1: E2EEDB updates
+### Phase 1: Records and sync format
 
-**Status:** done 2026-12-19.
+**Status:** done 2026-12-20.
 
-These are additive, so existing E2EEDB users see no change. They ship from the E2EEDB repository with their own tests.
+The records were first kept in E2EEDB. They are now in this server's own database, with the same format and sync rules, so E2EEDB's browser client is used unchanged.
 
-| Update | Why it is needed |
-|---|---|
-| `GET /api/changes?include_body=true`, with pages capped by size | The feed has no contents today, so each change costs another request. |
-| A feed id in `/api/changes` that changes when a backup is restored | A restore winds change numbers back. Without this, laptops would silently miss later changes. |
-| `POST /api/docs/batch`: up to 100 writes or deletes within the request size limit, each with its own `if_version` and result, plus an all-or-nothing option | Uploads an offline queue in a few requests. Merging two families must never half-finish. |
-| Safe retries: resending the same encrypted body, or deleting something already deleted by that request, answers success | A reply lost to bad wifi would otherwise look like someone else's edit. |
-| Rate limit per verified API key, with its own live setting | Every laptop reaches E2EEDB through the closet server's one address. |
-| Key handling, sealing and opening split out of `static/js/docs.js` into a screen-free `docs_client.js` | The closet can use the same file instead of a rewritten copy. |
-| Optional `docker.network` setting | The closet container can reach E2EEDB privately. |
+- `server/models/closet_records.go`: the records, the change feed, batches of up to 100 with an all-or-nothing option, safe retries, and replacing the key.
+- The feed has an id that changes when a backup is restored. A restore winds change numbers back, and laptops would otherwise miss later changes.
+- `server/backup/remote.go`: the remote backup. `server/manage/fetch_backup.go` gets one back.
+- Deleted records are kept 30 days, so a laptop that was away that long downloads everything again.
 
-Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/backup.go`, `server/middleware/middleware.go`, `client/client.go`, `static/js/docs.js`, `docker/run.sh`.
-
-**Done when:** `go test ./...` and `scripts/check_crypto.js` pass, the Documents screen still works, and the release is healthy on the server.
+**Done when:** `go test ./...` passes and `scripts/check_closet.js` passes with no E2EEDB running.
 
 ### Phase 2: Scaffold and staging
 
@@ -148,28 +154,26 @@ Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/b
 - The scaffold tool refuses a folder that already has files. Scaffold into an empty temporary folder, then copy the result here without replacing this plan, `tools/` or `testdata/`.
 - Keep this repository's ignore rules after scaffolding, and check them before the first push.
 - Deploy staging early behind https, rebuilding on each push. Service workers and browser encryption need it.
-- Staging has its own E2EEDB account and never holds real family data.
+- Staging never holds real family data.
 
 **Done when:** a sign-in link works on the staging address from a real laptop.
 
 ### Phase 3: Encrypted sync
 
-**Status:** built. The offline, interrupted upload, two-browser, update, restore, encryption, PIN and access checks below pass on a development machine, with the app and a copy of E2EEDB. The sync, two-browser, PIN and encryption ones also pass on staging over https. `scripts/check_closet.js` runs the sync and PIN ones again.
+**Status:** built. The offline, interrupted upload, two-browser, update, restore, encryption, PIN and access checks below pass on a development machine, with the records in the app's own database and no E2EEDB running. `scripts/check_closet.js` runs the sync and PIN ones again.
 
 Server, kept thin:
 
-- `server/closetdb/`: the E2EEDB relay client.
-- `server/routes/closet.go`: pull, push and delete. Viewers read, users write, and only admins delete families or visits. It is bound to one instance and refuses any other.
+- `server/routes/closet.go`: pull, push, delete, creating the closet and replacing its key. Viewers read, users write, and only admins delete families or visits. It is bound to one instance and refuses any other.
 - After a write, `Changes.Tell` prompts other open browsers to pull.
 - `server/routes/service_worker.go`: serves `/sw.js` with a file list built from the embedded files.
 - The closet's request size and rate limits allow a full offline queue to upload.
 
 Browser, in `static/js/closet/`:
 
-- `vault.js` (key and PIN), `records.js` (merging and the conflict list), `sync.js` (the relay and the offline store), `offline.js` (the service worker and the last known account), `link.js` (the key in links) and `closet.js` (screens and idle lock).
+- `vault.js` (key and PIN), `records.js` (merging and the conflict list), `keys.js` (making and replacing the closet key), `sync.js` (the server and the offline store), `offline.js` (the service worker and the last known account), `link.js` (the key in links) and `closet.js` (screens and idle lock).
 - Copied unchanged from E2EEDB: `docs_client.js`, `docs_crypto.js`, `docs_api.js`, `docs_sync.js` and `vendor/sodium.js`. `docs_sync.js` is the outbox, the retries and the one syncing tab.
-- `scripts/make_closet_key.js` creates `closet`, its collections and the access key in an E2EEDB account.
-- `docker.network` puts both containers on one private network.
+- `docker.network` lets the container reach an E2EEDB on the same machine, for the remote backup.
 
 Build the smallest complete path first: link, PIN, save one invented record offline, reconnect, and see it in a second browser. Then add conflicts, expiry and recovery.
 
@@ -234,7 +238,7 @@ Sources are the newer hub, the older remote database, the original app's databas
 4. Merge certain duplicates automatically: same full name and same birthday, or same full name and phone with no conflicting birthday. The conflict check keeps a parent and child with the same name apart. Everything else goes to Possible duplicates for a person to decide.
 5. Keep every old barcode on the merged family, so cards and printed tickets still scan.
 6. Dry run with a counts-only report that contains no names. Keep a private list of automatic merges so any can be undone.
-7. Encrypt and upload to a separate live E2EEDB account, never to staging.
+7. Encrypt with the live closet's key and upload to the live server, never to staging.
 
 The tool can run again safely. Ids stay the same, and it never overwrites a record edited in the new app since the last import. It lists those instead.
 
@@ -242,9 +246,9 @@ The tool can run again safely. Ids stay the same, and it never overwrites a reco
 
 ### Phase 8: Pilot and switch
 
-1. Turn on scheduled, encrypted backups of both the closet app and E2EEDB, then restore one on another machine. The master key is kept separately.
+1. Turn on the remote backup, then restore one on another machine. The closet key and the access key are kept separately.
 2. Replace the contents of the `MastersClosetTracker` repository in one new commit on `master`, without a force push. The old code stays in its history. Point `gitPushUpdate.sh` and automatic deployment at it.
-3. Put the app on its live address, connected to the live account, and check that it is healthy.
+3. Put the app on its own device at its live address, create the closet, and check that it is healthy.
 4. Set up each laptop: disk encryption, browser, print helper, sign-in link, PIN, and a test ticket.
 5. Import, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
 6. Fix what the day turned up, import again for late changes, and switch every laptop.
@@ -257,10 +261,10 @@ The tool can run again safely. Ids stay the same, and it never overwrites a reco
 ## If a laptop is lost
 
 1. Disable its account and end its sessions. This stops it syncing.
-2. If its disk was not encrypted, rotate the `closet` keys in E2EEDB with the master key. This also cancels the app's access key.
-3. Create a new access key, paste it on the Closet key screen, and send every user a new link.
+2. If its disk was not encrypted, have every other laptop send its changes, then use "Replace closet key" on the Closet key screen.
+3. Save the new key and send every user a new link.
 
-Upload or export unsent changes on the other laptops before rotating, because they are sealed with the old key. Practice this on staging before phase 8.
+Changes still unsent on another laptop are lost with the old key, because they are sealed with it. Replacing the key takes under a minute for a few thousand records. Practice this on staging before phase 8.
 
 ## Verification
 
@@ -269,8 +273,10 @@ Upload or export unsent changes on the other laptops before rotating, because th
 - **Interrupted upload:** drop the connection after a save lands but before the reply. Nothing is duplicated or reported as a conflict.
 - **Two browsers:** edit different fields, edit the same field, delete against edit, and check in the same family twice while both are offline. Repeat with one clock an hour wrong.
 - **Updates:** a laptop that was offline during a release loads the new version and still sends its outbox.
-- **Restore:** after E2EEDB is restored from a backup, browsers download everything again and keep unsent changes.
-- **Encryption:** search both apps' databases, logs and backups for a known test name and the key. Neither may appear.
+- **Restore:** after the server is restored from a backup, browsers download everything again and keep unsent changes.
+- **Remote backup:** upload to a test E2EEDB, fetch into an empty folder, restore there, and open the records with the closet key. With E2EEDB stopped, the closet keeps working and the Jobs screen shows the failure.
+- **Replacing the key:** records saved on another laptop meanwhile are kept, and the old key opens and saves nothing afterwards.
+- **Encryption:** search the database, logs, and local and remote backups for a known test name and the closet key, also with `encrypt_at_rest` off. Neither may appear.
 - **PIN:** it locks after 30 idle minutes and on browser close. Ten wrong tries erase the key, and a new link recovers the unsent changes.
 - **Access:** a viewer cannot write, a user cannot delete, and a disabled account is cut off and its laptop copy cleared on reconnect.
 - **Import:** counts match, a second run changes nothing, and edits made in the new app survive it.
@@ -281,7 +287,7 @@ Upload or export unsent changes on the other laptops before rotating, because th
 
 | Decision | Needed by | Default |
 |---|---|---|
-| Two safe places for the master key | Phase 7 | A password manager and an offline copy |
+| Two safe places for the closet key, and for the backup's access key | Phase 7 | A password manager and an offline copy |
 | When a laptop must next connect | Phase 8 | At least every 30 days, matching how long deletes are kept |
 | Live address | Phase 8 | None |
 | Date of the pilot day | Phase 8 | A quieter collection day |

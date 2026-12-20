@@ -25,6 +25,8 @@ const Closet = {
   newKey: "",
   notice: "",
   setup: null,
+  // Keys just made, until they are in use (ClosetKeys.make).
+  made: null,
   settled: null,
   channel: null,
   idleMs: 30 * 60 * 1000,
@@ -67,7 +69,13 @@ const Closet = {
     Dom.onSubmit( Dom.get( "closet-unlock-form" ) , ( event ) => this.onUnlock( event ) );
     Dom.onSubmit( Dom.get( "closet-pin-form" ) , ( event ) => this.onNewPin( event ) );
     Dom.onSubmit( Dom.get( "closet-paste-form" ) , ( event ) => this.onPaste( event ) );
-    Dom.onSubmit( Dom.get( "closet-setup-form" ) , ( event ) => this.onSetup( event ) );
+    Dom.onSubmit( Dom.get( "closet-made" ) , ( event ) => this.onMade( event ) );
+    Dom.onPress( Dom.get( "closet-create" ) , () => this.onMake() );
+    Dom.onPress( Dom.get( "closet-replace" ) , () => this.onReplace() );
+    Dom.onPress( Dom.get( "closet-made-copy" ) , () => Dom.copy( Dom.get( "closet-made-key" ) ) );
+    Dom.onPress( Dom.get( "closet-made-file" ) , () => Dom.download( "closet-key.txt" , this.made.token + "\n" ) );
+    Dom.onPress( Dom.get( "closet-made-cancel" ) , () => this.onCancelMade() );
+    Dom.onPress( Dom.get( "sync-new-key" ) , () => this.takeNewKey( "" ) );
     Dom.get( "closet-repin" ).addEventListener( "click" , () => this.become( "new_pin" ) );
     Dom.get( "closet-lock" ).addEventListener( "click" , () => this.lock( true ) );
     Dom.onPress( Dom.get( "sync-now" ) , () => this.store.sync.sync() );
@@ -103,14 +111,28 @@ const Closet = {
   async takeLink() {
     const brought = ClosetLink.key;
     ClosetLink.key = "";
-    const key = brought ? ClosetStore.keyHalf( brought ) : "";
+    let key = brought ? ClosetStore.keyIn( brought ) : "";
     if ( brought && !key ) this.notice = "closet.bad_link_key";
-    if ( this.state === "open" ) return;
+    if ( key && await this.outOfUse( key ) ) {
+      this.notice = "errors.closet_old_key";
+      key = "";
+    }
+    if ( this.state === "open" ) {
+      if ( !key || !this.replacedHere() ) return;
+      await this.lock( true );
+    }
     this.newKey = key;
     const has = await this.vault.has();
     // The key this browser already has: the link only offers a new PIN.
     const same = key && has && ( await this.kept.get( this.copyName() ) ) === ClosetStore.nameOf( DocsCrypto.parseToken( key ) );
     this.become( key && !same ? "new_pin" : has ? "locked" : "no_key" );
+  },
+
+  // Whether the server says the closet has another key now. Without an answer
+  // the key is taken as it is: syncing finds out later.
+  async outOfUse( key ) {
+    const now = await Api.closetStatus().catch( () => null );
+    return Boolean( now && now.ready ) && now.key_id !== ClosetKeys.idOf( key );
   },
 
   become( state ) {
@@ -187,9 +209,13 @@ const Closet = {
     input.value = "";
     // A whole link works as well as the key alone.
     const at = text.indexOf( ClosetLink.prefix );
-    const key = ClosetStore.keyHalf( at < 0 ? text : text.slice( at + ClosetLink.prefix.length ) );
+    const key = ClosetStore.keyIn( at < 0 ? text : text.slice( at + ClosetLink.prefix.length ) );
     if ( !key ) {
       this.problem( I18n.get( "errors.closet_bad_key" ) );
+      return;
+    }
+    if ( await this.outOfUse( key ) ) {
+      this.problem( I18n.get( "errors.closet_old_key" ) );
       return;
     }
     this.newKey = key;
@@ -205,13 +231,16 @@ const Closet = {
   async openWith( token ) {
     const api = new ClosetApi( {
       scope: this.me.scope,
+      key: ClosetKeys.idOf( token ),
       before: () => this.reconnect(),
       onSignedOut: () => Api.sessionEnded(),
     } );
     const store = new ClosetStore( token , api );
     store.sync.on( "change" , () => this.refreshSoon() );
     store.sync.on( "status" , ( status ) => {
+      const before = this.replacedHere();
       this.settled = status;
+      if ( this.replacedHere() && !before ) App.showError( I18n.get( "errors.closet_key_replaced" ) );
       this.paintStatus();
       this.refreshSync();
     } );
@@ -371,44 +400,96 @@ const Closet = {
     } catch ( error ) {
       return;
     }
-    const setup = this.setup;
-    const key = !setup.has_url ? "closet.setup_no_url" : setup.ready ? "closet.setup_ready" : "closet.setup_no_key";
-    Dom.text( Dom.get( "closet-setup-state" ) , I18n.get( key ) );
-    const expires = setup.expires_at ? new Date( setup.expires_at ) : null;
-    Dom.show( Dom.get( "closet-setup-expiry" ) , Boolean( expires ) );
-    if ( expires ) Dom.text( Dom.get( "closet-setup-expiry" ) , I18n.get( "closet.setup_expires" ).replace( "{date}" , expires.toLocaleDateString() ) );
-    const soon = expires && expires.getTime() - Date.now() < 45 * 24 * 3600 * 1000;
-    Dom.show( Dom.get( "sync-expiry" ) , Boolean( soon ) );
-    if ( soon ) Dom.text( Dom.get( "sync-expiry" ) , I18n.get( "closet.expires_soon" ).replace( "{date}" , expires.toLocaleDateString() ) );
+    this.paintSetup();
   },
 
-  async onSetup( event ) {
+  paintSetup() {
+    const { ready , key_since } = this.setup;
+    const state = I18n.get( ready ? "closet.setup_ready" : "closet.setup_none" );
+    Dom.text( Dom.get( "closet-setup-state" ) , state.replace( "{date}" , ready ? new Date( key_since ).toLocaleDateString() : "" ) );
+    const made = Boolean( this.made );
+    Dom.show( Dom.get( "closet-setup-create" ) , !ready && !made );
+    Dom.show( Dom.get( "closet-setup-replace" ) , ready && !made );
+    Dom.show( Dom.get( "closet-made" ) , made );
+    Dom.text( Dom.get( "closet-made-key" ) , made ? this.made.token : "" );
+    Dom.text( Dom.get( "closet-made-finish" ) , I18n.get( ready ? "closet.replace_finish" : "closet.create_finish" ) );
+    Dom.get( "closet-made-saved" ).checked = false;
+    Dom.show( Dom.get( "closet-made-progress" ) , false );
+  },
+
+  // A key nobody has saved yet, so nothing is sealed with it and cancelling
+  // loses nothing.
+  onMake() {
+    this.made = ClosetKeys.make();
+    this.paintSetup();
+  },
+
+  async onReplace() {
+    if ( this.state !== "open" || !this.connected() ) {
+      App.showError( I18n.get( this.connected() ? "errors.closet_locked_here" : "errors.closet_needs_server" ) );
+      return;
+    }
+    if ( !( await Dom.confirm( I18n.get( "closet.replace_confirm" ) ) ) ) return;
+    this.onMake();
+  },
+
+  onCancelMade() {
+    this.made = null;
+    this.paintSetup();
+  },
+
+  async onMade( event ) {
     event.preventDefault();
-    const input = Dom.get( "closet-setup-key" );
-    const text = input.value.trim();
-    const key = ClosetStore.keyHalf( text );
-    if ( !key ) {
-      App.showError( I18n.get( "errors.closet_bad_key" ) );
+    const { made , store } = this;
+    const replacing = this.setup.ready;
+    if ( replacing && !store ) {
+      App.showError( I18n.get( "errors.closet_locked_here" ) );
       return;
     }
+    const cancel = Dom.get( "closet-made-cancel" );
+    const line = Dom.get( "closet-made-progress" );
+    cancel.disabled = true;
     try {
-      // Only the API half leaves the browser. The other half opens records.
-      await Api.setClosetKey( DocsCrypto.parseToken( text ).api_key );
+      if ( replacing ) {
+        Dom.show( line , true );
+        await ClosetKeys.replace( { store: store , admin: Api , made: made , progress: ( done , total ) => {
+          // Sealing again is use, so the closet does not lock half way.
+          this.used();
+          Dom.text( line , I18n.get( "closet.replace_progress" ).replace( "{done}" , done ).replace( "{total}" , total ) );
+        } } );
+      } else {
+        await Api.createCloset( made.locks );
+      }
     } catch ( error ) {
-      App.showError( Dom.worded( error ) );
-      return;
+      // The answer may have been lost after the server did it.
+      const now = await Api.closetStatus().catch( () => ( {} ) );
+      if ( now.key_id !== made.id ) {
+        Dom.show( line , false );
+        App.showError( Dom.worded( error ) );
+        return;
+      }
+    } finally {
+      cancel.disabled = false;
     }
-    input.value = "";
+    this.made = null;
     await this.refreshSetup();
-    Dom.toast( I18n.get( "closet.setup_saved" ) , "ok" );
-    if ( this.store ) {
-      this.store.sync.sync();
-      return;
-    }
-    if ( await this.vault.has() ) return;
-    this.newKey = key;
-    this.become( "new_pin" );
+    Dom.toast( I18n.get( replacing ? "closet.replaced" : "closet.created_closet" ) , "ok" );
+    await this.takeNewKey( made.token );
     Nav.show( "check-in" );
+  },
+
+  // From the key this browser had, if any, to another, which needs a PIN. ""
+  // asks for the key first.
+  async takeNewKey( token ) {
+    Dom.show( Dom.get( "error-banner" ) , false );
+    await this.lock( true );
+    this.newKey = token;
+    this.become( token ? "new_pin" : "no_key" );
+  },
+
+  // Whether the server said that the key here is no longer the one in use.
+  replacedHere() {
+    return Boolean( this.settled ) && this.settled.error === "closet_key_replaced";
   },
 
   // ---- drawing --------------------------------------------------------------
@@ -473,6 +554,7 @@ const Closet = {
     const reason = standing === "problem" && this.settled.error ? this.reason( this.settled.error ) : "";
     Dom.text( Dom.get( "sync-reason" ) , reason );
     Dom.show( Dom.get( "sync-reason" ) , reason !== "" );
+    Dom.show( Dom.get( "sync-new-key" ) , this.replacedHere() );
   },
 
   reason( code ) {

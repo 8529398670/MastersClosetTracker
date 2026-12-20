@@ -3423,6 +3423,10 @@ Accounts matching a name
 | POST | [`/api/owner/portal/connect`](#post-apiownerportalconnect) | Connect ProjectPortal | browser session only, the owner |
 | POST | [`/api/owner/portal/disconnect`](#post-apiownerportaldisconnect) | Disconnect ProjectPortal | browser session only, the owner |
 | POST | [`/api/owner/portal/owner-sign-in`](#post-apiownerportalowner-sign-in) | Let ProjectPortal sign you in | browser session only, the owner |
+| GET | [`/api/owner/remote-backup`](#get-apiownerremote-backup) | The second copy of the backups | browser session only, the owner |
+| POST | [`/api/owner/remote-backup`](#post-apiownerremote-backup) | Set where the second copy goes | browser session only, the owner |
+| POST | [`/api/owner/remote-backup/delete`](#post-apiownerremote-backupdelete) | Stop making the second copy | browser session only, the owner |
+| POST | [`/api/owner/remote-backup/run`](#post-apiownerremote-backuprun) | Back up now | browser session only, the owner |
 | GET | [`/api/owner/settings`](#get-apiownersettings) | config.yaml, as a form | browser session only, the owner |
 | POST | [`/api/owner/settings`](#post-apiownersettings) | Save settings | browser session only, the owner |
 | POST | [`/api/owner/users/{user_id}/password-access`](#post-apiownerusersuser_idpassword-access) | Allow or block an account's password | browser session only, instance admins and the owner |
@@ -3740,6 +3744,88 @@ on true lets the service account user_id make one-time, 15-minute login links fo
 | `user_id` | integer | yes | at least 1 | The service account. |
 
 **Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/owner/remote-backup
+
+The second copy of the backups
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 404, 429, 503 |
+
+**Reply 200**: Success
+
+[`RemoteBackup`](#remotebackup).
+
+### POST /api/owner/remote-backup
+
+Set where the second copy goes
+
+token is a read and write access key for one E2EEDB folder used for nothing else. It is tried first, and sets backups.remote_url. It is in no answer afterwards: keep a copy, since it is what opens the backups if this server is lost.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `token` | string | yes | 1 to 4000 characters |  |
+| `url` | string | yes | 1 to 300 characters |  |
+
+**Reply 200**: Success
+
+[`RemoteBackup`](#remotebackup).
+
+### POST /api/owner/remote-backup/delete
+
+Stop making the second copy
+
+Forgets the access key. The copies already there stay.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/owner/remote-backup/run
+
+Back up now
+
+Starts the remote-backup job whether or not a copy is due. GET /api/owner/jobs says how it went.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 202**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
@@ -4336,7 +4422,10 @@ Text, as `text/plain`.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
-| POST | [`/api/admin/closet/key`](#post-apiadminclosetkey) | Add or replace the closet's access key | browser session only, admins |
+| POST | [`/api/admin/closet`](#post-apiadmincloset) | Create the closet | browser session only, admins |
+| POST | [`/api/admin/closet/key`](#post-apiadminclosetkey) | Start replacing the closet key | browser session only, admins |
+| POST | [`/api/admin/closet/key/commit`](#post-apiadminclosetkeycommit) | Finish replacing the closet key | browser session only, admins |
+| POST | [`/api/admin/closet/key/records`](#post-apiadminclosetkeyrecords) | Send records sealed with the new closet key | browser session only, admins |
 | GET | [`/api/closet/changes`](#get-apiclosetchanges) | What changed in the closet | browser session only, anyone signed in |
 | GET | [`/api/closet/collections`](#get-apiclosetcollections) | The closet's collections | browser session only, anyone signed in |
 | GET | [`/api/closet/collections/{collection}/docs`](#get-apiclosetcollectionscollectiondocs) | One collection's records | browser session only, anyone signed in |
@@ -4346,11 +4435,11 @@ Text, as `text/plain`.
 | POST | [`/api/closet/laptops/check`](#post-apiclosetlaptopscheck) | Whether a browser must delete its offline copy | anyone |
 | GET | [`/api/closet/status`](#get-apiclosetstatus) | Whether the closet is set up | browser session only, anyone signed in |
 
-### POST /api/admin/closet/key
+### POST /api/admin/closet
 
-Add or replace the closet's access key
+Create the closet
 
-Kept encrypted and never shown again. It must be an E2EEDB access key scoped to the collection closet that may write. 409: closet_not_set_up (closet.e2eedb_url is empty), closet_key_refused, closet_key_wrong_scope or closet_unreachable.
+An instance has one closet. 409 closet_exists: it was made already.
 
 |  |  |
 |---|---|
@@ -4361,23 +4450,100 @@ Kept encrypted and never shown again. It must be an E2EEDB access key scoped to 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `api_key` | string | yes | 8 to 300 characters | The API key inside the E2EEDB access key. Never the access key itself: its other half opens the records. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `locks` | map of string | yes |  | Each collection's keys, sealed in the browser with the closet key. Never the closet key itself. |
+
+**Reply 201**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key_id` | string | yes |  |  |
+
+### POST /api/admin/closet/key
+
+Start replacing the closet key
+
+For a lost laptop. Follow with every record sealed again (POST /api/admin/closet/key/records) and POST /api/admin/closet/key/commit. Until then nothing changes for anyone. Starting again drops what an earlier start had.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `locks` | map of string | yes |  | Each collection's keys, sealed in the browser with the closet key. Never the closet key itself. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `expires_at` | string (date-time) or null | yes |  | When E2EEDB stops taking the access key, or null when it never does or there is none. |
-| `has_url` | boolean | yes |  | Whether closet.e2eedb_url is set. |
-| `ready` | boolean | yes |  | Whether an access key was added and closet.e2eedb_url is set. |
-| `saved_at` | string (date-time) or null | yes |  | When the access key was added, or null. |
+| `key_id` | string | yes |  |  |
+
+### POST /api/admin/closet/key/commit
+
+Finish replacing the closet key
+
+Puts every record sealed with the new key in place at once, or nothing. Afterwards a page with the old key gets 409 closet_key_replaced.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `done` | boolean | yes |  |  |
+| `missing` | array of object | yes |  | When not done: up to 100 records to send first, because they were never sent or changed since. |
+| `missing[].collection` | string | yes |  |  |
+| `missing[].id` | string | yes |  |  |
+
+### POST /api/admin/closet/key/records
+
+Send records sealed with the new closet key
+
+They wait beside the live ones until the commit. 409 not_replacing: another replacement was started, or this one was finished or dropped after a day.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 400, 401, 403, 404, 409, 413, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `docs` | array of object | yes |  |  |
+| `docs[].body` | string | yes |  |  |
+| `docs[].collection` | string | yes |  |  |
+| `docs[].id` | string | yes |  |  |
+| `docs[].version` | integer | yes | at least 1 | The version it was sealed again from. |
+| `key_id` | string | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### GET /api/closet/changes
 
 What changed in the closet
 
-E2EEDB's GET /api/changes: every sealed write and delete after change number since. 410 sync_expired: start again from 0.
+Every sealed write and delete after change number since, oldest first. 410 sync_expired: start again from 0.
 
 |  |  |
 |---|---|
@@ -4394,35 +4560,39 @@ E2EEDB's GET /api/changes: every sealed write and delete after change number sin
 
 **Reply 200**: Success
 
-An empty object.
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `changes` | array of [`ClosetRecord`](#closetrecord) | yes |  |  |
+| `feed` | string | yes |  | Names this run of change numbers. When it is another one, start again from 0 and keep what was not sent. |
+| `more` | boolean | yes |  |  |
+| `next_since` | integer | yes |  |  |
 
 ### GET /api/closet/collections
 
 The closet's collections
 
-E2EEDB's GET /api/collections for the closet: each collection with its sealed keys. 409 closet_not_set_up: no access key was added. 409 closet_key_refused: E2EEDB no longer takes it. 502 closet_unreachable.
+Each collection with its sealed keys and what it holds, all in one page. 409 closet_not_set_up: no closet was made. 409 closet_key_replaced: the key this page holds is not the one in use.
 
 |  |  |
 |---|---|
 | Who may call | browser session only, anyone signed in |
-| Errors | 400, 401, 403, 404, 409, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `offset` | query | integer | no | at least 0 |  |
-| `limit` | query | integer | no | 1 to 1000 |  |
+| Errors | 401, 403, 404, 409, 429, 503 |
 
 **Reply 200**: Success
 
-An empty object.
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `collections` | array of [`ClosetCollection`](#closetcollection) | yes |  |  |
+| `max_batch` | integer | yes |  |  |
+| `max_body_bytes` | integer | yes |  | Largest one request may be, as sent. |
+| `max_doc_bytes` | integer | yes |  |  |
+| `total` | integer | yes |  |  |
 
 ### GET /api/closet/collections/{collection}/docs
 
 One collection's records
 
-E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a time.
+Sealed records by id, a page at a time. A page ends early at 8 MiB of them.
 
 |  |  |
 |---|---|
@@ -4440,13 +4610,17 @@ E2EEDB's GET /api/collections/{collection}/docs: sealed records, a page at a tim
 
 **Reply 200**: Success
 
-An empty object.
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `docs` | array of [`ClosetRecord`](#closetrecord) | yes |  |  |
+| `next` | integer or null | yes |  | The next page's offset, or null. |
+| `total` | integer | yes |  |  |
 
 ### POST /api/closet/docs/batch
 
 Save and delete closet records
 
-E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written.
+Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.
 
 |  |  |
 |---|---|
@@ -4469,13 +4643,15 @@ E2EEDB's POST /api/docs/batch, with one result for each op. Deleting in clients 
 
 **Reply 200**: Success
 
-An empty object.
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `results` | array of [`ClosetResult`](#closetresult) | yes |  | One for each op, in order. |
 
 ### POST /api/closet/docs/get
 
 Read closet records by id
 
-E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.
+The page uses it when a save met someone else's.
 
 |  |  |
 |---|---|
@@ -4493,7 +4669,10 @@ E2EEDB's POST /api/docs/get. The page uses it when a save met someone else's.
 
 **Reply 200**: Success
 
-An empty object.
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `docs` | array of [`ClosetFound`](#closetfound) | yes |  | One for each asked for, in order. |
+| `more` | boolean | yes |  | The answer ended early, at 8 MiB: ask again for the rest. |
 
 ### POST /api/closet/laptops
 
@@ -4552,10 +4731,9 @@ Whether the closet is set up
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `expires_at` | string (date-time) or null | yes |  | When E2EEDB stops taking the access key, or null when it never does or there is none. |
-| `has_url` | boolean | yes |  | Whether closet.e2eedb_url is set. |
-| `ready` | boolean | yes |  | Whether an access key was added and closet.e2eedb_url is set. |
-| `saved_at` | string (date-time) or null | yes |  | When the access key was added, or null. |
+| `key_id` | string | yes |  | Which closet key is in use. It says nothing about the key itself. |
+| `key_since` | string (date-time) or null | yes |  | When that key was made, or null. |
+| `ready` | boolean | yes |  | Whether this instance has a closet. |
 
 ## Instances
 
@@ -5066,6 +5244,55 @@ The shapes the routes above refer to by name.
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
 
+### ClosetCollection
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `bytes` | integer | yes |  |  |
+| `count` | integer | yes |  |  |
+| `id` | string | yes |  |  |
+| `lock` | string | no |  | The collection's keys, sealed with the closet key. |
+| `name` | string | yes |  |  |
+| `parent` | string | yes |  |  |
+| `position` | integer | yes |  |  |
+| `updated_at` | string (date-time) | yes |  |  |
+| `version` | integer | yes |  |  |
+
+### ClosetFound
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `collection` | string | yes |  |  |
+| `doc` | [`ClosetRecord`](#closetrecord) or null | no |  | Left out when there is none. |
+| `id` | string | yes |  |  |
+
+### ClosetRecord
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `body` | string | no |  | The sealed record, in base64. Only the closet key opens it. |
+| `collection` | string | yes |  |  |
+| `deleted` | boolean | yes |  |  |
+| `id` | string | yes |  |  |
+| `seq` | integer | yes |  | Change number, for GET /api/closet/changes?since=. |
+| `size` | integer | yes |  | Bytes of ciphertext; 0 for a delete. |
+| `updated_at` | string (date-time) | yes |  |  |
+| `version` | integer | yes |  | Goes up by one on every write and delete. |
+
+### ClosetResult
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `collection` | string | yes |  |  |
+| `current_version` | any | no |  | With version_conflict; 0 when there is no such record. |
+| `doc` | [`ClosetRecord`](#closetrecord) or null | no |  | On 200: the record as it is now, without its body. |
+| `error` | string | no |  |  |
+| `id` | string | yes |  |  |
+| `live` | any | no |  | With version_conflict: whether there is such a record. |
+| `max_bytes` | any | no |  | With doc_too_large. |
+| `repeated` | boolean | no |  | An earlier send of this already did it. |
+| `status` | integer | yes |  | 200, 400, 403, 404, 409 or 413. 424 not_applied: fine by itself, but atomic was set and another op was refused. |
+
 ### Error
 
 | Field | Type | Required | Limits | Description |
@@ -5350,6 +5577,19 @@ One of these:
 | `bytes_before` | integer | yes |  |  |
 | `compressed` | integer | yes |  |  |
 | `deleted` | integer | yes |  |  |
+
+### RemoteBackup
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) or null | yes |  | When the access key stops working, or null. |
+| `folder` | string | yes |  | The E2EEDB folder the key is for. |
+| `has_key` | boolean | yes |  |  |
+| `kept` | integer | yes |  | How many copies are there. |
+| `last_at` | string (date-time) or null | yes |  | When the newest copy there was made, or null. |
+| `last_bytes` | integer | yes |  |  |
+| `ready` | boolean | yes |  | Whether copies are made: there is an address and an access key for it. |
+| `url` | string | yes |  | backups.remote_url; empty when it is off. |
 
 ### Revoked
 

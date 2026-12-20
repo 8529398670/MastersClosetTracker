@@ -411,6 +411,10 @@ func Restore( cfg *config.Config , options RestoreOptions ) ( result RestoreResu
 
 	if manifest.Format >= 2 {
 		err = rekeyInstances( cfg , manifest , staging , source_key , &result )
+		for _ , iid := range manifest.Instances {
+			if err != nil { return }
+			err = freshClosetFeed( filepath.Join( staging , instancesDir , iid , databaseName ) , instances.Root( cfg.SecretKey , iid ) , cfg )
+		}
 	} else {
 		err = rekeyLegacy( cfg , staging , source_key , &result )
 	}
@@ -426,6 +430,15 @@ func Restore( cfg *config.Config , options RestoreOptions ) ( result RestoreResu
 		err = swapIn( cfg , staging , stamp , &result )
 	}
 	if err == nil { keepConfig( cfg , staging , stamp , &result ) }
+	return
+}
+
+// freshClosetFeed has every laptop sync from the start against a database that
+// went back in time (models.FreshClosetFeed).
+func freshClosetFeed( database string , root string , cfg *config.Config ) ( err error ) {
+	store , err := db.OpenPath( database , root , cfg.EncryptAtRest )
+	if err != nil { return }
+	err = errors.Join( models.FreshClosetFeed( store ) , store.Close() )
 	return
 }
 

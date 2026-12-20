@@ -63,6 +63,25 @@ func ( settingsResult ) APIName() ( name string ) { name = "SettingsResult"; ret
 // )
 func ( handlers *Handlers ) saveSettings( c fiber.Ctx , in *saveSettingsRequest ) ( reply *settingsResult , err error ) {
 	result , save_err := handlers.Settings.Save( in.Version , in.Changes )
+	if save_err != nil {
+		err = settingsRefusal( save_err )
+		return
+	}
+	if len( result.Changes ) > 0 {
+		handlers.audit( c , logs.KindAdmin , "settings changed" , fiber.Map{
+			"changes": result.Changes,
+			"restart": result.Restart,
+			"scripts": result.Scripts,
+		} )
+	}
+	reply = &settingsResult{ Applied: result.Live , Restart: result.Restart , Scripts: result.Scripts , Unchanged: result.Unchanged , Version: result.Version }
+	if result.Changes != nil { reply.Changes , err = jsonObjects( result.Changes ) }
+	return
+}
+
+// settingsRefusal is the answer to a save the settings said no to, or
+// save_err itself when that is a failure of the server.
+func settingsRefusal( save_err error ) ( err error ) {
 	var changed *config.ConflictError
 	var validation *config.ValidationError
 	var unknown *config.UnknownSettingError
@@ -83,18 +102,8 @@ func ( handlers *Handlers ) saveSettings( c fiber.Ctx , in *saveSettingsRequest 
 		err = refuse( fiber.StatusBadRequest , "unknown_setting" , fiber.Map{ "key": unknown.Key } )
 	case errors.Is( save_err , config.ErrHandEdit ):
 		err = refuse( fiber.StatusBadRequest , "settings_hand_edit" , fiber.Map{ "problems": []string{ save_err.Error() } } )
-	case save_err != nil:
-		err = save_err
 	default:
-		if len( result.Changes ) > 0 {
-			handlers.audit( c , logs.KindAdmin , "settings changed" , fiber.Map{
-				"changes": result.Changes,
-				"restart": result.Restart,
-				"scripts": result.Scripts,
-			} )
-		}
-		reply = &settingsResult{ Applied: result.Live , Restart: result.Restart , Scripts: result.Scripts , Unchanged: result.Unchanged , Version: result.Version }
-		if result.Changes != nil { reply.Changes , err = jsonObjects( result.Changes ) }
+		err = save_err
 	}
 	return
 }

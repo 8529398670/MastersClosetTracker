@@ -73,6 +73,9 @@ Usage:
                                      storage, safe while the server runs
   restore         -from path -yes [-key-file path]
                                      put a backup back; the server must be stopped
+  fetch-backup    -url https://docs.example.com -token-file path -out path [-list] [-id id]
+                                     get the newest remote backup (or the one named)
+                                     out of E2EEDB; needs no config or database
   rotate-key      -yes               move to a new secret key; the server must be
                                      stopped (in Docker: docker/rotate-key.sh)
   paths                              where this app keeps its state
@@ -93,6 +96,12 @@ A backup leaves secret.key out unless -include-key says otherwise, so keep a
 copy of the key apart from your backups. Without it a backup cannot be read.
 restore keeps what it replaces beside it, as app.db.before-restore-<time>. A
 backup made under an older key needs -key-file, naming that key.
+
+fetch-backup is for a new machine after the old one is lost. The token file
+holds the E2EEDB access key saved on the Jobs screen. "-" reads it from stdin,
+and writes the backup to stdout. What it writes has that server's secret.key
+in it: restore it, then delete it. The records inside still need the closet
+key that was in use when it was made.
 
 rotate-key re-encrypts the database, two-factor secrets and the activity log,
 and everyone has to sign in again. The old key stays as
@@ -166,6 +175,12 @@ func Run( arguments []string ) ( err error ) {
 	if len( arguments ) < 1 {
 		Usage()
 		err = fmt.Errorf( "no command given" )
+		return
+	}
+
+	// "fetch-backup" is for a machine that has nothing yet.
+	if arguments[ 0 ] == "fetch-backup" {
+		err = commandFetchBackup( arguments[ 1: ] )
 		return
 	}
 

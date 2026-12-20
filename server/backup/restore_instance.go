@@ -103,6 +103,7 @@ func RestoreInstance( manager *instances.Manager , cfg *config.Config , options 
 		err = fmt.Errorf( "this export does not read back, nothing was changed: %w" , err )
 		return
 	}
+	if err = freshClosetFeed( staged_database , new_root , cfg ); err != nil { return }
 
 	back , err := manager.TakeOffline( iid , offlineWait )
 	if err != nil { return }

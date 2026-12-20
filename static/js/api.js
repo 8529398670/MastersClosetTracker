@@ -88,7 +88,10 @@ const Api = {
   // The closet, apart from its records (closet/sync.js). The last one is asked
   // after the session has ended, so it has no csrf token.
   closetStatus()              { return this.request( "/api/closet/status" ); },
-  setClosetKey( api_key )     { return this.post( "/api/admin/closet/key" , { api_key: api_key } ); },
+  createCloset( locks )       { return this.post( "/api/admin/closet" , { locks: locks } ); },
+  startClosetKey( locks )     { return this.post( "/api/admin/closet/key" , { locks: locks } ); },
+  stageClosetKey( id , docs ) { return this.post( "/api/admin/closet/key/records" , { key_id: id , docs: docs } ); },
+  commitClosetKey( id )       { return this.post( "/api/admin/closet/key/commit" , { key_id: id } ); },
   addClosetLaptop()           { return this.post( "/api/closet/laptops" ); },
   checkClosetLaptop( laptop ) { return this.request( "/api/closet/laptops/check" , { method: "POST" , body: { laptop: laptop } } ); },
 
@@ -366,6 +369,10 @@ const Api = {
 
   // Background jobs (owner only). A run outlives the call that starts it.
   jobs()                       { return this.request( "/api/owner/jobs" ); },
+  remoteBackup()              { return this.request( "/api/owner/remote-backup" ); },
+  saveRemoteBackup( url , token ) { return this.post( "/api/owner/remote-backup" , { url: url , token: token } ); },
+  deleteRemoteBackup()        { return this.post( "/api/owner/remote-backup/delete" ); },
+  runRemoteBackup()           { return this.post( "/api/owner/remote-backup/run" ); },
   runJob( name )               { return this.post( "/api/owner/jobs/" + encodeURIComponent( name ) + "/run" ); },
 
   // Where this account is signed in.
