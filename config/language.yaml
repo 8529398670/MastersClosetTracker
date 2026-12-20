@@ -209,7 +209,7 @@ closet:
   pass_label: "Phone pass QR code"
   pass_body: "Have them scan this with their phone. It keeps their barcode, to show at the front desk next time."
   # Over the code, when it holds their details too.
-  send_body: "Have them scan this with their own phone. It holds their code and their current info, so check that this is the right family."
+  send_body: "Have them scan this with their own phone. It holds their code and their current info, and whoever scans it can read them, so check that this is the right family. It hides after a minute."
   pass_no_site: "There is no phone pass until an admin fills in Public Site Address on the Closet settings screen."
   pass_no_barcode: "This user has no barcode, so there is no phone pass."
 
@@ -449,7 +449,7 @@ closet:
   # First in a list on a family's phone that does not have their record.
   unchanged: "No change"
   setting_ticket_phone_info: "Family Info in the Ticket's QR Code"
-  help_ticket_phone_info: "A phone that scans the ticket can then fill in the website's form. It is encrypted, but anyone who finds the ticket can open it on the website. Minimal has their name, family size, and members with ages. All also has their phone, email and address. Families who chose no name on their tickets are left out. Starts once there is a website key, below."
+  help_ticket_phone_info: "It is encrypted, and only an unlocked closet laptop can open it. The website and the family's phone cannot, and neither can anyone who finds the ticket. Minimal has their name, family size, and members with ages. All also has their phone, email and address. Families who chose no name on their tickets are left out. Starts once there is a website key, below."
   choice_ticket_phone_info_all: "All"
   choice_ticket_phone_info_minimal: "Minimal"
   choice_ticket_phone_info_off: "Off"

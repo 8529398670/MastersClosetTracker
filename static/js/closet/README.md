@@ -20,7 +20,6 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `family_form.js` | The form for one family, new or edited |
 | `languages.js` | Ticket languages: their phrases and field labels |
 | `phone_code.js` | The encrypted codes between a family's phone and the desk, both ways. The public website (`site/`) uses it too |
-| `presignup.js` | Reads sign-up codes from before they were encrypted |
 | `pieces.js` | Text and buttons that the screens and the public website share |
 | `printer.js` | Words a visit's tickets and prints them, through the print helper (`cmd/printer`) or the browser |
 | `print_page.js` | Draws the tickets for the browser's own print window |

@@ -67,24 +67,24 @@ func TestOnlyItsOwn( t *testing.T ) {
 		if got := ask( made , "GET" , path , "" , nil ); got.Code != 404 { t.Errorf( "%s: %d" , path , got.Code ) }
 	}
 	if got := ask( made , "POST" , "/" , "" , nil ); got.Code != 405 { t.Errorf( "POST /: %d" , got.Code ) }
-	if got := ask( made , "GET" , "/p" , "" , nil ); got.Code != 302 || got.Header().Get( "Location" ) != "/" { t.Error( "/p does not go to the first page" ) }
 	if got := ask( made , "GET" , "/" , "" , nil ); strings.Contains( got.Header().Get( "Content-Security-Policy" ) , "frame-src https://calendar.google.com;" ) == false { t.Error( got.Header() ) }
 }
 
 func TestKeep( t *testing.T ) {
 	made := testSite( t )
 	good := map[string]string{ "Origin": "https://example.org" , "Content-Type": "application/json" }
-	got := ask( made , "POST" , "/keep" , `{"pass":"9123456789","code":"MC2-ABC234"}` , good )
+	got := ask( made , "POST" , "/keep" , `{"pass":"9123456789","code":"MC2-ABC234","ticket":"ABC234"}` , good )
 	cookies := strings.Join( got.Header().Values( "Set-Cookie" ) , "\n" )
-	if got.Code != 204 || strings.Count( cookies , "Max-Age=34560000; Secure; SameSite=Strict" ) != 2 || strings.Contains( cookies , "mct-pass=9123456789;" ) == false { t.Errorf( "%d %s" , got.Code , cookies ) }
+	if got.Code != 204 || strings.Count( cookies , "Max-Age=34560000; Secure; SameSite=Strict" ) != 3 || strings.Contains( cookies , "mct-pass=9123456789;" ) == false { t.Errorf( "%d %s" , got.Code , cookies ) }
 	got = ask( made , "POST" , "/keep" , `{}` , good )
-	if strings.Count( strings.Join( got.Header().Values( "Set-Cookie" ) , "\n" ) , "Max-Age=0" ) != 2 { t.Error( "forgetting does not remove the cookies" ) }
+	if strings.Count( strings.Join( got.Header().Values( "Set-Cookie" ) , "\n" ) , "Max-Age=0" ) != 3 { t.Error( "forgetting does not remove the cookies" ) }
 	for name , each := range map[string]struct{ body string; headers map[string]string; code int }{
 		"another website": { `{"pass":"1"}` , map[string]string{ "Origin": "https://example.com" , "Content-Type": "application/json" } , 403 },
 		"no origin":       { `{"pass":"1"}` , map[string]string{ "Content-Type": "application/json" } , 403 },
 		"a form":          { `{"pass":"1"}` , map[string]string{ "Origin": "https://example.org" , "Content-Type": "text/plain" } , 403 },
 		"not a barcode":   { `{"pass":"1; Domain=x"}` , good , 400 },
 		"not a code":      { `{"code":"hello"}` , good , 400 },
+		"not a ticket":    { `{"ticket":"Maria Sample"}` , good , 400 },
 		"too large":       { `{"code":"MC2-` + strings.Repeat( "A" , 5000 ) + `"}` , good , 400 },
 	} {
 		if got := ask( made , "POST" , "/keep" , each.body , each.headers ); got.Code != each.code || len( got.Header().Values( "Set-Cookie" ) ) > 0 { t.Errorf( "%s: %d" , name , got.Code ) }

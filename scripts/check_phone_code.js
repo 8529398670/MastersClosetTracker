@@ -13,8 +13,7 @@ const run = ( file , name ) => vm.runInContext( fs.readFileSync( path.join( __di
 run( "rules.js" , "ClosetRules" );
 run( "phone_code.js" , "PhoneCode" );
 run( "pass.js" , "ClosetPass" );
-run( "presignup.js" , "Presignup" );
-const { PhoneCode , ClosetPass , Presignup } = page;
+const { PhoneCode , ClosetPass } = page;
 
 let failed = 0;
 function check( name , ok , more ) {
@@ -44,7 +43,7 @@ const BARCODE = "9123456789";
   check( "a sign-up comes back whole" , same( { ...PhoneCode.sheet( {} ) , ...read.sheet } , sheet ) && read.barcode === "" , read );
   check( "a sign-up fills the form" , same( PhoneCode.sheet( PhoneCode.record( read.sheet ) ) , sheet ) );
   check( "typed in small letters" , ( await PhoneCode.open( " " + code.toLowerCase() + "\n" , key ) ).sheet.email_address === sheet.email_address );
-  check( "recognized" , PhoneCode.is( code ) && PhoneCode.started( "mc2" ) && !PhoneCode.is( "MC1Z-ABC" ) && !Presignup.is( code ) );
+  check( "recognized" , PhoneCode.is( code ) && PhoneCode.started( "mc2" ) && !PhoneCode.is( "9123456789" ) );
   check( "nothing readable in it" , !Buffer.from( PhoneCode.fromBase32( code.slice( 4 ) ) ).toString( "latin1" ).includes( "Sample" ) );
   check( "never the same code twice" , code !== await PhoneCode.seal( { sheet: sheet } , key.public ) );
 
@@ -78,16 +77,29 @@ const BARCODE = "9123456789";
     const info = await PhoneCode.sealLink( each , BARCODE , key.public );
     check( "a link comes back whole" , same( ( await PhoneCode.openLink( info , BARCODE , key.public ) ).sheet , each ) );
     const link = ClosetPass.code( "https://example.org" , BARCODE , 12 , info );
+    const sent = ClosetPass.code( "https://example.org" , BARCODE , 0 , info , true );
+    check( "a link for a phone has its own mark" , sent === "HTTPS://EXAMPLE.ORG/#" + BARCODE + "/" + info && ClosetPass.barcode( sent ) === BARCODE , sent );
     check( "the desk still finds the barcode" , ClosetPass.barcode( link ) === BARCODE + "-12" && ClosetPass.barcode( link.toLowerCase() ) === BARCODE + "-12" , link );
     check( "its address is in capitals" , link.startsWith( "HTTPS://EXAMPLE.ORG/#" + BARCODE + "-12." ) , link );
-    console.log( "link " + link.length + " letters, code " + ( await PhoneCode.seal( { sheet: each , barcode: BARCODE , edit: "00ff10a2b3c4" } , key.public ) ).length );
+    console.log( "ticket " + ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( each , BARCODE , key.public ) ).length + " letters, link " + sent.length + ", code " + ( await PhoneCode.seal( { sheet: each , barcode: BARCODE , edit: "00ff10a2b3c4" } , key.public ) ).length );
   }
   const info = await PhoneCode.sealLink( sheet , BARCODE , key.public );
-  const less = await PhoneCode.openLink( await PhoneCode.sealLink( sheet , BARCODE , key.public , { minimal: true , edit: "00ff10a2b3c4" } ) , BARCODE , key.public );
-  check( "a minimal link" , same( Object.keys( less.sheet ).sort() , PhoneCode.MINIMAL.slice().sort() ) && less.sheet[ "identity.last_name" ] === "Sample" && less.sheet[ "identity.middle_name" ] === "" && less.sheet.family_members[ 0 ].age === 38 && less.edit === "00ff10a2b3c4" , less );
   check( "not for another barcode" , ( await refused( () => PhoneCode.openLink( info , "9123456780" , key.public ) ) ) === "closet_bad_code" );
   check( "not for another website" , ( await refused( () => PhoneCode.openLink( info , BARCODE , other.public ) ) ) === "closet_bad_code" );
-  check( "plain links as before" , ClosetPass.code( "https://example.org" , "Ab1" , 3 ) === "https://example.org/#Ab1-3" && ClosetPass.barcode( "https://example.org/p#Ab1" ) === "Ab1" && ClosetPass.barcode( "https://example.org/about" ) === "" );
+  check( "plain links" , ClosetPass.code( "https://example.org" , "Ab1" , 3 ) === "https://example.org/#Ab1-3" && ClosetPass.barcode( "https://example.org/#Ab1" ) === "Ab1" && ClosetPass.barcode( "https://example.org/about" ) === "" );
+
+  // ---- on a ticket ----
+  const ticket = await PhoneCode.sealTicket( sheet , BARCODE , key.public );
+  check( "the closet opens a ticket" , same( { ...PhoneCode.sheet( {} ) , ...await PhoneCode.openTicket( ticket , BARCODE , key ) } , sheet ) );
+  // All that the website and a phone have is the public half.
+  check( "the website cannot" , ( await refused( () => PhoneCode.openLink( ticket , BARCODE , key.public ) ) ) === "closet_bad_code" && ( await refused( () => PhoneCode.openTicket( ticket , BARCODE , null ) ) ) === "closet_no_website_key" );
+  check( "nor another closet, nor with another barcode" , ( await refused( () => PhoneCode.openTicket( ticket , BARCODE , other ) ) ) === "closet_bad_code" && ( await refused( () => PhoneCode.openTicket( ticket , "9123456780" , key ) ) ) === "closet_bad_code" );
+  check( "nothing readable on it" , !Buffer.from( PhoneCode.fromBase32( ticket ) ).toString( "latin1" ).includes( "Sample" ) );
+  check( "it is no code from a phone" , ( await refused( () => PhoneCode.open( "MC2-" + PhoneCode.toBase32( PhoneCode.fromBase32( ticket ).slice( 1 ) ) , key ) ) ) === "closet_bad_code" );
+  const small = await PhoneCode.sealTicket( sheet , BARCODE , key.public , { minimal: true , edit: "00ff10a2b3c4" } );
+  const less = await PhoneCode.openTicket( small , BARCODE , key );
+  check( "a minimal ticket" , same( Object.keys( less ).sort() , PhoneCode.MINIMAL.filter( ( name ) => name !== "identity.middle_name" ).sort() ) && less.family_members[ 0 ].age === 38 , less );
+  check( "a phone can tell what was answered" , PhoneCode.ticketEdit( small.toLowerCase() ) === "00ff10a2b3c4" && PhoneCode.ticketEdit( ticket ) === "" && PhoneCode.ticketEdit( "A" ) === "" );
 
   // ---- what must be refused ----
   check( "no key here" , ( await refused( () => PhoneCode.open( code , null ) ) ) === "closet_no_website_key" );
@@ -112,14 +124,6 @@ const BARCODE = "9123456789";
   check( "long texts are cut" , long.sheet[ "identity.first_name" ].length === 200 );
   const newer = await PhoneCode.open( await forge( new Uint8Array( [ 160 , 6 , 7 , 10 , 1 , 65 ] ) ) , key );
   check( "a field it does not know" , same( newer.sheet , { "identity.first_name": "A" } ) , newer );
-
-  // ---- codes from the old website ----
-  const list = [ "Maria" , "" , "Sample" , "937-555-0142" , "" , [ "" , "" , "" , "" , "45424" ] , "es" , [ [ 9 , "f" , 0 ] ] ];
-  const plain = PhoneCode.toBase32( Buffer.from( JSON.stringify( list ) ) ) , small = PhoneCode.toBase32( require( "zlib" ).deflateRawSync( JSON.stringify( list ) ) );
-  for ( const old of [ "MC1P-" + plain , "MC1Z-" + small ] ) {
-    const record = await Presignup.read( old );
-    check( "an old sign-up code" , record.identity.last_name === "Sample" && record.family_members[ 0 ].age === 9 , record );
-  }
 
   console.log( failed ? failed + " failed" : "ok" );
   process.exit( failed ? 1 : 0 );

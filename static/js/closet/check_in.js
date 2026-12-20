@@ -114,10 +114,10 @@ const ClosetCheckIn = ClosetScreens.add( {
       return;
     }
     // A code still being typed does not read yet, and is left for Enter.
-    if ( Presignup.is( text ) || PhoneCode.is( text ) ) return this.fromCode( text , true );
+    if ( PhoneCode.is( text ) ) return this.fromCode( text , true );
     const barcode = ClosetPass.barcode( text );
     if ( barcode ) return this.byBarcode( barcode );
-    if ( Presignup.started( text ) || PhoneCode.started( text ) || /^https?:/i.test( text ) ) return;
+    if ( PhoneCode.started( text ) || /^https?:/i.test( text ) ) return;
     if ( /^\d{6,}(-\d+)?$/.test( text ) ) return this.byBarcode( text );
     if ( /^\d+$/.test( text ) ) return;
     this.byName( text , false );
@@ -134,7 +134,7 @@ const ClosetCheckIn = ClosetScreens.add( {
     this.keys = 0;
     const text = this.lookup.value.trim();
     if ( !text ) return;
-    if ( ( Presignup.started( text ) || PhoneCode.started( text ) ) && text.includes( "-" ) ) return this.fromCode( text , false );
+    if ( PhoneCode.started( text ) && text.includes( "-" ) ) return this.fromCode( text , false );
     const barcode = ClosetPass.barcode( text );
     if ( barcode ) return this.byBarcode( barcode );
     if ( scanned || /^\d+(-\d+)?$/.test( text ) ) return this.byBarcode( text );

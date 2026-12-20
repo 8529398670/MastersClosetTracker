@@ -156,18 +156,21 @@ async function phones( ann , bob ) {
   const again = await ann.desk.readCode( await seal( signed ) );
   check( "the same code finds them" , ann.desk.signedUp( again ).id === made.uuid && !Object.keys( ann.desk.phoneChanges( made.uuid , again ) ).length );
 
-  // Changes, from what a ticket gave the phone.
+  // Changes, from what the laptop gave the phone.
   const [ barcode ] = made.barcodes;
-  const told = async ( desk ) => PhoneCode.openLink( await desk.ticketInfo( made.uuid , barcode ) , barcode , desk.websiteKey.public );
+  const told = async ( desk ) => PhoneCode.openTicket( await desk.ticketInfo( made.uuid , barcode ) , barcode , desk.websiteKey );
   const less = await told( ann.desk );
-  check( "a ticket has the least by itself" , less.sheet[ "identity.first_name" ] === "Phona" && less.sheet.family_size === 2 && !( "phone_number" in less.sheet ) && !( "identity.address.city" in less.sheet ) , less );
+  check( "a ticket has the least by itself" , less[ "identity.first_name" ] === "Phona" && less.family_size === 2 && !( "phone_number" in less ) && !( "identity.address.city" in less ) , less );
   ann.net.down = false;
   await bob.desk.saveSettings( { "ticket.phone_info": "all" } );
   await meet();
   ann.net.down = true;
   const info = await ann.desk.ticketInfo( made.uuid , barcode );
-  const known = ( await told( ann.desk ) ).sheet;
-  check( "a ticket can have all their details" , known.phone_number === "937-555-0142" && known.family_members.length === 1 , known );
+  const all = await told( ann.desk );
+  check( "a ticket can have all their details" , all.phone_number === "937-555-0142" && all.family_members.length === 1 , all );
+  check( "which the website cannot open" , ( await refused( PhoneCode.openLink( info , barcode , ann.desk.websiteKey.public ) ) ) === "closet_bad_code" );
+  const { sheet: known } = await PhoneCode.openLink( await ann.desk.phoneInfo( made.uuid , barcode ) , barcode , ann.desk.websiteKey.public );
+  check( "a phone gets them from the laptop" , known.phone_number === "937-555-0142" && known.email_address === "" && known.family_members.length === 1 , known );
   check( "and still scans at the desk" , ann.desk.barcodeIn( ClosetPass.code( "https://example.org" , barcode , 1 , info ) ) === barcode );
   const change = { sheet: PhoneCode.changes( known , { ...known , phone_number: "" , "identity.address.city": "Xenia" , "identity.first_name": "PHONA" , family_members: [ { age: 10 , sex: "female" , spouse: false } , { age: 40 , sex: "male" , spouse: true } ] , family_size: 3 } ) , barcode: barcode , edit: "000000000002" };
   const edited = await ann.desk.readCode( await seal( change ) );
@@ -181,7 +184,7 @@ async function phones( ann , bob ) {
   check( "undone, and asked again" , ann.desk.family( made.uuid ).phone_number === "937-555-0142" && Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length === 4 );
   await ann.desk.answerPhone( made.uuid , edited , [ "identity.address.city" ] );
   check( "all but what was unticked" , ann.desk.family( made.uuid ).identity.address.city === "Xenia" && ann.desk.family( made.uuid ).family_size === 2 && ann.desk.family( made.uuid ).phone_number === "937-555-0142" && !Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length );
-  check( "a ticket says it was answered" , ( await told( ann.desk ) ).edit === edited.edit );
+  check( "a ticket says it was answered" , PhoneCode.ticketEdit( await ann.desk.ticketInfo( made.uuid , barcode ) ) === edited.edit );
   ann.net.down = false;
   await meet();
   check( "the other laptop does not ask either" , !Object.keys( bob.desk.phoneChanges( made.uuid , edited ) ).length && bob.desk.signedUp( code ).id === made.uuid );

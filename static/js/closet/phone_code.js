@@ -5,12 +5,17 @@
 // only an unlocked closet can open. The website never sees it: the phone shows
 // it as a QR code and the desk's scanner types it.
 //
-// Desk to phone: the part after the dot in a pass link,
-// https://example.org/#<barcode>.<base32>. The website's pages have to open
-// it, and so can anyone who opens the link there. Sealing it keeps it from
-// other apps that read QR codes.
+// On a ticket: what is after the dot in a pass link,
+// https://example.org/#<barcode>.<base32>. Sealed the same way, so whoever
+// finds a ticket, the family's phone and the website can read none of it. The
+// phone keeps it and shows it again with the barcode.
 //
-// Inside, both are the same: protobuf, deflated when that is smaller, then
+// Desk to phone ("Send to phone"): what is after the slash in a link,
+// https://example.org/#<barcode>/<base32>. The family's phone has to open it,
+// and so can anyone else who scans it. It is only ever on the laptop's screen,
+// for a minute, and never printed.
+//
+// Inside, all are the same: protobuf, deflated when that is smaller, then
 // encrypted. Base32 in capitals because a QR code packs that tightly, and
 // because a scanner types it right whatever Caps Lock says.
 //
@@ -29,7 +34,6 @@
 //     repeated uint32 people = 15;  // (age + 1) * 8 + spouse * 4 + sex (1 male, 2 female)
 //     uint32 family_size = 16;
 //     string barcode = 17;       bytes edit = 18;        bytes sign_up = 19;
-//     uint32 partial = 20;       // a link with only MINIMAL
 //   }
 const PhoneCode = {
   PREFIX: "MC2-",
@@ -47,9 +51,7 @@ const PhoneCode = {
   },
   PEOPLE: "family_members",
   SIZE: "family_size",
-  // What a ticket says with the "minimal" choice of ticket.phone_info. Each
-  // person has their sex and who is the spouse with them: the list goes back
-  // whole when it changes, and would lose them.
+  // What a ticket has with the "minimal" choice of ticket.phone_info.
   MINIMAL: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" , "family_size" , "family_members" ],
 
   fail( code ) { return Object.assign( new Error( code ) , { code: code } ); },
@@ -115,10 +117,10 @@ const PhoneCode = {
     return [ ...out , number ];
   },
 
-  // { sheet , barcode , edit , sign_up , partial }. edit is this change's own id, in hex,
+  // { sheet , barcode , edit , sign_up }. edit is this change's own id, in hex,
   // and sign_up that of a family without a barcode yet, the same however often
   // they change their answers.
-  pack( { sheet , barcode = "" , edit = "" , sign_up = "" , partial = false } ) {
+  pack( { sheet , barcode = "" , edit = "" , sign_up = "" } ) {
     const out = [];
     const number = ( field , value ) => out.push( ...this.varint( field * 8 ) , ...this.varint( value ) );
     const bytes = ( field , value ) => out.push( ...this.varint( field * 8 + 2 ) , ...this.varint( value.length ) , ...value );
@@ -136,7 +138,6 @@ const PhoneCode = {
     if ( barcode ) bytes( 17 , new TextEncoder().encode( barcode ) );
     if ( edit ) bytes( 18 , this.unhex( edit ) );
     if ( sign_up ) bytes( 19 , this.unhex( sign_up ) );
-    if ( partial ) number( 20 , 1 );
     return new Uint8Array( out );
   },
 
@@ -160,7 +161,7 @@ const PhoneCode = {
       throw bad();
     };
     const text = ( bytes ) => new TextDecoder( "utf-8" , { fatal: true } ).decode( bytes ).slice( 0 , this.MOST_TEXT );
-    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" , partial: false };
+    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" };
     while ( at < packed.length ) {
       const tag = varint() , field = Math.floor( tag / 8 );
       if ( tag % 8 === 0 ) {
@@ -170,7 +171,6 @@ const PhoneCode = {
           found.sheet.phone_number = value % 2 ? digits.replace( /^(\d{3})(\d{3})/ , "$1-$2-" ) : digits;
         }
         if ( field === 11 ) found.sheet[ "identity.address.zipcode" ] = String( value );
-        if ( field === 20 ) found.partial = value === 1;
         if ( field === 16 ) found.sheet[ this.SIZE ] = Math.min( value , 1000 );
         continue;
       }
@@ -292,43 +292,77 @@ const PhoneCode = {
     };
   },
 
-  // ---- phone to desk --------------------------------------------------------
+  // ---- for the closet only ---------------------------------------------------
 
   // Sealed with a key made for this one code, whose public half goes in front
   // of it: only its first coordinate, because both points that have it give the
-  // same secret.
-  async exchange( mine , theirs , sent , site ) {
+  // same secret. purpose: so that one kind of code never passes for another.
+  // more: what it belongs to, which is not in it.
+  async exchange( mine , theirs , sent , site , purpose , more ) {
     const secret = new Uint8Array( await crypto.subtle.deriveBits( { name: "ECDH" , public: theirs } , mine , 256 ) );
-    const made = await this.derive( secret , new Uint8Array( [ ...sent , ...site ] ) , "masters-closet phone to desk" , 28 );
-    return this.cipher( made.slice( 0 , 16 ) , made.slice( 16 ) , 16 , new Uint8Array() );
+    const made = await this.derive( secret , new Uint8Array( [ ...sent , ...site ] ) , purpose , 28 );
+    return this.cipher( made.slice( 0 , 16 ) , made.slice( 16 ) , 16 , new TextEncoder().encode( more ) );
   },
 
-  async seal( details , public_key ) {
+  async wrap( details , public_key , purpose , more = "" ) {
     const site = this.fromBase64( public_key );
     const theirs = await crypto.subtle.importKey( "raw" , site , this.CURVE , false , [] );
     const mine = await crypto.subtle.generateKey( this.CURVE , false , [ "deriveBits" ] );
     const sent = new Uint8Array( await crypto.subtle.exportKey( "raw" , mine.publicKey ) ).slice( 1 , 33 );
-    const { seal } = await this.exchange( mine.privateKey , theirs , sent , site );
-    const body = await seal( await this.squeeze( this.pack( details ) ) );
-    return this.PREFIX + this.toBase32( new Uint8Array( [ ...sent , ...body ] ) );
+    const { seal } = await this.exchange( mine.privateKey , theirs , sent , site , purpose , more );
+    return [ ...sent , ...await seal( await this.squeeze( this.pack( details ) ) ) ];
   },
 
-  // What a code holds: { sheet , barcode , edit , sign_up }. key: the pair of makeKey.
-  async open( text , key ) {
-    const found = this.shape.exec( this.clean( text ) );
-    if ( !found ) throw this.fail( "closet_bad_code" );
+  // key: the pair of makeKey.
+  async unwrap( bytes , key , purpose , more = "" ) {
     if ( !key ) throw this.fail( "closet_no_website_key" );
     try {
-      const bytes = this.fromBase32( found[ 1 ] ) , site = this.fromBase64( key.public );
-      const sent = bytes.slice( 0 , 32 );
+      const site = this.fromBase64( key.public ) , sent = bytes.slice( 0 , 32 );
       const point = ( of ) => ( { x: this.toBase64( of.slice( 1 , 33 ) ) , y: this.toBase64( of.slice( 33 ) ) } );
       const mine = await crypto.subtle.importKey( "jwk" , { kty: "EC" , crv: "P-256" , ...point( site ) , d: key.private } , this.CURVE , false , [ "deriveBits" ] );
       const theirs = await crypto.subtle.importKey( "raw" , this.whole( sent ) , this.CURVE , false , [] );
-      const { open } = await this.exchange( mine , theirs , sent , site );
+      const { open } = await this.exchange( mine , theirs , sent , site , purpose , more );
       return this.unpack( await this.unsqueeze( await open( bytes.slice( 32 ) ) ) );
     } catch ( error ) {
       throw this.fail( "closet_bad_code" );
     }
+  },
+
+  // ---- phone to desk --------------------------------------------------------
+
+  async seal( details , public_key ) {
+    return this.PREFIX + this.toBase32( new Uint8Array( await this.wrap( details , public_key , "masters-closet phone to desk" ) ) );
+  },
+
+  // What a code holds: { sheet , barcode , edit , sign_up }.
+  async open( text , key ) {
+    const found = this.shape.exec( this.clean( text ) );
+    if ( !found ) throw this.fail( "closet_bad_code" );
+    return this.unwrap( this.fromBase32( found[ 1 ] ) , key , "masters-closet phone to desk" );
+  },
+
+  // ---- on a ticket ----------------------------------------------------------
+
+  // barcode: the one in the same link, so that neither fits another. edit: the
+  // change from a phone that the desk answered last. It is a random number that
+  // only the phone that made the change knows, and stands in front of what is
+  // sealed, after its length: the phone then knows that it is done.
+  async sealTicket( sheet , barcode , public_key , { minimal = false , edit = "" } = {} ) {
+    const meant = minimal ? Object.fromEntries( this.MINIMAL.map( ( path ) => [ path , sheet[ path ] ] ) ) : sheet;
+    const answered = this.unhex( edit );
+    return this.toBase32( new Uint8Array( [ answered.length , ...answered , ...await this.wrap( { sheet: this.filled( meant ) } , public_key , "masters-closet ticket" , barcode ) ] ) );
+  },
+
+  // All that a phone can tell of it: that change, or "".
+  ticketEdit( info ) {
+    const bytes = this.fromBase32( this.clean( info ) );
+    return this.hex( bytes.slice( 1 , 1 + Math.min( bytes[ 0 ] || 0 , 16 ) ) );
+  },
+
+  // The sheet in it, with only the fields it has.
+  async openTicket( info , barcode , key ) {
+    const bytes = this.fromBase32( this.clean( info ) );
+    return ( await this.unwrap( bytes.slice( 1 + bytes[ 0 ] ) , key , "masters-closet ticket" , barcode ) ).sheet;
   },
 
   // A point of the curve from its first coordinate: y² = x³ - 3x + b. A number
@@ -348,31 +382,27 @@ const PhoneCode = {
   // ---- desk to phone --------------------------------------------------------
 
   // Sealed with a key made from the public half, which the website's pages
-  // have. barcode: the one in the same link, so that neither fits another.
+  // have. That keeps it from other apps that read QR codes, and from nobody who
+  // opens the link. barcode: the one in the same link.
   async linkCipher( public_key , barcode , iv ) {
     const key = await this.derive( this.fromBase64( public_key ) , new Uint8Array() , "masters-closet desk to phone" , 16 );
     return this.cipher( key , iv , 12 , new TextEncoder().encode( barcode ) );
   },
 
-  // edit: the change from a phone that the desk answered last. The phone then
-  // knows that it is done.
-  async sealLink( sheet , barcode , public_key , { minimal = false , edit = "" } = {} ) {
-    const meant = minimal ? Object.fromEntries( this.MINIMAL.map( ( path ) => [ path , sheet[ path ] ] ) ) : sheet;
+  // edit: as for sealTicket.
+  async sealLink( sheet , barcode , public_key , { edit = "" } = {} ) {
     const iv = crypto.getRandomValues( new Uint8Array( 12 ) );
     const { seal } = await this.linkCipher( public_key , barcode , iv );
-    return this.toBase32( new Uint8Array( [ ...iv , ...await seal( await this.squeeze( this.pack( { sheet: this.filled( meant ) , edit: edit , partial: minimal } ) ) ) ] ) );
+    return this.toBase32( new Uint8Array( [ ...iv , ...await seal( await this.squeeze( this.pack( { sheet: this.filled( sheet ) , edit: edit } ) ) ) ] ) );
   },
 
-  // { sheet , edit }. The sheet has every field, or every one of MINIMAL: one
-  // that was left out is empty. Others are not in it, because the phone was not
-  // told.
+  // { sheet , edit }. The sheet has every field: one that was left out is empty.
   async openLink( info , barcode , public_key ) {
     try {
       const bytes = this.fromBase32( this.clean( info ) );
       const { open } = await this.linkCipher( public_key , barcode , bytes.slice( 0 , 12 ) );
-      const { sheet , edit , partial } = this.unpack( await this.unsqueeze( await open( bytes.slice( 12 ) ) ) );
-      const empty = this.sheet( {} );
-      return { sheet: { ...( partial ? Object.fromEntries( this.MINIMAL.map( ( path ) => [ path , empty[ path ] ] ) ) : empty ) , ...sheet } , edit: edit };
+      const { sheet , edit } = this.unpack( await this.unsqueeze( await open( bytes.slice( 12 ) ) ) );
+      return { sheet: { ...this.sheet( {} ) , ...sheet } , edit: edit };
     } catch ( error ) {
       throw this.fail( "closet_bad_code" );
     }

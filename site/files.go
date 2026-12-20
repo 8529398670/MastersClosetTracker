@@ -26,6 +26,7 @@ var shared = map[string]string{
 	"/vendor/bootstrap.min.css":           "text/css; charset=utf-8",
 	"/vendor/bootstrap-icons.min.css":     "text/css; charset=utf-8",
 	"/vendor/fonts/bootstrap-icons.woff2": "font/woff2",
+	"/vendor/qrcode.js":                   "text/javascript; charset=utf-8",
 	"/vendor/qr-code-styling.min.js":      "text/javascript; charset=utf-8",
 	"/css/style.css":                      "text/css; charset=utf-8",
 	"/img/logo.png":                       "image/png",
@@ -166,10 +167,6 @@ func ( made *site ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	case "/api/health":
 		w.Header().Set( "Content-Type" , "application/json" )
 		w.Write( []byte( `{"ok":true}` ) )
-		return
-	case "/p":
-		// Older tickets. A browser carries the part after the # along.
-		http.Redirect( w , r , "/" , http.StatusFound )
 		return
 	case "/ical":
 		if made.settings.ICal != "" {

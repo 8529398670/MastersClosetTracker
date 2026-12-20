@@ -11,18 +11,19 @@ const ClosetPass = {
   // What a ticket's QR code holds: the link, or only the barcode without a
   // website. The desk's scanner reads either. number: the check-in's, after
   // the barcode (ClosetIndex.ticketCode takes it off again), unless the website
-  // would find that too long. info: the family's details for their phone, from
-  // PhoneCode.sealLink. An address in capitals makes a smaller QR code with it.
-  code( site , barcode , number = 0 , info = "" ) {
+  // would find that too long. info: the family's details, from
+  // PhoneCode.sealTicket, or with send from PhoneCode.sealLink. An address in
+  // capitals makes a smaller QR code with it.
+  code( site , barcode , number = 0 , info = "" , send = false ) {
     const numbered = barcode && number ? barcode + "-" + number : barcode;
     const held = site && numbered && numbered.length > 32 ? barcode : numbered;
     const link = this.url( site , held );
-    return link && info ? link.replace( site , site.toUpperCase() ) + "." + info : link || held || "";
+    return link && info ? link.replace( site , site.toUpperCase() ) + ( send ? "/" : "." ) + info : link || held || "";
   },
 
   // The barcode in a scanned pass link, or "".
   barcode( text ) {
-    const found = /^https?:\/\/[^\s#]+\/p?#([A-Za-z0-9-]{1,32})(?:\.[A-Z2-7]+)?$/i.exec( text );
+    const found = /^https?:\/\/[^\s#]+\/#([A-Za-z0-9-]{1,32})(?:[./][A-Z2-7]+)?$/i.exec( text );
     return found ? found[ 1 ] : "";
   },
 
@@ -37,8 +38,8 @@ const ClosetPass = {
   // Every QR code here is in this one style, with the cross in the middle.
   //
   // A long one corrects fewer errors, which keeps its dots large enough to scan
-  // (passLevel in cmd/printer/ticket/qr.go does the same). And the part after
-  // the dot of a link is in letters a QR code packs tighter, which
+  // (passLevel in cmd/printer/ticket/qr.go does the same). And the details in
+  // a link are in letters a QR code packs tighter, which
   // qr-code-styling only does for a whole text, so the code is worked out here.
   styled( data , size , color ) {
     const level = data.length > 64 ? "M" : "Q";
@@ -50,7 +51,7 @@ const ClosetPass = {
       backgroundOptions: { color: "#ffffff" },
       imageOptions: { margin: 8 },
     } );
-    const [ , address , barcode , info ] = /^([^#a-z]+)(#[^.]+)(\.[A-Z2-7]+)$/.exec( data ) || [];
+    const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
     if ( info ) {
       const mixed = qrcode( 0 , level );
       mixed.addData( address , "Alphanumeric" );
@@ -75,9 +76,9 @@ const ClosetPass = {
   },
 
   // Draws the code into holder, or says why there is none. ticket: as a ticket
-  // has it, which needs no website. info: as for code.
+  // has it, which needs no website. info: for their phone, from PhoneCode.sealLink.
   draw( holder , { site , barcode , size , ticket = false , info = "" } ) {
-    const data = ticket || ( site && barcode ) ? this.code( site , barcode , 0 , info ) : "";
+    const data = ticket || ( site && barcode ) ? this.code( site , barcode , 0 , info , true ) : "";
     if ( data ) this.paint( holder , data , size );
     else Dom.text( holder , I18n.get( barcode ? "closet.pass_no_site" : "closet.pass_no_barcode" ) );
   },
@@ -94,6 +95,9 @@ const ClosetPass = {
     } );
   },
 
+  // How long a code with details anyone can read stays on the screen.
+  SHOWN_MS: 60 * 1000,
+
   // A button that shows and hides the code in holder. of() answers what draw
   // takes, or a promise of it.
   toggle( button , holder , of ) {
@@ -105,7 +109,10 @@ const ClosetPass = {
       const found = await of();
       if ( holder._asked !== asked ) return;
       this.draw( holder , found );
-      if ( found.info ) holder.prepend( Dom.el( "p" , { class: "small" , text: I18n.get( "closet.send_body" ) } ) );
+      if ( found.info ) {
+        holder.prepend( Dom.el( "p" , { class: "small" , text: I18n.get( "closet.send_body" ) } ) );
+        holder._timer = window.setTimeout( () => this.hide( button , holder ) , this.SHOWN_MS );
+      }
       Dom.show( holder , true );
       Dom.text( button , I18n.get( "closet.pass_hide" ) );
     } );
@@ -113,6 +120,7 @@ const ClosetPass = {
 
   hide( button , holder ) {
     holder._asked = null;
+    window.clearTimeout( holder._timer );
     Dom.clear( holder );
     Dom.show( holder , false );
     Dom.text( button , I18n.get( "closet.pass_show" ) );

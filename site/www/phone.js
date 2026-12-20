@@ -1,23 +1,23 @@
 // What this phone keeps of a family. None of it can be read by the website's
-// server: it gets the barcode and the encrypted code back for a cookie
+// server: it gets the barcode and the two encrypted codes back for cookies
 // (site/keep.go), and nothing else.
 const Phone = {
   KEYS: {
-    // Their barcode number. Phones that saved a pass on the old website have
-    // it under this name.
+    // Their barcode number.
     pass: "mct-pass",
     // The encrypted code for the desk: a sign-up, or changes.
     code: "mct-code",
-    // What that code says, to go on editing it: { sheet , edit , sign_up }.
+    // The family's details from their ticket, which only the closet can open.
+    // The phone shows them with the barcode.
+    ticket: "mct-ticket",
+    // What the code for the desk says, to go on editing it: { sheet , edit , sign_up }.
     draft: "mct-draft",
-    // Their details as the closet last gave them: a sheet (PhoneCode), with only
-    // the fields it gave.
+    // Their details as far as this phone knows them, from "Send to phone" or from
+    // what was typed here: a sheet (PhoneCode), with only those fields.
     known: "mct-known",
     // Whether it last showed the QR code or the barcode.
     shown: "mct-pass-mode",
   },
-  // A sign-up code of the old website.
-  OLD_CODE: "mct-presignup",
   // For this visit, in a browser that keeps nothing.
   memory: {},
 
@@ -30,7 +30,7 @@ const Phone = {
     // Set or removed on this page, whatever the cookie says.
     if ( found !== undefined ) return found;
     try { found = window.localStorage.getItem( key ); } catch ( error ) { /* keeps nothing */ }
-    if ( !found && ( name === "pass" || name === "code" ) ) found = this.cookie( key ) || ( name === "code" && this.old() );
+    if ( !found && [ "pass" , "code" , "ticket" ].includes( name ) ) found = this.cookie( key );
     return found || "";
   },
 
@@ -42,7 +42,6 @@ const Phone = {
     try {
       if ( value ) window.localStorage.setItem( key , value );
       else window.localStorage.removeItem( key );
-      if ( name === "code" ) window.localStorage.removeItem( this.OLD_CODE );
     } catch ( error ) { /* for this visit */ }
   },
 
@@ -55,16 +54,12 @@ const Phone = {
     return value || "";
   },
 
-  old() {
-    try { return window.localStorage.getItem( this.OLD_CODE ) || ""; } catch ( error ) { return ""; }
-  },
-
   // Asks the server to set the cookies again, for another 400 days.
   async keep() {
-    const pass = this.get( "pass" ) , code = this.get( "code" );
+    const pass = this.get( "pass" ) , code = this.get( "code" ) , ticket = this.get( "ticket" );
     if ( !pass && !code ) return;
     try {
-      await fetch( "/keep" , { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( { pass: pass , code: code } ) , keepalive: true } );
+      await fetch( "/keep" , { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( { pass: pass , code: code , ticket: ticket } ) , keepalive: true } );
     } catch ( error ) { /* offline: next time */ }
   },
 
@@ -72,7 +67,7 @@ const Phone = {
     Object.keys( this.KEYS ).forEach( ( name ) => this.set( name , "" ) );
   },
 
-  // ---- a link from a ticket or the desk: /#<barcode>.<info> -----------------
+  // ---- a link from a ticket, /#<barcode>.<info>, or the desk, /#<barcode>/<info>
 
   // Takes it out of the address. Answers whether it could be read; null
   // without one.
@@ -81,28 +76,40 @@ const Phone = {
     if ( !text ) return null;
     window.history.replaceState( null , "" , "/" );
     try { text = decodeURIComponent( text ); } catch ( error ) { return false; }
-    const [ , held , info ] = /^([A-Za-z0-9-]{1,32})(?:\.([A-Za-z2-7]+))?$/.exec( text.trim() ) || [];
+    const [ , held , mark , info ] = /^([A-Za-z0-9-]{1,32})(?:([./])([A-Za-z2-7]+))?$/.exec( text.trim() ) || [];
     if ( !held ) return false;
-    const { pass , found } = await this.unlock( held , info );
-    if ( pass !== this.get( "pass" ) ) {
-      // A first visit after signing up, or someone else's phone now.
-      [ "code" , "draft" , "known" ].forEach( ( name ) => this.set( name , "" ) );
-      this.set( "pass" , pass );
+    if ( mark === "/" ) {
+      this.belong( held );
+      // Sealed for a website key from before, it still has their barcode.
+      const found = await PhoneCode.openLink( info , held , this.key ).catch( () => null );
+      if ( found ) await this.learn( found );
+      return true;
     }
-    if ( found ) await this.learn( found );
+    // A ticket has the number of the check-in after the barcode: "9123456789-12".
+    const plain = held.replace( /-[1-9]\d{0,5}$/ , "" );
+    this.belong( /^\d+$/.test( plain ) ? plain : held );
+    this.set( "ticket" , ( info || "" ).toUpperCase() );
+    if ( info ) await this.answered( PhoneCode.ticketEdit( info ) );
     return true;
   },
 
-  // A ticket has the number of the check-in after the barcode: "9123456789-12".
-  // The info is sealed for the barcode, so it also says which part that is.
-  async unlock( held , info ) {
-    const plain = held.replace( /-[1-9]\d{0,5}$/ , "" );
-    if ( info && this.key ) {
-      for ( const pass of new Set( [ plain , held ] ) ) {
-        try { return { pass: pass , found: await PhoneCode.openLink( info , pass , this.key ) }; } catch ( error ) { /* the other, or sealed for a key from before */ }
-      }
-    }
-    return { pass: /^\d+$/.test( plain ) ? plain : held };
+  // This phone is now theirs.
+  belong( pass ) {
+    const before = this.get( "pass" ) , draft = this.read( "draft" );
+    if ( pass === before ) return;
+    [ "code" , "ticket" , "draft" , "known" ].forEach( ( name ) => this.set( name , "" ) );
+    // A first visit after signing up here: they go on from what they typed.
+    if ( !before && draft && draft.sign_up ) this.set( "known" , JSON.stringify( PhoneCode.filled( draft.sheet ) ) );
+    this.set( "pass" , pass );
+  },
+
+  // A newer ticket names the change that the desk answered last. What they typed
+  // is kept for the form. Whether all of it was accepted, a ticket cannot say.
+  async answered( edit ) {
+    const draft = this.read( "draft" );
+    if ( !edit || !draft || draft.edit !== edit ) return;
+    this.set( "known" , JSON.stringify( { ...this.read( "known" ) , ...draft.sheet } ) );
+    await this.propose( {} );
   },
 
   // The closet's details are newer than what this phone knew. Of changes still
@@ -110,13 +117,9 @@ const Phone = {
   // answered them.
   async learn( { sheet , edit } ) {
     const draft = this.read( "draft" );
-    const known = { ...this.read( "known" ) , ...sheet };
-    const answered = draft && !draft.sign_up && draft.edit === edit;
-    // Accepted or not: this phone was not told.
-    if ( answered ) Object.keys( draft.sheet ).forEach( ( path ) => { if ( !( path in sheet ) ) delete known[ path ]; } );
-    this.set( "known" , JSON.stringify( known ) );
-    if ( answered ) return this.propose( {} );
+    this.set( "known" , JSON.stringify( sheet ) );
     if ( !draft || draft.sign_up ) return;
+    if ( draft.edit === edit ) return this.propose( {} );
     const left = PhoneCode.changes( sheet , draft.sheet );
     if ( Object.keys( left ).length !== Object.keys( draft.sheet ).length ) await this.propose( left , draft.edit );
   },

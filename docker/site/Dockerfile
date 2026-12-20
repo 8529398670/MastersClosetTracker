@@ -18,7 +18,7 @@ WORKDIR /app
 COPY --from=builder /out/site ./bin/site
 # The same list as shared in site/files.go: a file missing here stops it from
 # starting.
-COPY static/vendor/bootstrap.min.css static/vendor/bootstrap-icons.min.css static/vendor/qr-code-styling.min.js ./static/vendor/
+COPY static/vendor/bootstrap.min.css static/vendor/bootstrap-icons.min.css static/vendor/qrcode.js static/vendor/qr-code-styling.min.js ./static/vendor/
 COPY static/vendor/fonts/bootstrap-icons.woff2 ./static/vendor/fonts/
 COPY static/css/style.css ./static/css/
 COPY static/img/logo.png static/img/verified.png ./static/img/

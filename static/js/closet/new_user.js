@@ -54,7 +54,10 @@ const ClosetNewUser = ClosetScreens.add( {
       // Another screen, or locked, by now.
       if ( ClosetScreens.desk !== desk || !this.made || this.made.uuid !== id ) return;
       const link = ClosetPass.url( site , barcode );
-      ClosetPass.draw( Dom.get( "new-user-pass" ) , { site: site , barcode: barcode , size: 300 , info: info } );
+      const draw = ( more ) => ClosetPass.draw( Dom.get( "new-user-pass" ) , { site: site , barcode: barcode , size: 300 , info: more } );
+      draw( info );
+      // Then only the barcode, which says nothing about them.
+      window.setTimeout( () => { if ( this.made && this.made.uuid === id ) draw( "" ); } , ClosetPass.SHOWN_MS );
       Dom.swap( Dom.get( "new-user-link" ) , Dom.el( "a" , { text: link , attrs: { href: link , target: "_blank" , rel: "noopener noreferrer" } } ) );
     }
     Dom.show( Dom.get( "new-user-done" ) , true );

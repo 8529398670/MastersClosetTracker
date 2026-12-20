@@ -204,7 +204,6 @@ class ClosetDesk {
 
   // What a scanned code holds: { sheet , barcode , edit , sign_up }.
   async readCode( text ) {
-    if ( !PhoneCode.started( text ) ) return { sheet: PhoneCode.sheet( await Presignup.read( text ) ) , barcode: "" , edit: "" , sign_up: "" };
     const found = await PhoneCode.open( text , this.websiteKey );
     const { sheet } = found;
     Object.entries( sheet ).forEach( ( [ path , value ] ) => { if ( typeof value === "string" ) sheet[ path ] = value.replace( /\p{Cc}+/gu , " " ); } );
@@ -249,22 +248,28 @@ class ClosetDesk {
     return now.map( ( each , at ) => ( { ...( exact[ at ] || ( old.length === now.length && left[ at ] ) || {} ) , ...each } ) );
   }
 
-  // A family's details for the link to their phone, sealed, or "" when there is
-  // no website key yet. barcode: the one in the link.
-  async phoneInfo( id , barcode , minimal = false ) {
+  // A family's details for "Send to phone", or "" when there is no website key
+  // yet. Whoever scans it can read them, so it is never printed. barcode: the
+  // one in the link.
+  async phoneInfo( id , barcode ) {
     const family = this.index.family( id );
     if ( !family || !this.websiteKey || !barcode ) return "";
-    const [ answered = "" ] = ( family.data.phone_edits || [] ).slice( -1 );
-    return PhoneCode.sealLink( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { minimal: minimal , edit: answered } );
+    return PhoneCode.sealLink( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { edit: ClosetDesk.answered( family ) } );
   }
 
-  // The same for a printed ticket, which may be left lying around: as much as
-  // the setting says, and nothing of a family that wants no name on theirs.
+  // The change from a phone that was answered last, or "".
+  static answered( { data } ) {
+    return ( data.phone_edits || [] ).slice( -1 )[ 0 ] || "";
+  }
+
+  // Their details for a printed ticket, which only an unlocked closet can open:
+  // as much as the setting says, and nothing of a family that wants no name on
+  // theirs.
   async ticketInfo( id , barcode ) {
     const family = this.index.family( id ) , { values } = this.index;
     const much = values[ "ticket.phone_info" ];
-    if ( much === "off" || values[ "ticket.public_url" ] === "" || !family || family.data.ticket_name === "none" ) return "";
-    return this.phoneInfo( id , barcode , much === "minimal" );
+    if ( much === "off" || values[ "ticket.public_url" ] === "" || !family || !this.websiteKey || !barcode || family.data.ticket_name === "none" ) return "";
+    return PhoneCode.sealTicket( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { minimal: much === "minimal" , edit: ClosetDesk.answered( family ) } );
   }
 
   async makeWebsiteKey() {

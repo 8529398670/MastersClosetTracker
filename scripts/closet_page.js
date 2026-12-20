@@ -49,7 +49,6 @@ async function load( more = {} ) {
   run( "js/closet/keys.js" , "ClosetKeys" );
   RULES.forEach( ( each ) => run( ...each ) );
   run( "js/closet/phone_code.js" , "PhoneCode" );
-  run( "js/closet/presignup.js" , "Presignup" );
   run( "js/closet/pass.js" , "ClosetPass" );
   run( "js/closet/desk.js" , "ClosetDesk" );
   await page.sodium.ready;

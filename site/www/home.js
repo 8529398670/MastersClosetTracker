@@ -21,8 +21,10 @@ const Home = {
   paint() {
     const pass = Phone.get( "pass" ) , code = Phone.get( "code" );
     this.pass = pass;
-    // With changes waiting, the code holds the barcode too.
-    this.data = code || pass;
+    // With changes waiting, the code holds the barcode too. Otherwise it is the
+    // ticket's, without the number of that check-in.
+    const ticket = Phone.get( "ticket" );
+    this.data = code || ( pass && ticket ? ClosetPass.code( window.location.origin , pass , 0 , ticket ) : pass );
     Dom.show( Dom.get( "mine" ) , this.data !== "" );
     Dom.show( Dom.get( "nothing" ) , this.data === "" );
     Dom.show( Dom.get( "sign-up" ) , Phone.key !== "" );
