@@ -1427,12 +1427,6 @@ instances:
   archive_button: "Archive"
   archive_confirm: "Archive {name}? Everyone in it is signed out and no link or key works. You can bring it back until it is deleted for good."
   restore_button: "Bring back"
-  legacy_heading: "Links from before instances"
-  legacy_text: "Login links, API keys and browsers from before instances still work, in the instance they were moved into. Turn them off once nobody uses them."
-  legacy_used: "{count} of them used in the last 30 days."
-  legacy_used_none: "None of them used in the last 30 days."
-  legacy_end_button: "Turn them off"
-  legacy_end_confirm: "Turn off every link, key and sign-in from before instances? Anyone still using one will need a new one."
 
 # The Jobs screen (owner only; static/js/jobs.js). A job you add can have a
 # name here, as job_<name> with dashes as underscores; one without shows its

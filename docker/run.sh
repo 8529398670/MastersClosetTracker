@@ -66,11 +66,6 @@ NOTE
   exit 0
 fi
 
-# A config.yaml from before secret.key existed has the key inside it. Move it
-# out on the host, where config/ is writable, before the container -- which
-# never writes there -- needs it. Silent when there is nothing to do.
-migrate_config
-
 # docker.data_dir is relative to the project directory, like every docker:
 # path. It is mounted at /app/data and holds the database and app storage. The
 # control socket is not here: it is on the container's tmpfs, because a
@@ -84,9 +79,8 @@ resolve_data_dir
 # refuses to change docker.* from inside the container, but the file itself
 # could be written. A changed data_dir waits for a yes at the host
 # (confirm_docker_changes), and on top of that: never the root or a home directory, and only a
-# directory that is new, empty, or already this app's (it has control.db, or
-# app.db from before instances, or the
-# marker this script leaves).
+# directory that is new, empty, or already this app's (it has control.db or
+# the marker this script leaves).
 DATA_MARKER=".masters-closet-data"
 case "$DATA_DIR" in
   ""|"/"|"$HOME"|"$( dirname "$HOME" )")
@@ -96,9 +90,9 @@ case "$DATA_DIR" in
     ;;
 esac
 if [ -d "$DATA_DIR" ] && [ -n "$( ls -A "$DATA_DIR" 2>/dev/null )" ] \
-   && [ ! -e "${DATA_DIR}/${DATA_MARKER}" ] && [ ! -e "${DATA_DIR}/control.db" ] && [ ! -e "${DATA_DIR}/app.db" ]; then
+   && [ ! -e "${DATA_DIR}/${DATA_MARKER}" ] && [ ! -e "${DATA_DIR}/control.db" ]; then
   echo "ERROR: docker.data_dir is ${DATA_DIR}, which is not empty and does not look" >&2
-  echo "       like this app's data (no control.db, no app.db, no ${DATA_MARKER})." >&2
+  echo "       like this app's data (no control.db, no ${DATA_MARKER})." >&2
   echo "       This script would hand it to the container's user. If it really is" >&2
   echo "       meant for this app, run: touch \"${DATA_DIR}/${DATA_MARKER}\"" >&2
   exit 1
@@ -113,7 +107,7 @@ DOCKER_LAST=".run/docker.last"
 # from config.example.yaml comes without one -- fine for a fresh install, not
 # for a database a new key cannot read.
 if [ ! -f "$SECRET_FILE" ]; then
-  if [ -f "${DATA_DIR}/control.db" ] || [ -f "${DATA_DIR}/app.db" ] || [ -d "${DATA_DIR}/instances" ]; then
+  if [ -f "${DATA_DIR}/control.db" ] || [ -d "${DATA_DIR}/instances" ]; then
     echo "ERROR: ${SECRET_FILE} is missing, and ${DATA_DIR} holds databases." >&2
     echo "       Restore secret.key from your backup: a new key cannot read them." >&2
     exit 1

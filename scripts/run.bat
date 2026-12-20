@@ -118,7 +118,7 @@ rem clone has none. Without one here the binary would quietly create
 rem %USERPROFILE%\.config\masters-closet\config.yaml instead, which is the
 rem right thing for a portable binary and the wrong one for a checkout. Write it
 rem here and stop, like docker\run.sh, so it gets looked at before the first start.
-if "%config_exists%"=="true" goto migrate
+if "%config_exists%"=="true" goto check_secret
 "%BUILT%" config init -file .\config\config.yaml >nul
 if errorlevel 1 exit /b 1
 call :read_config
@@ -150,12 +150,7 @@ echo Most settings can be changed later while the server runs, from the owner's
 echo Settings screen or by editing config.yaml. Then run scripts\run.bat again.
 exit /b 0
 
-:migrate
-rem A config.yaml from before secret.key existed has the key inside it. Move it
-rem out now, before anything starts, so the window says so. Silent otherwise.
-"%BUILT%" config migrate -file .\config\config.yaml
-if errorlevel 1 exit /b 1
-call :read_config
+:check_secret
 if "%secret_exists%"=="true" goto stop_old
 if not "%database_exists%"=="true" goto stop_old
 echo ERROR: %secret_file% is missing, and %database% exists.

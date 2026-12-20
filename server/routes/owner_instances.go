@@ -44,11 +44,6 @@ func ( instanceRow ) APIName() ( name string ) { name = "Instance"; return }
 
 type instancesReply struct {
 	Instances []instanceRow `json:"instances"`
-	// LegacyCredentials is true while links, keys and cookies from before
-	// instances still work in the instance they were moved into.
-	LegacyCredentials bool   `json:"legacy_credentials" jsonschema_description:"Links, keys and browsers from before instances still work in the instance they were moved into."`
-	LegacyInstance    string `json:"legacy_instance,omitempty" jsonschema_description:"The instance they work in."`
-	LegacyUsed        *int   `json:"legacy_used_30d,omitempty" jsonschema_description:"How many of them were used in the last 30 days: sessions, keys and links, each counted once. Only while they still work."`
 }
 
 // listInstances answers every instance. Besides the owner's session, a
@@ -76,12 +71,6 @@ func ( handlers *Handlers ) listInstances( c fiber.Ctx , in *apidoc.None ) ( rep
 			}
 		}
 		reply.Instances = append( reply.Instances , row )
-	}
-	reply.LegacyInstance , reply.LegacyCredentials = handlers.Instances.Legacy()
-	if reply.LegacyCredentials == false { reply.LegacyInstance = "" }
-	if reply.LegacyCredentials {
-		used := handlers.Instances.LegacyUsed()
-		reply.LegacyUsed = &used
 	}
 	return
 }
@@ -158,7 +147,7 @@ func ( handlers *Handlers ) createInstance( c fiber.Ctx , in *createInstanceRequ
 // portalKeyIn gives the calling control key's service account a twin inside
 // a new instance: a service account of the same name, with one admin key that
 // may make keys and expires with the calling key (a year when that one never
-// does). The portal works in the instance through it, as before instances
+// does). The portal works in the instance through it
 // (spec INST-33). It is marked as made by control: it starts with
 // owner_sign_in on, and may reissue the instance admins' login links
 // (instance_admin_sign_in, INST-26).
@@ -464,19 +453,6 @@ func ( handlers *Handlers ) exportInstance( c fiber.Ctx , in *exportInstanceRequ
 		}
 		writer.Flush()
 	} )
-	return
-}
-
-// endLegacyCredentials stops links, keys and browsers from before instances
-// working, for good (INST-16).
-//
-// @route("POST /api/owner/instances/legacy-credentials/end", summary="Stop credentials from before instances working",
-//     tag="Instances", role=OWNER, use=[handlers.Guard.RequireControl],
-// )
-func ( handlers *Handlers ) endLegacyCredentials( c fiber.Ctx , in *apidoc.None ) ( reply *okReply , err error ) {
-	if err = handlers.Instances.EndLegacy(); err != nil { return }
-	handlers.audit( c , logs.KindAdmin , "credentials from before instances turned off" , nil )
-	reply = &okReply{ Ok: true }
 	return
 }
 

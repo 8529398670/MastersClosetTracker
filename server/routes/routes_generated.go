@@ -1061,13 +1061,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Status: 201,
 		Errors: []int{ 400 , 401 , 403 , 404 },
 	} , handlers.createInstance , handlers.Guard.RequireAdmin , handlers.Guard.RequireControl , handlers.Guard.RequireOwnerOrControlKey )
-	apidoc.Mount( app , "POST" , "/api/owner/instances/legacy-credentials/end" , apidoc.Op{
-		Summary: "Stop credentials from before instances working",
-		Tag: "Instances",
-		Access: apidoc.SessionOnly,
-		Role: apidoc.Owner,
-		Errors: []int{ 400 , 403 , 404 },
-	} , handlers.endLegacyCredentials , handlers.Guard.RequireOwner , handlers.Guard.RequireControl )
 	apidoc.Mount( app , "GET" , "/api/owner/instances/{iid}/accounts" , apidoc.Op{
 		Summary: "An instance's accounts",
 		Tag: "Instances",

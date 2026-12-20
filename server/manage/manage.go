@@ -46,7 +46,6 @@ const usage = `manage -- account administration for Masters Closet
 
 Usage:
   list-instances                     id, name, status of every instance
-  migrate-instances [--dry-run]      move a server from before instances into one (server stopped)
   restore-instance -from path -yes [-instance id] [-key-file path]
                                      put one instance's export back; the others keep serving
   bootstrap-admin -name "Ada"        create the first owner-level admin + login link (the "c" account)
@@ -94,7 +93,7 @@ the server's configured default.
 
 A backup leaves secret.key out unless -include-key says otherwise, so keep a
 copy of the key apart from your backups. Without it a backup cannot be read.
-restore keeps what it replaces beside it, as app.db.before-restore-<time>. A
+restore keeps what it replaces beside it, as control.db.before-restore-<time>. A
 backup made under an older key needs -key-file, naming that key.
 
 fetch-backup is for a new machine after the old one is lost. The token file
@@ -189,9 +188,6 @@ func Run( arguments []string ) ( err error ) {
 		err = fmt.Errorf( "config error: %w" , err )
 		return
 	}
-	if cfg.SecretMigrated {
-		fmt.Fprintf( os.Stderr , "MOVED server.secret_key out of %s into %s -- back it up with the database.\n" , cfg.ConfigFile , cfg.SecretFile )
-	}
 
 	// "paths" reports configuration only, so it never needs the database and
 	// stays useful when everything else is failing.
@@ -231,12 +227,6 @@ func Run( arguments []string ) ( err error ) {
 	// scope: a running server does it, or with none the files are opened here.
 	if command == "restore-instance" {
 		err = commandRestoreInstance( cfg , scope , rest )
-		return
-	}
-
-	// "migrate-instances" works on the files, so the server must be stopped.
-	if command == "migrate-instances" {
-		err = commandMigrateInstances( cfg , rest )
 		return
 	}
 
@@ -368,13 +358,6 @@ func connect( cfg *config.Config , scope string ) ( back backend , err error ) {
 			return
 		}
 		err = fmt.Errorf( "database error (server.control_socket is false, so the server must be stopped): %w" , open_err )
-		return
-	}
-	// A database written before the owner marker existed gets one here too,
-	// so that the owner rules hold for commands run before the server's
-	// first boot on the new version.
-	if _ , err = models.EnsureOwner( manager.Control() ); err != nil {
-		manager.Close()
 		return
 	}
 	store , release , err := control.Resolve( manager , scope )
@@ -917,8 +900,8 @@ func commandRestore( cfg *config.Config , arguments []string ) ( err error ) {
 	if result.SavedDatabase != "" {
 		fmt.Printf( "The database it replaced: %s\n" , result.SavedDatabase )
 	}
-	if result.SavedStorage != "" {
-		fmt.Printf( "The storage it replaced:  %s\n" , result.SavedStorage )
+	if result.SavedInstances != "" {
+		fmt.Printf( "The instances it replaced: %s\n" , result.SavedInstances )
 	}
 	if result.SavedConfig != "" {
 		fmt.Printf( "config.yaml was left as it is; the backup's copy is at %s\n" , result.SavedConfig )
@@ -1129,23 +1112,6 @@ func commandRestoreInstance( cfg *config.Config , scope string , arguments []str
 	}
 	fmt.Printf( "Its database and files from before: %s\n" , result.Saved )
 	fmt.Println( "Links, keys and sessions are as they were when the export was made: revoke any ended since." )
-	return
-}
-
-// commandMigrateInstances moves a server from before instances into one with
-// a single instance. It works on the files, so it runs with the server
-// stopped and before anything opens the database.
-func commandMigrateInstances( cfg *config.Config , arguments []string ) ( err error ) {
-	set := flag.NewFlagSet( "migrate-instances" , flag.ExitOnError )
-	dry_run := set.Bool( "dry-run" , false , "say what would be moved, and move nothing" )
-	set.Parse( arguments )
-
-	if client , dial_err := control.Dial( cfg , "" ); dial_err == nil {
-		client.Close()
-		err = fmt.Errorf( "the server is running (it answers on %s): stop it before migrating" , cfg.ControlSocketPath )
-		return
-	}
-	err = instances.MoveLegacy( cfg , *dry_run )
 	return
 }
 
@@ -1370,14 +1336,9 @@ func commandSetDisabled( back backend , arguments []string ) ( err error ) {
 	set := flag.NewFlagSet( "set-disabled" , flag.ExitOnError )
 	user_id := set.Uint64( "user-id" , 0 , "id of an existing user" )
 	enable := set.Bool( "enable" , false , "re-enable the account instead of disabling it" )
-	// The old spelling, kept so a script that passes it keeps working.
-	disabled := set.Bool( "disabled" , true , "deprecated: use -enable; false re-enables" )
 	set.Parse( arguments )
 
-	// -enable wins when both are given.
-	disable := *disabled
-	if *enable { disable = false }
-	user , err := back.SetDisabled( *user_id , disable )
+	user , err := back.SetDisabled( *user_id , *enable == false )
 	if err != nil { return }
 	fmt.Printf( "user #%d (%s) disabled=%v\n" , user.ID , user.DisplayName , user.Disabled )
 	return

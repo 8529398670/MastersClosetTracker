@@ -17,11 +17,6 @@ var rekeyFields = map[string]map[string]string{
 	db.BucketRemoteBackup: { "token": encryption.PurposeRemoteBackup },
 }
 
-// db.Open brings a database sealed the old way up to date with this.
-func init() {
-	db.FieldRekey = RekeyRecord
-}
-
 // RekeyRecord is what moving the database to a new key has to do beyond the
 // record's own encryption: a TOTP secret is encrypted again on its own (see
 // two_factor.go), so it has to be opened with the old key and sealed
@@ -44,12 +39,7 @@ func RekeyRecord( old_key string , new_key string ) ( rewrite func( bucket strin
 			var sealed string
 			if err = json.Unmarshal( raw , &sealed ); err != nil { return }
 			if sealed == "" { continue }
-			// A field sealed the old way, with secret.key itself, opens with
-			// that: this is also how an old database is brought up to date.
 			secret , open_err := encryption.ChaChaDecryptBase64String( encryption.SubKey( old_key , purpose ) , sealed )
-			if open_err != nil {
-				secret , open_err = encryption.ChaChaDecryptBase64String( old_key , sealed )
-			}
 			if open_err != nil {
 				err = fmt.Errorf( "%s: %w" , field , open_err )
 				return

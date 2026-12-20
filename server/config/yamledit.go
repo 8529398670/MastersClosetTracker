@@ -57,15 +57,9 @@ type CommentsFunc func( path string ) ( above []string , inline string )
 // editor does not rewrite, and the message says which key.
 var ErrHandEdit = errors.New( "edit it by hand" )
 
-// legacySecretMarker identifies the comment that used to sit above
-// server.secret_key, so deleting the key can take its explanation with it.
-const legacySecretMarker = "64 hex characters"
-
-// EditYAML applies edits, then removes the keys in deletes (used only to take
-// server.secret_key out of an older config.yaml). It works on the text as it
-// was given: positions all come from one parse, and the replacements are
-// applied from the end of the file backwards so none moves another.
-func EditYAML( raw []byte , edits []Edit , deletes []string , comments CommentsFunc ) ( result []byte , err error ) {
+// EditYAML applies edits. It works on the text as it was given: positions all
+// come from one parse, and the replacements are applied from the end of the file backwards so none moves another.
+func EditYAML( raw []byte , edits []Edit , comments CommentsFunc ) ( result []byte , err error ) {
 	text := newYAMLText( raw )
 	var doc yaml.Node
 	if err = yaml.Unmarshal( []byte( text.body ) , &doc ); err != nil {
@@ -84,9 +78,6 @@ func EditYAML( raw []byte , edits []Edit , deletes []string , comments CommentsF
 	editor := &yamlEditor{ text: text , root: root , comments: comments }
 	for _ , edit := range edits {
 		if err = editor.set( edit ); err != nil { return }
-	}
-	for _ , path := range deletes {
-		if err = editor.remove( path ); err != nil { return }
 	}
 	editor.flushInsertions()
 	result , err = editor.apply()
@@ -350,47 +341,6 @@ func ( editor *yamlEditor ) setList( path string , key *yaml.Node , value *yaml.
 		}
 		editor.ops = append( editor.ops , textOp{ start: start , end: end , text: strings.Join( lines , editor.text.eol ) } )
 	}
-	return
-}
-
-// remove takes a key's line out, and with it the comment above it when that
-// comment is the one that described server.secret_key. A short note goes in
-// its place, so a reader of an older file learns where the key went.
-func ( editor *yamlEditor ) remove( path string ) ( err error ) {
-	section_name , key_name , err := splitPath( path )
-	if err != nil { return }
-	_ , section := mappingGet( editor.root , section_name )
-	key , value := mappingGet( section , key_name )
-	if key == nil { return }
-	if value.Kind != yaml.ScalarNode || value.Line != key.Line {
-		err = refuse( path , "not a single value on its key's line" )
-		return
-	}
-	if _ , _ , err = editor.scalarSpan( path , value ); err != nil { return }
-
-	first := key.Line
-	above := key.Line - 1
-	for above >= 1 && strings.HasPrefix( strings.TrimSpace( editor.text.line( above ) ) , "#" ) {
-		above--
-	}
-	block := make( []string , 0 )
-	for number := above + 1; number < key.Line; number++ {
-		block = append( block , editor.text.line( number ) )
-	}
-	if strings.Contains( strings.Join( block , "\n" ) , legacySecretMarker ) {
-		first = above + 1
-	}
-	key_line := editor.text.line( key.Line )
-	indent := key_line[ :len( key_line ) - len( strings.TrimLeft( key_line , " \t" ) ) ]
-	note := []string{
-		indent + "# The secret key moved to secret.key, beside this file. Back the two up",
-		indent + "# together with the app directory: nothing else can read the database.",
-	}
-	editor.ops = append( editor.ops , textOp{
-		start: editor.text.lines[ first - 1 ][ 0 ],
-		end:   editor.text.lines[ key.Line - 1 ][ 1 ],
-		text:  strings.Join( note , editor.text.eol ),
-	} )
 	return
 }
 

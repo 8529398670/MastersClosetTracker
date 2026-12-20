@@ -1,7 +1,7 @@
 // Package backup makes one file that holds a whole deployment's data, while
 // the server runs, and puts one back.
 //
-// A backup is a .tar.gz holding (format 2, spec INST-36):
+// A backup is a .tar.gz holding (spec INST-36):
 //
 //	manifest.json                 when it was made, which key reads it, and the instance ids
 //	control.db                    the owner and the instance registry
@@ -13,10 +13,6 @@
 // Each database is copied in one bolt read transaction of its own, so each is
 // consistent; two instances are not copied at the same instant, which nothing
 // needs, since no record refers across them.
-//
-// A format 1 backup, from before instances, holds app.db and storage/ at the
-// top. Restoring one puts them back where a server from before instances kept
-// them, and the next start moves them into an instance (INST-40).
 //
 // The activity log is left out: it can be far larger than everything else,
 // and losing it loses history rather than data.
@@ -57,8 +53,8 @@ import (
 )
 
 const (
-	// formatVersion goes up when an older restore could no longer read a
-	// backup correctly.
+	// formatVersion goes up when a backup's layout changes. Only this one is
+	// read.
 	formatVersion = 2
 
 	manifestName = "manifest.json"
@@ -374,7 +370,6 @@ type RestoreResult struct {
 	Manifest      Manifest
 	Rekeyed       bool
 	SavedDatabase string
-	SavedStorage  string
 	SavedConfig   string
 	// SavedInstances is where the instances folder that was there went.
 	SavedInstances string
@@ -390,8 +385,7 @@ type RestoreResult struct {
 // container's copy is a mounted file; the backup's copy is left beside the
 // database to compare.
 //
-// A backup from an older schema needs nothing here: the next start migrates
-// it like any other older database. One from a newer schema is refused.
+// A backup from a newer schema is refused.
 func Restore( cfg *config.Config , options RestoreOptions ) ( result RestoreResult , err error ) {
 	if err = ensureStopped( cfg ); err != nil { return }
 	staging , err := os.MkdirTemp( cfg.AppDir , ".restore-*" )
@@ -409,26 +403,16 @@ func Restore( cfg *config.Config , options RestoreOptions ) ( result RestoreResu
 	source_key , err := findKey( manifest , staging , cfg , options.KeyFile )
 	if err != nil { return }
 
-	if manifest.Format >= 2 {
-		err = rekeyInstances( cfg , manifest , staging , source_key , &result )
-		for _ , iid := range manifest.Instances {
-			if err != nil { return }
-			err = freshClosetFeed( filepath.Join( staging , instancesDir , iid , databaseName ) , instances.Root( cfg.SecretKey , iid ) , cfg )
-		}
-	} else {
-		err = rekeyLegacy( cfg , staging , source_key , &result )
+	if err = rekeyInstances( cfg , manifest , staging , source_key , &result ); err != nil { return }
+	for _ , iid := range manifest.Instances {
+		if err = freshClosetFeed( filepath.Join( staging , instancesDir , iid , databaseName ) , instances.Root( cfg.SecretKey , iid ) , cfg ); err != nil { return }
 	}
-	if err != nil { return }
 
 	// Again, because unpacking a big backup takes long enough for a server
 	// to have been started in the meantime.
 	if err = ensureStopped( cfg ); err != nil { return }
 	stamp := now().UTC().Format( stampLayout )
-	if manifest.Format >= 2 {
-		err = swapInInstances( cfg , staging , stamp , &result )
-	} else {
-		err = swapIn( cfg , staging , stamp , &result )
-	}
+	err = swapInInstances( cfg , staging , stamp , &result )
 	if err == nil { keepConfig( cfg , staging , stamp , &result ) }
 	return
 }
@@ -442,26 +426,7 @@ func freshClosetFeed( database string , root string , cfg *config.Config ) ( err
 	return
 }
 
-// rekeyLegacy brings a format 1 backup's app.db onto the key in use.
-func rekeyLegacy( cfg *config.Config , staging string , source_key string , result *RestoreResult ) ( err error ) {
-	staged_database := filepath.Join( staging , databaseName )
-	// A backup from before records were bound to their place goes through
-	// Rekey too, even on the same key: that is what brings it up to date.
-	if source_key != cfg.SecretKey || db.SealedTheOldWay( staged_database ) {
-		rewrite := models.RekeyRecord( source_key , cfg.SecretKey )
-		if err = db.Rekey( staged_database , source_key , cfg.SecretKey , cfg.EncryptAtRest , rewrite ); err != nil {
-			err = fmt.Errorf( "could not move this backup onto the current key: %w" , err )
-			return
-		}
-		result.Rekeyed = true
-	}
-	if err = db.CheckFile( staged_database , cfg.SecretKey , cfg.EncryptAtRest ); err != nil {
-		err = fmt.Errorf( "this backup does not read back, nothing was changed: %w" , err )
-	}
-	return
-}
-
-// rekeyInstances brings a format 2 backup's control.db and every instance
+// rekeyInstances brings a backup's control.db and every instance
 // database onto the key in use. Each instance is sealed under its own root
 // (instances.Root), which comes from the key, so each moves from the old root
 // to the new one.
@@ -502,57 +467,22 @@ func rekeyInstances( cfg *config.Config , manifest Manifest , staging string , s
 // ensureStopped answers by trying bolt's own lock, which works whether or not
 // the server has its control socket on.
 func ensureStopped( cfg *config.Config ) ( err error ) {
-	for _ , held := range []string{ instances.ControlPath( cfg.AppDir ) , cfg.DatabasePath } {
-		if _ , stat_err := os.Stat( held ); stat_err != nil { continue }
-		release , lock_err := db.Exclusive( held )
-		if errors.Is( lock_err , db.ErrInUse ) {
-			err = ErrServerRunning
-			return
-		}
-		if lock_err != nil {
-			err = lock_err
-			return
-		}
-		release()
-	}
-	return
-}
-
-// swapIn is the only step that changes anything in place. Everything it does
-// is a rename, and a failure half way puts back what it moved.
-func swapIn( cfg *config.Config , staging string , stamp string , result *RestoreResult ) ( err error ) {
-	saved := cfg.DatabasePath + ".before-restore-" + stamp
-	if _ , stat_err := os.Stat( cfg.DatabasePath ); stat_err == nil {
-		if err = os.Rename( cfg.DatabasePath , saved ); err != nil { return }
-		result.SavedDatabase = saved
-	}
-	if err = os.Rename( filepath.Join( staging , databaseName ) , cfg.DatabasePath ); err != nil {
-		if result.SavedDatabase != "" {
-			os.Rename( saved , cfg.DatabasePath )
-			result.SavedDatabase = ""
-		}
+	held := instances.ControlPath( cfg.AppDir )
+	if _ , stat_err := os.Stat( held ); stat_err != nil { return }
+	release , lock_err := db.Exclusive( held )
+	if errors.Is( lock_err , db.ErrInUse ) {
+		err = ErrServerRunning
 		return
 	}
-
-	if _ , stat_err := os.Stat( cfg.StorageDir ); stat_err == nil {
-		kept := cfg.StorageDir + ".before-restore-" + stamp
-		if err = os.Rename( cfg.StorageDir , kept ); err != nil { return }
-		result.SavedStorage = kept
+	if lock_err != nil {
+		err = lock_err
+		return
 	}
-	staged_storage := filepath.Join( staging , storageName )
-	if _ , stat_err := os.Stat( staged_storage ); stat_err == nil {
-		err = os.Rename( staged_storage , cfg.StorageDir )
-	} else {
-		err = os.MkdirAll( cfg.StorageDir , 0o700 )
-	}
-	if err != nil { return }
-	// What a later server made -- control.db and the instances -- steps
-	// aside, so the next start moves this app.db into an instance of its own.
-	err = setAside( cfg , stamp , result )
+	release()
 	return
 }
 
-// swapInInstances puts a format 2 backup's control.db and instances folder in
+// swapInInstances puts a backup's control.db and instances folder in
 // place, keeping what was there beside them.
 func swapInInstances( cfg *config.Config , staging string , stamp string , result *RestoreResult ) ( err error ) {
 	if err = setAside( cfg , stamp , result ); err != nil { return }
@@ -623,11 +553,7 @@ func memberPath( name string ) ( result string , ok bool ) {
 		return
 	}
 	switch trimmed {
-	case manifestName , databaseName , configName , keyName , storageName , controlName , instancesDir:
-		result , ok = trimmed , true
-		return
-	}
-	if strings.HasPrefix( trimmed , storageName + "/" ) {
+	case manifestName , configName , keyName , controlName , instancesDir:
 		result , ok = trimmed , true
 		return
 	}
@@ -703,18 +629,16 @@ func readManifest( staging string ) ( manifest Manifest , err error ) {
 		err = fmt.Errorf( "this backup's manifest cannot be read: %w" , err )
 		return
 	}
-	if manifest.Format < 1 || manifest.Format > formatVersion {
-		err = fmt.Errorf( "this backup is format %d and this app reads up to %d -- restore it with the version that made it" , manifest.Format , formatVersion )
+	if manifest.Format != formatVersion {
+		err = fmt.Errorf( "this backup is format %d and this app reads %d -- restore it with the version that made it" , manifest.Format , formatVersion )
 		return
 	}
 	if manifest.SchemaVersion > db.LatestSchemaVersion() {
 		err = fmt.Errorf( "this backup is at schema version %d and this build only knows %d -- it came from a newer version of this app; upgrade first" , manifest.SchemaVersion , db.LatestSchemaVersion() )
 		return
 	}
-	needed := databaseName
-	if manifest.Format >= 2 { needed = controlName }
-	if _ , stat_err := os.Stat( filepath.Join( staging , needed ) ); stat_err != nil {
-		err = fmt.Errorf( "this backup has no %s in it" , needed )
+	if _ , stat_err := os.Stat( filepath.Join( staging , controlName ) ); stat_err != nil {
+		err = fmt.Errorf( "this backup has no %s in it" , controlName )
 		return
 	}
 	for _ , iid := range manifest.Instances {

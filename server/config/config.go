@@ -57,10 +57,8 @@ const (
 	// config.yaml, config.example.yaml, language.yaml and the defaults.
 	ConfigDirName     = "config"
 	ConfigFileName    = "config.yaml"
+	// The app directory has control.db, and instances/<iid>/app.db beneath it.
 	DatabaseFileName  = "app.db"
-	// ControlFileName and InstancesDirName are the layout since instances:
-	// control.db, and instances/<iid>/app.db beneath it. DatabaseFileName is
-	// the single top-level file from before.
 	ControlFileName   = "control.db"
 	InstancesDirName  = "instances"
 	ControlSocketName = "control.sock"
@@ -145,10 +143,6 @@ type ServerSection struct {
 	AppDir                 string `yaml:"app_dir"`
 	StaticDir              string `yaml:"static_dir"`
 	LanguageFile           string `yaml:"language_file"`
-	// Deprecated: the key lives in secret.key. This is read only so that a
-	// config.yaml from before the move can be migrated (MigrateLegacySecret);
-	// defaults.yaml has no such key, so nothing else ever sees it.
-	SecretKey              string `yaml:"secret_key"`
 	EncryptAtRest          bool   `yaml:"encrypt_at_rest"`
 	SecureCookies          bool   `yaml:"secure_cookies"`
 	CookieName             string `yaml:"cookie_name"`
@@ -300,11 +294,9 @@ type Config struct {
 	// app directory that a backup must include.
 	SecretFile string
 
-	// SecretCreated is true when this run generated the key, SecretMigrated
-	// when it moved server.secret_key out of config.yaml into SecretFile.
-	// The startup log says so either way.
-	SecretCreated  bool
-	SecretMigrated bool
+	// SecretCreated is true when this run generated the key. The startup log
+	// says so.
+	SecretCreated bool
 
 	// RotationFinished is true when this load completed a key rotation that
 	// had been cut short. RotationPending is the same discovery inside the
@@ -635,14 +627,11 @@ func Locate() ( path string , exists bool ) {
 }
 
 // hasData reports whether app_dir holds data that a new secret key could not
-// read: the legacy top-level database, control.db, or any entry under
-// instances/. found names what it saw, for the error message.
-func hasData( app_dir string , database_path string ) ( found string , result bool ) {
+// read: control.db, or any entry under instances/. found names what it saw, for the error message.
+func hasData( app_dir string ) ( found string , result bool ) {
 	control := filepath.Join( app_dir , ControlFileName )
 	instances := filepath.Join( app_dir , InstancesDirName )
 	switch {
-	case isFile( database_path ):
-		found = database_path
 	case isFile( control ):
 		found = control
 	default:
@@ -1103,7 +1092,6 @@ func permissionWarning( config_path string , secret_path string ) ( warning stri
 // included, so the result documents itself. It holds no secret: that is
 // written to secret.key separately.
 func NewFileContent() ( content []byte , err error ) {
-	if err = checkNoSecretInDefaults(); err != nil { return }
 	content = append( []byte{} , defaultsYAML... )
 	return
 }
@@ -1112,19 +1100,7 @@ func NewFileContent() ( content []byte , err error ) {
 // it into place. It is generated rather than kept by hand so that it cannot
 // drift from the defaults it documents.
 func ExampleFileContent() ( content []byte , err error ) {
-	if err = checkNoSecretInDefaults(); err != nil { return }
 	content = append( append( []byte{} , exampleHeader... ) , defaultsYAML... )
-	return
-}
-
-// checkNoSecretInDefaults keeps a key from creeping back into defaults.yaml,
-// where every config.yaml and the committed example would copy it.
-func checkNoSecretInDefaults() ( err error ) {
-	defaults , err := Defaults()
-	if err != nil { return }
-	if defaults.Server.SecretKey != "" || bytes.Contains( defaultsYAML , []byte( "\n  secret_key:" ) ) {
-		err = errors.New( "embedded defaults.yaml must not contain server.secret_key -- the key lives in secret.key" )
-	}
 	return
 }
 
@@ -1171,7 +1147,6 @@ func WriteNew( path string ) ( secret_created bool , err error ) {
 // ---------------------------------------------------------------------------
 
 // Load finds config.yaml (creating it, and secret.key, if there is none),
-// moves a secret key out of an older config.yaml (see resolveSecret),
 // validates it, and makes sure the app directory exists. The server and the
 // manage CLI both start here.
 func Load() ( cfg *Config , err error ) {
@@ -1215,13 +1190,8 @@ func LoadPath( path string , exists bool ) ( cfg *Config , err error ) {
 		}
 	}
 
-	secret , err := resolveSecret( file , path , paths.DatabasePath )
+	secret , err := resolveSecret( path , paths.AppDir )
 	if err != nil { return }
-	if secret.Rewrote {
-		// The migration took the key's line out of config.yaml: build from
-		// the file as it now is, which is also what the Holder starts from.
-		if file , err = ReadFile( path ); err != nil { return }
-	}
 	raw , err := os.ReadFile( path )
 	if err != nil { return }
 
@@ -1245,13 +1215,9 @@ func LoadPath( path string , exists bool ) ( cfg *Config , err error ) {
 	cfg = build( file , path , paths , secret.Key )
 	cfg.ConfigCreated = created
 	cfg.SecretCreated = secret.Created
-	cfg.SecretMigrated = secret.Migrated
 	cfg.RotationPending = rotation_pending
 	cfg.RotationFinished = rotation_finished
 	cfg.ConfigWarning = permissionWarning( path , cfg.SecretFile )
-	if secret.Warning != "" {
-		cfg.ConfigWarning = strings.TrimPrefix( cfg.ConfigWarning + "; " + secret.Warning , "; " )
-	}
 	cfg.raw = raw
 	return
 }
@@ -1406,7 +1372,7 @@ func ResolvePaths( file *File , config_path string ) ( paths Paths ) {
 	if absolute , err := filepath.Abs( paths.AppDir ); err == nil {
 		paths.AppDir = absolute
 	}
-	paths.DatabasePath = filepath.Join( paths.AppDir , DatabaseFileName )
+	paths.DatabasePath = filepath.Join( paths.AppDir , ControlFileName )
 	paths.ControlSocketPath = filepath.Join( paths.AppDir , ControlSocketName )
 	if pinned.ControlSocket != "" {
 		paths.ControlSocketPath = pinned.ControlSocket

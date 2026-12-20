@@ -291,10 +291,6 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 func ( holder *Holder ) apply( raw []byte , persist func() error ) ( result ApplyResult , err error ) {
 	file , err := Parse( raw , holder.path )
 	if err != nil { return }
-	if legacy := file.Server.SecretKey; legacy != "" && legacy != holder.boot.SecretKey {
-		err = &ValidationError{ Problems: []string{ "server.secret_key does not belong in config.yaml any more -- the key is in secret.key" } }
-		return
-	}
 	if persist != nil {
 		if err = persist(); err != nil { return }
 	}
@@ -413,7 +409,7 @@ func EditChanges( raw []byte , changes map[string]any , label string , from_serv
 		edited = raw
 		return
 	}
-	edited , err = EditYAML( raw , edits , nil , schemaComments )
+	edited , err = EditYAML( raw , edits , schemaComments )
 	if err != nil { return }
 
 	after , err := Parse( edited , label )

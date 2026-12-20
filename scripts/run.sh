@@ -59,10 +59,6 @@ if [ $# -gt 0 ]; then
   exec "$BINARY" "$@"
 fi
 
-# A config.yaml from before secret.key existed has the key inside it. Move it
-# out now, before anything starts, so the terminal says so. Silent otherwise.
-"$BINARY" config migrate -file ./config/config.yaml
-
 read_server_config
 
 # First run on this checkout: config/config.yaml is gitignored, so a fresh

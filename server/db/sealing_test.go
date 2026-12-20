@@ -1,8 +1,6 @@
 package db
 
 import (
-	json "encoding/json"
-	os "os"
 	filepath "path/filepath"
 	strings "strings"
 	testing "testing"
@@ -29,11 +27,16 @@ func sealingConfig( t *testing.T ) ( cfg *config.Config ) {
 	return
 }
 
+func openConfig( cfg *config.Config ) ( store *Store , err error ) {
+	store , err = OpenPath( cfg.DatabasePath , cfg.SecretKey , cfg.EncryptAtRest )
+	return
+}
+
 // S12: every value is sealed to its bucket and key. Someone who can write
 // app.db but has no secret.key copies the owner's users record over another
 // account's: that account must not read back as the owner.
 func TestARecordMovedToAnotherPlaceDoesNotOpen( t *testing.T ) {
-	store , err := Open( sealingConfig( t ) )
+	store , err := openConfig( sealingConfig( t ) )
 	if err != nil { t.Fatal( err ) }
 	defer store.Close()
 	owner , other := encryption.Uint64ToBytes( 1 ) , encryption.Uint64ToBytes( 2 )
@@ -57,51 +60,15 @@ func TestARecordMovedToAnotherPlaceDoesNotOpen( t *testing.T ) {
 // and the error says what probably happened rather than quoting the parser.
 func TestAnUnreadableRecordNamesEncryptAtRest( t *testing.T ) {
 	cfg := sealingConfig( t )
-	store , err := Open( cfg )
+	store , err := openConfig( cfg )
 	if err != nil { t.Fatal( err ) }
 	if err = store.Put( BucketUsers , encryption.Uint64ToBytes( 1 ) , sealedName{ Name: "owner" } ); err != nil { t.Fatal( err ) }
 	store.Close()
 	cfg.EncryptAtRest = false
-	store , err = Open( cfg )
+	store , err = openConfig( cfg )
 	if err != nil { t.Fatal( err ) }
 	defer store.Close()
 	read := sealedName{}
 	err = store.Get( BucketUsers , encryption.Uint64ToBytes( 1 ) , &read )
 	if err == nil || strings.Contains( err.Error() , "server.encrypt_at_rest" ) == false { t.Fatalf( "%v" , err ) }
-}
-
-// S12: a database sealed the old way (secret.key itself, bound to nothing) is
-// brought up to date the first time it is opened, once, and the file before
-// is kept beside it.
-func TestAnOldDatabaseIsResealedOnce( t *testing.T ) {
-	cfg := sealingConfig( t )
-	handle , err := bolt.Open( cfg.DatabasePath , 0o600 , nil )
-	if err != nil { t.Fatal( err ) }
-	err = handle.Update( func( tx *bolt.Tx ) ( tx_err error ) {
-		for _ , name := range bucketNames {
-			if _ , tx_err = tx.CreateBucketIfNotExists( []byte( name ) ); tx_err != nil { return }
-		}
-		raw , _ := json.Marshal( sealedName{ Name: "owner" } )
-		sealed , tx_err := encryption.ChaChaEncryptBytes( cfg.SecretKey , raw )
-		if tx_err != nil { return }
-		tx_err = tx.Bucket( []byte( BucketUsers ) ).Put( encryption.Uint64ToBytes( 1 ) , sealed )
-		return
-	} )
-	handle.Close()
-	if err != nil { t.Fatal( err ) }
-	if SealedTheOldWay( cfg.DatabasePath ) == false { t.Fatal( "the old file does not read as old" ) }
-	if CheckFile( cfg.DatabasePath , cfg.SecretKey , true ) == nil { t.Fatal( "CheckFile took a file sealed the old way" ) }
-
-	for round := 0; round < 2; round++ {
-		store , err := Open( cfg )
-		if err != nil { t.Fatal( err ) }
-		read := sealedName{}
-		if err = store.Get( BucketUsers , encryption.Uint64ToBytes( 1 ) , &read ); err != nil || read.Name != "owner" { t.Fatalf( "round %d: %v %q" , round , err , read.Name ) }
-		store.Close()
-	}
-	kept , _ := filepath.Glob( cfg.DatabasePath + ".before-reseal-*" )
-	if len( kept ) != 1 { t.Fatalf( "%d copies kept, want 1" , len( kept ) ) }
-	if _ , err = os.Stat( kept[ 0 ] ); err != nil { t.Fatal( err ) }
-	if SealedTheOldWay( cfg.DatabasePath ) { t.Fatal( "still old after opening" ) }
-	if err = CheckFile( cfg.DatabasePath , cfg.SecretKey , true ); err != nil { t.Fatal( err ) }
 }

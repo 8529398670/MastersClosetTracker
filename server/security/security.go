@@ -145,38 +145,24 @@ func New( manager *instances.Manager , settings *config.Holder ) ( guard *Guard 
 	return
 }
 
-// ScopeOf is the scope a credential names: "c" for control, an instance id,
-// or "" for a two-part credential from before instances. ok is false for
-// anything else, which resolves nowhere.
+// ScopeOf is the scope a credential names: "c" for control or an instance id.
+// ok is false for anything else, which resolves nowhere.
 func ScopeOf( credential string ) ( scope string , ok bool ) {
 	parts := strings.Split( credential , "." )
-	switch len( parts ) {
-	case 2:
-		ok = true
-	case 3:
-		scope = parts[ 0 ]
-		ok = scope == instances.ControlScope || instances.ValidIID( scope )
-	}
+	if len( parts ) != 3 { return }
+	scope = parts[ 0 ]
+	ok = scope == instances.ControlScope || instances.ValidIID( scope )
 	return
 }
 
-// open borrows the database of a scope: control.db, an active instance, or,
-// for a two-part credential, the one instance those still resolve in. An
-// unknown scope, an archived instance, and legacy credentials turned off are
-// all instances.ErrUnknown, which every caller answers exactly like a wrong
-// secret (spec INST-15).
+// open borrows the database of a scope: control.db or an active instance. An
+// unknown scope and an archived instance are both instances.ErrUnknown, which
+// every caller answers exactly like a wrong secret (spec INST-15).
 func ( guard *Guard ) open( scope string ) ( store *db.Store , release func() , err error ) {
 	release = func() {}
 	switch scope {
 	case instances.ControlScope:
 		store = guard.Instances.Control()
-	case "":
-		iid , on := guard.Instances.Legacy()
-		if on == false {
-			err = instances.ErrUnknown
-			return
-		}
-		store , release , err = guard.Instances.Acquire( iid )
 	default:
 		store , release , err = guard.Instances.Acquire( scope )
 	}
@@ -208,7 +194,6 @@ func ( guard *Guard ) Bind( c fiber.Ctx , credential string ) ( store *db.Store 
 // reads one database with the other's account. The session it leaves is
 // ended by Guard.DestroyCookieSession, in its own database.
 func ( guard *Guard ) BindScope( c fiber.Ctx , scope string ) ( store *db.Store , err error ) {
-	if scope == "" { scope = guard.legacyScope() }
 	if bound := bindingFrom( c ); bound != nil && bound.store != nil && bound.scope == scope && scope != "" {
 		store = bound.store
 		return
@@ -288,20 +273,6 @@ func AccountKey( c fiber.Ctx , user_id uint64 ) ( key models.ScopedID ) {
 // NameKey is AccountKey for a username.
 func NameKey( c fiber.Ctx , name string ) ( key string ) {
 	key = ScopeFrom( c ) + "|" + name
-	return
-}
-
-// NoteLegacy counts a credential that just resolved, if it is a two-part one
-// from before instances, for the Instances screen (spec INST-16). kind is
-// "session", "key" or "link". Call it only once the credential was accepted.
-func ( guard *Guard ) NoteLegacy( kind string , credential string ) {
-	parts := strings.Split( strings.Trim( strings.TrimSpace( credential ) , "/" ) , "." )
-	if len( parts ) != 2 || parts[ 0 ] == "" { return }
-	guard.Instances.NoteLegacyUse( kind , parts[ 0 ] )
-}
-
-func ( guard *Guard ) legacyScope() ( scope string ) {
-	scope , _ = guard.Instances.Legacy()
 	return
 }
 
@@ -413,8 +384,6 @@ func ( guard *Guard ) ClearSessionCookie( c fiber.Ctx ) {
 		SameSite: "Strict",
 	} )
 	c.ClearCookie( guard.cfg().SessionCookieName() )
-	// A cookie from before the __Host- prefix goes too.
-	if guard.cfg().SecureCookies { c.ClearCookie( guard.cfg().CookieName ) }
 }
 
 // DecryptCookie turns the stored cookie back into a session credential.
@@ -583,10 +552,6 @@ func ( guard *Guard ) resolveSession( c fiber.Ctx ) ( actor *Actor ) {
 		give_back()
 		return
 	}
-	if scope == "" {
-		scope = guard.legacyScope()
-		guard.NoteLegacy( "session" , credential )
-	}
 	guard.bind( c , scope , store , give_back )
 
 	// The browser drops the cookie at its own expiry, so extending only the
@@ -674,14 +639,12 @@ func ( guard *Guard ) resolveAPIKey( c fiber.Ctx ) ( actor *Actor ) {
 		give_back()
 		return
 	}
-	if scope == "" { scope = guard.legacyScope() }
 	// An instance the owner switched keys off for believes none (INST-32).
 	if instance , found := guard.Instances.Get( scope ); found && instance.AuthOverrides.APIKeysOff {
 		give_back()
 		return
 	}
 	guard.bind( c , scope , store , give_back )
-	guard.NoteLegacy( "key" , credential )
 
 	actor = &Actor{
 		User:   user,

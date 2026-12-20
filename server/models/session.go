@@ -14,7 +14,7 @@ import (
 // or the role -- only an opaque reference -- so revoking access is a matter of
 // deleting this record, with no token denylist to maintain.
 //
-// The credential is shaped "<id>.<secret>": the id is the bolt key, so lookup
+// The credential is shaped "<scope>.<id>.<secret>": the id is the bolt key, so lookup
 // is a single O(1) fetch, and only the secret's hash is stored. A stolen
 // database therefore contains nothing that can be replayed as a cookie.
 type Session struct {
@@ -25,7 +25,7 @@ type Session struct {
 	ExpiresAt  time.Time `json:"expires_at"`
 	// What the account owner sees on their devices list. All three are
 	// optional: the address and browser are recorded just after the session
-	// is made, and a session from before they existed has none.
+	// is made.
 	IP         string     `json:"ip,omitempty"`
 	UserAgent  string     `json:"user_agent,omitempty"`
 	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
@@ -71,11 +71,8 @@ func SessionID( credential string ) ( session_id string ) {
 }
 
 // splitCredential takes a credential apart for a lookup in store, and refuses
-// one that was not issued for it (INST-12, INST-16):
-//
-//   - three parts, "<scope>.<id>.<secret>": the scope must be store's own;
-//   - two parts, "<id>.<secret>", from before instances: only where store
-//     still takes them (db.Store.AcceptsLegacy).
+// one that was not issued for it (INST-12): in "<scope>.<id>.<secret>" the
+// scope must be store's own.
 //
 // This is the second wall between instances. The first is that a request only
 // ever holds its own instance's database; this one means a credential from
@@ -83,14 +80,8 @@ func SessionID( credential string ) ( session_id string ) {
 // database were bound.
 func splitCredential( store *db.Store , raw string ) ( id string , secret string , ok bool ) {
 	parts := strings.Split( raw , "." )
-	switch {
-	case len( parts ) == 3 && store.Scope() != "" && parts[ 0 ] == store.Scope():
-		id , secret = parts[ 1 ] , parts[ 2 ]
-	case len( parts ) == 2 && store.AcceptsLegacy():
-		id , secret = parts[ 0 ] , parts[ 1 ]
-	default:
-		return
-	}
+	if len( parts ) != 3 || store.Scope() == "" || parts[ 0 ] != store.Scope() { return }
+	id , secret = parts[ 1 ] , parts[ 2 ]
 	ok = id != "" && secret != ""
 	if ok == false { id , secret = "" , "" }
 	return
@@ -101,23 +92,15 @@ func splitCredential( store *db.Store , raw string ) ( id string , secret string
 // session). It never decides who someone is.
 func splitAnyScope( raw string ) ( id string , secret string , ok bool ) {
 	parts := strings.Split( raw , "." )
-	switch len( parts ) {
-	case 3:
-		id , secret = parts[ 1 ] , parts[ 2 ]
-	case 2:
-		id , secret = parts[ 0 ] , parts[ 1 ]
-	default:
-		return
-	}
+	if len( parts ) != 3 { return }
+	id , secret = parts[ 1 ] , parts[ 2 ]
 	ok = id != "" && secret != ""
 	return
 }
 
-// joinCredential is the one place a credential is spelled: scoped when the
-// database has a scope, the two-part shape when it has none.
+// joinCredential is the one place a credential is spelled.
 func joinCredential( store *db.Store , id string , secret string ) ( credential string ) {
-	credential = id + "." + secret
-	if store.Scope() != "" { credential = store.Scope() + "." + credential }
+	credential = store.Scope() + "." + id + "." + secret
 	return
 }
 

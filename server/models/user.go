@@ -13,8 +13,8 @@ import (
 )
 
 // An account's kind. A person signs in; a service account (ProjectPortal's
-// own, see portal.go) only ever has API keys. Rows written before kinds
-// existed have none, and read as a person (User.KindOrPerson).
+// own, see portal.go) only ever has API keys. A person's row has
+// none written (User.KindOrPerson).
 const (
 	KindPerson  = "person"
 	KindService = "service"

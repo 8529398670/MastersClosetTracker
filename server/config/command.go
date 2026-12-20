@@ -24,9 +24,6 @@ Usage:
                                      default (-file - prints it)
   secret [-file ./config/secret.key] write a new secret.key; never replaces
                                      one (-file - prints a fresh key)
-  migrate [-file path | -dir DIR]    move server.secret_key out of an older
-                                     config.yaml into secret.key; silent when
-                                     there is nothing to do
   check [-file path]                 validate the config in use and its
                                      secret.key, and say which files they are
   set [-file path] section.key value change one setting in place, keeping
@@ -82,8 +79,6 @@ func RunCommand( arguments []string ) ( err error ) {
 		err = commandExample( rest )
 	case "secret":
 		err = commandSecret( rest )
-	case "migrate":
-		err = commandMigrate( rest )
 	case "check":
 		err = commandCheck( rest )
 	case "set":
@@ -153,29 +148,6 @@ func commandSecret( arguments []string ) ( err error ) {
 	}
 	if err = WriteSecret( *path , GenerateSecret() ); err != nil { return }
 	fmt.Printf( "wrote %s (mode 0600, fresh secret key -- back it up with the app's data)\n" , *path )
-	return
-}
-
-// commandMigrate is MigrateLegacySecret from the command line. scripts/run.sh
-// and docker/run.sh run it before every start, so it says nothing unless it
-// did something.
-func commandMigrate( arguments []string ) ( err error ) {
-	set := flag.NewFlagSet( "config migrate" , flag.ExitOnError )
-	resolve := configPathFlags( set , "" )
-	set.Parse( arguments )
-	path := resolve()
-	if path == "" {
-		path , _ = Locate()
-	}
-	if isFile( path ) == false { return }
-	result , err := MigrateLegacySecret( path )
-	if err != nil { return }
-	if result.Moved {
-		fmt.Printf( "MOVED server.secret_key out of %s into %s (mode 0600).\n" , path , result.SecretFile )
-		fmt.Println( "  config.yaml holds no secret now; back secret.key up with the app's data." )
-	} else if result.Removed {
-		fmt.Printf( "Removed server.secret_key from %s; %s already held the same key.\n" , path , result.SecretFile )
-	}
 	return
 }
 
@@ -269,7 +241,7 @@ func commandCheck( arguments []string ) ( err error ) {
 	explicit := set.String( "file" , "" , "config file to check (default: the one in use)" )
 	set.Parse( arguments )
 
-	file , path , found , err := pickFile( *explicit )
+	_ , path , found , err := pickFile( *explicit )
 	if err != nil { return }
 	if found == false {
 		if *explicit != "" {
@@ -280,9 +252,7 @@ func commandCheck( arguments []string ) ( err error ) {
 		return
 	}
 	secret_path := SecretPathFor( path )
-	if legacy := file.Server.SecretKey; legacy != "" {
-		fmt.Printf( "warning: %s still holds server.secret_key -- `config migrate` moves it into %s\n" , path , secret_path )
-	} else if _ , err = ReadSecret( secret_path ); err != nil {
+	if _ , err = ReadSecret( secret_path ); err != nil {
 		return
 	}
 	fmt.Printf( "ok  %s\n" , path )
@@ -427,7 +397,7 @@ func shellQuote( value string ) ( result string ) {
 // databaseExists is what scripts/run.sh reads as "there is data a new key
 // could not read".
 func databaseExists( paths Paths ) ( result bool ) {
-	_ , result = hasData( paths.AppDir , paths.DatabasePath )
+	_ , result = hasData( paths.AppDir )
 	return
 }
 

@@ -4742,7 +4742,6 @@ Whether the closet is set up
 | POST | [`/api/owner/control`](#post-apiownercontrol) | Go back to the Instances screen | browser session only, the owner |
 | GET | [`/api/owner/instances`](#get-apiownerinstances) | Every instance | browser session or API key, admins |
 | POST | [`/api/owner/instances`](#post-apiownerinstances) | Create an instance | browser session or API key, admins |
-| POST | [`/api/owner/instances/legacy-credentials/end`](#post-apiownerinstanceslegacy-credentialsend) | Stop credentials from before instances working | browser session only, the owner |
 | GET | [`/api/owner/instances/{iid}/accounts`](#get-apiownerinstancesiidaccounts) | An instance's accounts | browser session only, the owner |
 | POST | [`/api/owner/instances/{iid}/admins`](#post-apiownerinstancesiidadmins) | Appoint or remove an instance admin | browser session or API key, admins |
 | POST | [`/api/owner/instances/{iid}/archive`](#post-apiownerinstancesiidarchive) | Archive an instance | browser session only, the owner |
@@ -4797,9 +4796,6 @@ Every instance, for the owner's session in control, or a service account's admin
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `instances` | array of [`Instance`](#instance) | yes |  |  |
-| `legacy_credentials` | boolean | yes |  | Links, keys and browsers from before instances still work in the instance they were moved into. |
-| `legacy_instance` | string | no |  | The instance they work in. |
-| `legacy_used_30d` | integer or null | no |  | How many of them were used in the last 30 days: sessions, keys and links, each counted once. Only while they still work. |
 
 ### POST /api/owner/instances
 
@@ -4833,27 +4829,6 @@ Makes an instance and its first instance admin, and answers that admin's one-use
 | `max_uses` | integer | yes |  | 0 when unlimited. |
 | `portal_key` | [`NewAPIKey`](#newapikey) or null | no |  | Only when a control key made the instance: an admin key, shown only now, for a service account of the same name inside it. |
 | `unlimited` | boolean | yes |  |  |
-
-### POST /api/owner/instances/legacy-credentials/end
-
-Stop credentials from before instances working
-
-|  |  |
-|---|---|
-| Who may call | browser session only, the owner |
-| Errors | 400, 403, 404, 429, 503 |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `ok` | boolean | yes |  |  |
 
 ### GET /api/owner/instances/{iid}/accounts
 

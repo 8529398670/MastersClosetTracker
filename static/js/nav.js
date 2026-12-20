@@ -8,8 +8,7 @@
 // any other path is still a real 404.
 //
 // A card can have a path too (/account/two-factor): that opens the screen it
-// is on and scrolls to it. Links from before screens had paths (#users,
-// #two-factor) are turned into their path on load, so old bookmarks work.
+// is on and scrolls to it.
 //
 // Whether a screen exists for this user is not decided here. The screen's own
 // file un-hides its section (Keys.init shows the All API keys screen, and only
@@ -24,13 +23,6 @@ const Nav = {
   wide: window.matchMedia( "(min-width: 992px)" ),
   // Collapsed-or-not is a per-browser convenience, like the theme.
   storageKey: "sidebar-collapsed",
-  // Old hash links to screens that are now cards on Account: hash -> card id.
-  moved: {
-    "password": "password-panel",
-    "pin": "pin-panel",
-    "two-factor": "two-factor-panel",
-    "api-keys": "api-keys-panel",
-  },
 
   init() {
     Dom.all( "[data-nav]" ).forEach( ( link ) => {
@@ -58,7 +50,6 @@ const Nav = {
     window.addEventListener( "popstate" , () => {
       if ( !Fresh.swap() ) this.render();
     } );
-    this.adoptHash();
     this.render();
   },
 
@@ -116,18 +107,6 @@ const Nav = {
   current() {
     const found = this.find( this.clean( window.location.pathname ) );
     return found ? found.name : this.fallback;
-  },
-
-  // A link from before screens had paths: #users, #two-factor,
-  // #two-factor-panel. Swapped for the path, in place, so Back does not
-  // return to it.
-  adoptHash() {
-    const old = window.location.hash.replace( /^#/ , "" );
-    if ( old === "" ) return;
-    const id = Object.prototype.hasOwnProperty.call( this.moved , old ) ? this.moved[ old ] : old;
-    const node = document.querySelector( '.view[data-view="' + CSS.escape( old ) + '"]' ) || document.getElementById( id );
-    const path = node && node.getAttribute( "data-path" );
-    if ( path ) window.history.replaceState( null , "" , path );
   },
 
   render() {

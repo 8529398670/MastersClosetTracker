@@ -115,7 +115,6 @@ func ( handlers *Handlers ) joinLink( c fiber.Ctx , credential string ) ( link *
 		refused = refuse( fiber.StatusNotFound , "invite_link_invalid" )
 		return
 	}
-	handlers.Guard.NoteLegacy( "link" , credential )
 	return
 }
 

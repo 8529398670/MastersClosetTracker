@@ -15,7 +15,7 @@ import (
 func TestSnapshotLeavesOutWhatWasDeleted( t *testing.T ) {
 	cfg := sealingConfig( t )
 	cfg.EncryptAtRest = false
-	store , err := Open( cfg )
+	store , err := openConfig( cfg )
 	if err != nil { t.Fatal( err ) }
 	defer store.Close()
 	gone := strings.Repeat( "deleted" , 2000 )
@@ -33,7 +33,7 @@ func TestSnapshotLeavesOutWhatWasDeleted( t *testing.T ) {
 	if bytes.Contains( raw , []byte( "deleteddeleted" ) ) { t.Error( "the copy has a deleted record" ) }
 
 	cfg.DatabasePath = path
-	copied , err := Open( cfg )
+	copied , err := openConfig( cfg )
 	if err != nil { t.Fatal( err ) }
 	defer copied.Close()
 	read := sealedName{}

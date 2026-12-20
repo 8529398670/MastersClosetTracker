@@ -149,7 +149,6 @@ func ( handlers *Handlers ) redeemLoginLink( c fiber.Ctx , in *loginRequest ) ( 
 		err = redeem_err
 		return
 	}
-	handlers.Guard.NoteLegacy( "link" , credential )
 
 	message := "signed in with a login link"
 	issuer , detail := handlers.issuer( c , signed.IssuedBy )

@@ -27,7 +27,7 @@ import (
 // is demoted after the key was minted: the stored role still says admin, and
 // the effective role does not.
 //
-// # Same "<id>.<secret>" shape as sessions, and the same hash
+// # Same "<scope>.<id>.<secret>" shape as sessions, and the same hash
 //
 // The id is the bolt key, so authenticating a key is one O(1) fetch and one
 // hash comparison -- see references/architecture.md on why a salted hash
@@ -45,8 +45,8 @@ type APIKey struct {
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 	// CreatedBy is the admin who minted this key as its owner, through
-	// IssueAPIKeyFor. Zero means the owner made it, or it came from a shell,
-	// and rows from before this field read as zero too. It is what lets the
+	// IssueAPIKeyFor. Zero means the owner made it, or it came from a shell.
+	// It is what lets the
 	// person a key acts as see that someone else made it.
 	CreatedBy uint64 `json:"created_by,omitempty"`
 	// MaySignIn lets this key ask for a login link for its own account

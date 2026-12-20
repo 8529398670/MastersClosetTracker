@@ -104,8 +104,8 @@ stop_our_server() {
 
 # .run/ holds the server's log, and a first run's log holds the owner's
 # one-time login link -- so only this account may read any of it, whatever the
-# umask: 0700 for the folder, 0600 for the log. chmod as well as umask, so a
-# .run/ from before this rule is closed too.
+# umask: 0700 for the folder, 0600 for the log. chmod as well as umask,
+# for a .run/ that is already there.
 private_run_dir() {
   ( umask 077 && mkdir -p "$RUN_DIR" && : >> "$LOG_FILE" )
   chmod 700 "$RUN_DIR"

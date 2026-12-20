@@ -261,8 +261,6 @@ func helpText( lines []string , inline string ) ( help string ) {
 // ---------------------------------------------------------------------------
 
 // walkFile visits every key File holds, in struct order, with its value.
-// server.secret_key is left out everywhere: it is not a setting any more,
-// only something to migrate.
 func walkFile( file *File , visit func( path string , field reflect.Value ) ) {
 	file_value := reflect.ValueOf( file ).Elem()
 	file_type := file_value.Type()
@@ -272,7 +270,6 @@ func walkFile( file *File , visit func( path string , field reflect.Value ) ) {
 		section_type := section.Type()
 		for key_index := 0; key_index < section_type.NumField(); key_index++ {
 			path := section_name + "." + yamlName( section_type.Field( key_index ) )
-			if path == "server.secret_key" { continue }
 			visit( path , section.Field( key_index ) )
 		}
 	}

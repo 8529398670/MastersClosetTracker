@@ -210,9 +210,7 @@ func run() ( err error ) {
 	bundle , err := assets.Resolve( cfg.StaticDir , cfg.LanguageFile , embedded , embeddedLanguage )
 	if err != nil { return }
 
-	// control.db and every instance's database (spec INST-1, INST-3). A
-	// server from before instances is moved into one here, before serving
-	// (INST-40).
+	// control.db and every instance's database (spec INST-1, INST-3).
 	manager , err := instances.Open( cfg )
 	if err != nil { return }
 	defer manager.Close()
@@ -254,9 +252,6 @@ func run() ( err error ) {
 	defer logger.Close()
 	logger.System( logs.LevelInfo , "server started" , map[string]any{ "version": version } )
 	defer logger.System( logs.LevelInfo , "server stopped" , nil )
-	if cfg.SecretMigrated {
-		logger.System( logs.LevelWarn , "secret key moved to secret.key" , map[string]any{ "config": cfg.ConfigFile , "secret": cfg.SecretFile } )
-	}
 
 	// A change to config.yaml reaches the activity log's own settings, and
 	// is reported on stdout and in the log itself.
@@ -388,17 +383,9 @@ func run() ( err error ) {
 	} else {
 		log.Printf( "[config] %s (edits apply while the server runs)" , cfg.ConfigFile )
 	}
-	switch {
-	case cfg.SecretMigrated:
-		log.Printf( "[secret] %s" , cfg.SecretFile )
-		log.Printf( "[secret] ================================================================" )
-		log.Printf( "[secret] MOVED server.secret_key out of %s" , cfg.ConfigFile )
-		log.Printf( "[secret] into %s (mode 0600). config.yaml holds no secret now." , cfg.SecretFile )
-		log.Printf( "[secret] Back secret.key up with the database: nothing else can read it." )
-		log.Printf( "[secret] ================================================================" )
-	case cfg.SecretCreated:
+	if cfg.SecretCreated {
 		log.Printf( "[secret] %s (created, with a new key -- back it up)" , cfg.SecretFile )
-	default:
+	} else {
 		log.Printf( "[secret] %s" , cfg.SecretFile )
 	}
 	if cfg.ConfigWarning != "" {

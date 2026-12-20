@@ -17,7 +17,7 @@ import (
 // existing account. (Joining through an invite link makes a new account,
 // which has no 2FA yet.)
 //
-// A challenge is shaped "<id>.<secret>" like every other credential, and it
+// A challenge is shaped "<scope>.<id>.<secret>" like every other credential, and it
 // is sha256'd for the same reason: the secret is random, there is nothing to
 // brute force. It lives for ChallengeTTL and is used once.
 

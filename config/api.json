@@ -14611,26 +14611,10 @@
                         "$ref": "#/components/schemas/Instance"
                       },
                       "type": "array"
-                    },
-                    "legacy_credentials": {
-                      "description": "Links, keys and browsers from before instances still work in the instance they were moved into.",
-                      "type": "boolean"
-                    },
-                    "legacy_instance": {
-                      "description": "The instance they work in.",
-                      "type": "string"
-                    },
-                    "legacy_used_30d": {
-                      "description": "How many of them were used in the last 30 days: sessions, keys and links, each counted once. Only while they still work.",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
                     }
                   },
                   "required": [
-                    "instances",
-                    "legacy_credentials"
+                    "instances"
                   ],
                   "type": "object"
                 }
@@ -14799,73 +14783,6 @@
         ],
         "x-mcp-http": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
         "x-required-role": "admin"
-      }
-    },
-    "/api/owner/instances/legacy-credentials/end": {
-      "post": {
-        "operationId": "post_api_owner_instances_legacy_credentials_end",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "csrf_token": {
-                    "description": "From GET /api/me. Browser sessions only.",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "404": {
-            "$ref": "#/components/responses/E404"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "summary": "Stop credentials from before instances working",
-        "tags": [
-          "Instances"
-        ],
-        "x-required-role": "owner"
       }
     },
     "/api/owner/instances/{iid}/accounts": {

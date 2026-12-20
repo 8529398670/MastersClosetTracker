@@ -151,19 +151,18 @@ func mayActOnTx( tx *db.Tx , actor_id uint64 , target *User ) ( err error ) {
 const ControlScope = "c"
 
 // ownerAdoptable says whether a database may take an admin as its owner by
-// itself (the first admin created, EnsureOwner). control.db and a database
-// with no scope may; an instance never does, because its owner is the seat
-// it was created with, and an admin adopted there would hold the owner's
-// powers in that instance.
+// itself (the first admin created). control.db may; an instance never does,
+// because its owner is the seat it was created with, and an admin adopted
+// there would hold the owner's powers in that instance.
 func ownerAdoptable( store *db.Store ) ( result bool ) {
-	result = store.Scope() == "" || store.Scope() == ControlScope
+	result = store.Scope() == ControlScope
 	return
 }
 
 // EnsureSeat gives an instance database its owner seat, once: a KindOwner
 // admin named "Owner", marked as the owner. It answers the seat's id, new or
 // existing. A database whose owner marker names someone who is not a seat is
-// refused: that is a pre-instance database, which MigrateToSeat converts.
+// refused.
 func EnsureSeat( store *db.Store ) ( seat_id uint64 , err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		if seat_id , tx_err = ownerIDTx( tx ); tx_err != nil { return }
@@ -221,32 +220,6 @@ func OwnerID( store *db.Store ) ( owner_id uint64 , err error ) {
 	return
 }
 
-// EnsureOwner adopts an owner for a database that predates the marker: the
-// lowest-id enabled admin, which on any database that started from the
-// first-run bootstrap is the account that bootstrap created. It is a no-op
-// once an owner is recorded, so it is safe to call on every boot.
-func EnsureOwner( store *db.Store ) ( owner_id uint64 , err error ) {
-	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
-		if owner_id , tx_err = ownerIDTx( tx ); tx_err != nil || owner_id != 0 { return }
-		if ownerAdoptable( tx.Store() ) == false { return }
-		tx_err = tx.ForEach( db.BucketUsers ,
-			func() any { return &User{} } ,
-			func( key []byte , item any ) bool {
-				user := item.( *User )
-				if user.IsAdmin() && user.Disabled() == false {
-					owner_id = user.ID
-					return false // key order is id order, so the first match is the lowest
-				}
-				return true
-			} )
-		if tx_err != nil || owner_id == 0 { return }
-		tx_err = setOwnerTx( tx , owner_id )
-		return
-	} )
-	if err != nil { owner_id = 0 }
-	return
-}
-
 // TransferOwner hands ownership to another enabled admin. It is reachable
 // only from the CLI and the control socket: ownership is the one thing the
 // web UI cannot change about itself, so a compromised admin session cannot
@@ -271,84 +244,6 @@ func TransferOwner( store *db.Store , user_id uint64 ) ( err error ) {
 		}
 		tx_err = setOwnerTx( tx , user_id )
 		return
-	} )
-	return
-}
-
-// MoveOwnerToControl is the owner's part of moving a pre-instance database
-// into an instance (spec INST-40). The owner of instance -- an ordinary
-// account until now -- gets an account in control, the new owner there, with
-// the same name, username, password and two-factor (opened under instance's
-// root key and sealed again under control's). The install salt goes along,
-// since password digests are salted with it. Then the account in instance
-// becomes its owner seat: kind owner, no password, PIN or two-factor. Its id,
-// sessions and keys stay, so the owner's data, browser and scripts keep
-// working there. Doing it twice does nothing the second time.
-func MoveOwnerToControl( instance *db.Store , control *db.Store ) ( control_owner_id uint64 , err error ) {
-	owner_id , err := OwnerID( instance )
-	if err != nil { return }
-	if owner_id == 0 {
-		err = errors.New( "the database has no owner to move" )
-		return
-	}
-	owner , err := GetUser( instance , owner_id )
-	if err != nil { return }
-	if control_owner_id , err = OwnerID( control ); err != nil { return }
-	if owner.IsSeat() && control_owner_id != 0 { return }
-
-	salt := ""
-	if salt_err := instance.Get( db.BucketMeta , []byte( metaSaltKey ) , &salt ); salt_err != nil && errors.Is( salt_err , db.ErrNotFound ) == false {
-		err = salt_err
-		return
-	}
-	reseal := func( sealed string , purpose string ) ( result string , reseal_err error ) {
-		if sealed == "" { return }
-		plain , open_err := encryption.ChaChaDecryptBase64String( encryption.SubKey( instance.Root() , purpose ) , sealed )
-		if open_err != nil {
-			reseal_err = open_err
-			return
-		}
-		result , reseal_err = encryption.ChaChaEncryptString( encryption.SubKey( control.Root() , purpose ) , plain )
-		return
-	}
-	moved := &User{
-		DisplayName:     owner.DisplayName,
-		Role:            RoleAdmin,
-		Username:        owner.Username,
-		PasswordHash:    owner.PasswordHash,
-		PasswordBlocked: owner.PasswordBlocked,
-		TOTPLastStep:    owner.TOTPLastStep,
-		RecoveryHashes:  owner.RecoveryHashes,
-	}
-	if moved.TOTPSecret , err = reseal( owner.TOTPSecret , encryption.PurposeTOTP ); err != nil { return }
-	if moved.TOTPPending , err = reseal( owner.TOTPPending , encryption.PurposeTOTP ); err != nil { return }
-
-	if control_owner_id == 0 {
-		err = control.Write( func( tx *db.Tx ) ( tx_err error ) {
-			created , create_err := createUserTx( tx , moved.DisplayName , RoleAdmin )
-			if create_err != nil {
-				tx_err = create_err
-				return
-			}
-			moved.ID , moved.CreatedAt = created.ID , created.CreatedAt
-			if tx_err = tx.Put( db.BucketUsers , encryption.Uint64ToBytes( moved.ID ) , moved ); tx_err != nil { return }
-			if salt != "" { tx_err = tx.Put( db.BucketMeta , []byte( metaSaltKey ) , salt ) }
-			control_owner_id = moved.ID
-			return
-		} )
-		if err != nil { return }
-	}
-
-	err = instance.UpdateValue( db.BucketUsers , encryption.Uint64ToBytes( owner_id ) , func() any { return &User{} } , func( item any ) error {
-		seat := item.( *User )
-		seat.Kind = KindOwner
-		seat.DisplayName = "Owner"
-		seat.ExpiresAt = nil
-		seat.DisabledAt = nil
-		seat.PinHash = ""
-		seat.Username , seat.PasswordHash , seat.PasswordBlocked = "" , "" , false
-		seat.TOTPSecret , seat.TOTPPending , seat.TOTPLastStep , seat.RecoveryHashes = "" , "" , 0 , nil
-		return nil
 	} )
 	return
 }

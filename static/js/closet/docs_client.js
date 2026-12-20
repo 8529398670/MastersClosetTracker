@@ -217,9 +217,7 @@ class DocsClient {
 
   // Account ids are only unique inside an instance, so an account is named
   // with its instance too: two instances served from one origin never share
-  // what this device remembers. Epochs kept before instances, under
-  // "user:<id>" alone, are not read: they could be any instance's now, so
-  // this device starts as a new one would.
+  // what this device remembers.
   epochAccount() {
     if ( this.scope ) return "token:" + DocsCrypto.b64( this.scope.key.id );
     if ( !this.me || this.me.id === undefined || !this.me.scope ) return null;

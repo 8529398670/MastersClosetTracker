@@ -326,17 +326,11 @@ const Theme = {
     return this.list.find( function ( theme ) { return theme.id === id; } ) || this.list[ 0 ] || this.builtIn[ 0 ];
   },
 
-  // What was kept in this browser: a whole theme, or (from before themes could
-  // be edited) a built-in one's id.
+  // The theme kept in this browser.
   restore() {
     let saved = null;
     try {
-      const raw = window.localStorage.getItem( this.storageKey ) || "";
-      if ( raw.charAt( 0 ) === "{" ) saved = JSON.parse( raw );
-      // An id, or from before Light and Dark were one theme, "light" or "dark":
-      // Default in that mode.
-      else if ( raw in this.modes ) saved = this.setMode( this.copy( this.builtIn[ 0 ] ) , raw );
-      else if ( raw !== "" ) saved = this.builtIn.find( function ( theme ) { return theme.id === raw; } ) || null;
+      saved = JSON.parse( window.localStorage.getItem( this.storageKey ) );
     } catch ( error ) {
       // Storage blocked (private window, previews) or unreadable: stay light.
     }

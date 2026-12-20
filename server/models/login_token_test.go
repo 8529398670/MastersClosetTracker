@@ -81,7 +81,6 @@ func TestEndingAUsedReusableLink( t *testing.T ) {
 		t.Run( name , func( t *testing.T ) {
 			store := testStore( t )
 			admin , _ := CreateUser( store , "Admin" , RoleAdmin )
-			EnsureOwner( store )
 			user , _ := CreateUser( store , "Ana" , RoleUser )
 			credential , _ , err := IssueLoginLink( store , user.ID , LoginLinkOptions{ Unlimited: true , TTL: time.Hour } )
 			if err != nil { t.Fatal( err ) }
@@ -91,19 +90,6 @@ func TestEndingAUsedReusableLink( t *testing.T ) {
 			redeemRefused( t , store , credential )
 		} )
 	}
-}
-
-// A row written before links could be reused has no max_uses or uses. Used,
-// it stays used; unused, it still works exactly once.
-func TestOldLoginLinkRowsStillMeanOnce( t *testing.T ) {
-	store := testStore( t )
-	user , _ := CreateUser( store , "Ana" , RoleUser )
-	credential , err := IssueLoginToken( store , user.ID , time.Hour )
-	if err != nil { t.Fatal( err ) }
-	ageLoginLinks( t , store , func( token *LoginToken ) { token.MaxUses = 0 } )
-	redeemOK( t , store , credential )
-	ageLoginLinks( t , store , func( token *LoginToken ) { token.Uses = 0 } )
-	redeemRefused( t , store , credential )
 }
 
 func TestAUsedUpLinkThatNeverExpiresIsPurgedLater( t *testing.T ) {

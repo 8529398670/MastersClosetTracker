@@ -29,7 +29,7 @@ CONTAINER_SECRET="/app/config/secret.key"
 
 # config_dir_run runs the binary with the project's config/ folder mounted at
 # /work, as the invoking user: for the commands that create or rewrite files
-# there (init, secret, migrate). Mounting the folder rather than single files
+# there (init, secret). Mounting the folder rather than single files
 # is what lets them create a file, and replace config.yaml by renaming a new
 # copy over it, so a failure half way leaves the old file whole.
 config_dir_run() {
@@ -205,12 +205,6 @@ create_config() {
 # config.example.yaml.
 create_secret() {
   config_dir_run secret -file /work/secret.key >/dev/null
-}
-
-# migrate_config moves server.secret_key out of a config.yaml written before
-# secret.key existed. It prints only when it did something.
-migrate_config() {
-  config_dir_run migrate -dir /work
 }
 
 # make_network creates docker.network when it is set and there is none by that

@@ -36,14 +36,11 @@ const (
 // keeps for a week, say, instead of asking for a new one on every device.
 // A zero ExpiresAt means it never expires.
 //
-// Same "<id>.<secret>" shape as Session, but the secret is bcrypt-hashed
+// Same "<scope>.<id>.<secret>" shape as Session, but the secret is bcrypt-hashed
 // rather than sha256'd. bcrypt is affordable here because it runs once per
 // sign-in, never once per request, and sign-ins are on their own rate budget;
 // the id prefix is what keeps that to a single hash comparison -- hashing
 // every candidate row would hand anyone a trivial way to pin the CPU.
-//
-// Rows written before links could be reused have no MaxUses (read as 1) and
-// no Uses (read from UsedAt), so they keep meaning "once".
 type LoginToken struct {
 	UserID     uint64     `json:"user_id"`
 	SecretHash string     `json:"secret_hash"`
@@ -111,21 +108,9 @@ func ( LoginLinkInfo ) APIName() ( name string ) { name = "LoginLink"; return }
 
 func ( LoginLinkInfo ) APIDoc() ( text string ) { text = "A login link that can still be used. One per account at most."; return }
 
-func ( token *LoginToken ) maxUses() ( result int ) {
-	result = token.MaxUses
-	if result < 1 { result = 1 }
-	return
-}
-
-func ( token *LoginToken ) uses() ( result int ) {
-	result = token.Uses
-	if result == 0 && token.UsedAt != nil { result = 1 }
-	return
-}
-
 // UsedUp is true once a limited link has had all its sign-ins.
 func ( token *LoginToken ) UsedUp() ( result bool ) {
-	result = token.Unlimited == false && token.uses() >= token.maxUses()
+	result = token.Unlimited == false && token.Uses >= token.MaxUses
 	return
 }
 
@@ -141,13 +126,12 @@ func ( token *LoginToken ) Usable() ( result bool ) {
 
 func ( token *LoginToken ) Info() ( info LoginLinkInfo ) {
 	info = LoginLinkInfo{
-		MaxUses:    token.maxUses(),
+		MaxUses:    token.MaxUses,
 		Unlimited:  token.Unlimited,
-		Uses:       token.uses(),
+		Uses:       token.Uses,
 		CreatedAt:  token.CreatedAt,
 		LastUsedAt: token.UsedAt,
 	}
-	if token.Unlimited { info.MaxUses = 0 }
 	if token.ExpiresAt.IsZero() == false {
 		expires := token.ExpiresAt
 		info.ExpiresAt = &expires
@@ -363,7 +347,7 @@ func RedeemLoginToken( store *db.Store , credential string , rules SignInRules )
 		}
 
 		now := time.Now().UTC()
-		current.Uses = current.uses() + 1
+		current.Uses = current.Uses + 1
 		current.UsedAt = &now
 		if tx_err = tx.Put( db.BucketLoginTokens , []byte( token_id ) , current ); tx_err != nil { return }
 

@@ -561,7 +561,7 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 /* Prose keeps its measure, however wide the screen: a line past ~70
    characters is hard to follow back to its start. */
 .view-description, .view .card-text, .view .form-text, .view .alert p { max-width: 70ch; }
-/* An old link to a card (#two-factor) scrolls to it; clear the sticky navbar. */
+/* A card's own path (/account/two-factor) scrolls to it; clear the sticky navbar. */
 .view .card { scroll-margin-top: calc(var(--app-navbar-height) + 1rem); }
 
 /* Anything side by side inside a screen is Bootstrap's grid -- .row, .col-*,

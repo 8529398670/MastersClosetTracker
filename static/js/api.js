@@ -273,7 +273,6 @@ const Api = {
   restoreInstance( iid )       { return this.post( this.instancePath( iid , "restore" ) ); },
   enterInstance( iid )         { return this.post( this.instancePath( iid , "enter" ) ); },
   backToControl()              { return this.post( "/api/owner/control" ); },
-  endLegacyCredentials()       { return this.post( "/api/owner/instances/legacy-credentials/end" ); },
   // The export is a file, not JSON: a refusal still is.
   async exportInstance( iid , includeKey ) {
     const response = await fetch( this.instancePath( iid , "export" ) , {

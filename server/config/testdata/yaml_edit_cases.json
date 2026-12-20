@@ -329,30 +329,6 @@
   "output": "server:\n  host: b\n  port: 2\n  public_url: \"c\"\n"
  },
  {
-  "name": "delete the legacy secret key and its comment",
-  "input": "server:\n  # Encrypts session cookies and, with encrypt_at_rest, every database value.\n  # 64 hex characters. Generated when this file is created.\n  secret_key: \"abc\"\n  encrypt_at_rest: true\n",
-  "deletes": [
-   "server.secret_key"
-  ],
-  "output": "server:\n  # The secret key moved to secret.key, beside this file. Back the two up\n  # together with the app directory: nothing else can read the database.\n  encrypt_at_rest: true\n"
- },
- {
-  "name": "delete keeps an unrelated comment",
-  "input": "server:\n  # cookie things\n  secure_cookies: true\n  secret_key: abc\n",
-  "deletes": [
-   "server.secret_key"
-  ],
-  "output": "server:\n  # cookie things\n  secure_cookies: true\n  # The secret key moved to secret.key, beside this file. Back the two up\n  # together with the app directory: nothing else can read the database.\n"
- },
- {
-  "name": "delete of a missing key does nothing",
-  "input": "server:\n  port: 1\n",
-  "deletes": [
-   "server.secret_key"
-  ],
-  "output": "server:\n  port: 1\n"
- },
- {
   "name": "refuses an alias",
   "input": "server:\n  host: &h 1.2.3.4\n",
   "edits": [

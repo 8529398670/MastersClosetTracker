@@ -6,7 +6,6 @@ import (
 	filepath "path/filepath"
 	testing "testing"
 
-	config "github.com/8529398670/MastersClosetTracker/server/config"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
 )
@@ -17,14 +16,12 @@ func TestMain( m *testing.M ) {
 	os.Exit( m.Run() )
 }
 
-// testStore opens a throwaway database. The Config is built by hand rather
-// than through config.Load, which would find and maybe write a real
-// config.yaml.
+// testStore opens a throwaway database with control.db's scope.
 func testStore( t *testing.T ) ( store *db.Store ) {
 	t.Helper()
-	cfg := &config.Config{ DatabasePath: filepath.Join( t.TempDir() , "test.db" ) , SecretKey: strings.Repeat( "ab" , 32 ) }
-	store , err := db.Open( cfg )
+	store , err := db.OpenPath( filepath.Join( t.TempDir() , "test.db" ) , strings.Repeat( "ab" , 32 ) , false )
 	if err != nil { t.Fatal( err ) }
+	store.SetScope( "c" )
 	t.Cleanup( func() { store.Close() } )
 	return
 }

@@ -40,7 +40,7 @@ const (
 // someone who joined another way), and a person can set a PIN, which is
 // then asked for. See pin.go.
 //
-// Same "<id>.<secret>" shape as the other credentials. The secret is a long
+// Same "<scope>.<id>.<secret>" shape as the other credentials. The secret is a long
 // random token, so sha256 is enough; bcrypt is for low-entropy secrets.
 //
 // Accounts is append-only. Deleting an account does not hand its place back
@@ -61,8 +61,7 @@ type InviteLink struct {
 	// VoidLinksMintedByKeyTx).
 	MintedByKey string `json:"minted_by_key,omitempty"`
 	// Role is what each account that joins through the link gets: user or
-	// viewer, never admin. Empty, from before the field, reads as user
-	// (JoinRole).
+	// viewer, never admin.
 	Role string `json:"role,omitempty"`
 	// Set by DeleteInviteLink; restorable for RestoreWindow, like a key.
 	SoftDelete

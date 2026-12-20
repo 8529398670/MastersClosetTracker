@@ -24,12 +24,9 @@ import (
 // The owner lives in control.db (spec INST-20). On a fresh server it is made
 // here, with a login link (scope c) printed for it, and so is the first
 // instance, "Default", so the app is usable at once: the owner enters it from
-// the Instances screen. A server moved from before instances already has both
-// (instances.MoveLegacy).
+// the Instances screen.
 func EnsureFirstAdmin( manager *instances.Manager , cfg *config.Config , display_name string ) ( err error ) {
 	control := manager.Control()
-	if _ , err = models.EnsureOwner( control ); err != nil { return }
-
 	if len( manager.List() ) == 0 {
 		if _ , err = manager.Create( defaultInstanceName ); err != nil { return }
 	}

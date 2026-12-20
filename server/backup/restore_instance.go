@@ -92,12 +92,12 @@ func RestoreInstance( manager *instances.Manager , cfg *config.Config , options 
 	if err != nil { return }
 	new_root := instances.Root( cfg.SecretKey , iid )
 	staged_database := filepath.Join( staging , databaseName )
-	if old_root != new_root || db.SealedTheOldWay( staged_database ) {
+	if old_root != new_root {
 		if err = db.Rekey( staged_database , old_root , new_root , cfg.EncryptAtRest , models.RekeyRecord( old_root , new_root ) ); err != nil {
 			err = fmt.Errorf( "could not move this export onto the current key, nothing was changed: %w" , err )
 			return
 		}
-		result.Rekeyed = old_root != new_root
+		result.Rekeyed = true
 	}
 	if err = db.CheckFile( staged_database , new_root , cfg.EncryptAtRest ); err != nil {
 		err = fmt.Errorf( "this export does not read back, nothing was changed: %w" , err )
@@ -261,8 +261,8 @@ func readExportManifest( staging string ) ( manifest ExportManifest , err error 
 		err = errors.New( "this file is a whole backup, not one instance: use restore" )
 	case instances.ValidIID( manifest.Instance ) == false:
 		err = fmt.Errorf( "this export names an instance %q that cannot be one" , manifest.Instance )
-	case manifest.Format < 2 || manifest.Format > formatVersion:
-		err = fmt.Errorf( "this export is format %d and this app reads 2 to %d" , manifest.Format , formatVersion )
+	case manifest.Format != formatVersion:
+		err = fmt.Errorf( "this export is format %d and this app reads %d" , manifest.Format , formatVersion )
 	case manifest.SchemaVersion > db.LatestSchemaVersion():
 		err = fmt.Errorf( "this export is at schema version %d and this build only knows %d -- it came from a newer version of this app; upgrade first" , manifest.SchemaVersion , db.LatestSchemaVersion() )
 	}

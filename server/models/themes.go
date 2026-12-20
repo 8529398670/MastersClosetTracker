@@ -237,7 +237,7 @@ func ThemeDefaults( store *db.Store ) ( themes []Theme , builtins int , err erro
 		return
 	}
 	if err != nil { return }
-	// A list saved before builtins existed has none: 0, the first built-ins.
+	// A list saved without builtins has none: 0, the first built-ins.
 	err = store.Get( db.BucketMeta , []byte( metaThemeDefaultsBuiltInsKey ) , &builtins )
 	if errors.Is( err , db.ErrNotFound ) { err = nil }
 	return

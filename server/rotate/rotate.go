@@ -73,7 +73,7 @@ func Run( cfg *config.Config , options Options ) ( result Result , err error ) {
 	// Only the container gets here with a marker: everywhere else, loading
 	// the config already finished the job.
 	if config.RotationPending( cfg.AppDir ) {
-		err = config.FinishRotationData( cfg.AppDir , cfg.DatabasePath , filepath.Join( cfg.AppDir , config.LogsDirName ) )
+		err = config.FinishRotationData( cfg.AppDir , filepath.Join( cfg.AppDir , config.LogsDirName ) )
 		result.Resumed = true
 		return
 	}
@@ -103,7 +103,7 @@ func Run( cfg *config.Config , options Options ) ( result Result , err error ) {
 	}
 
 	if err = config.MarkRotation( cfg.AppDir ); err != nil { return }
-	if err = config.FinishRotationData( cfg.AppDir , cfg.DatabasePath , filepath.Join( cfg.AppDir , config.LogsDirName ) ); err != nil { return }
+	if err = config.FinishRotationData( cfg.AppDir , filepath.Join( cfg.AppDir , config.LogsDirName ) ); err != nil { return }
 
 	if options.NewKeyFile != "" { return }
 	if result.RetiredKey , err = config.FinishRotationKey( cfg.SecretFile ); err != nil { return }
@@ -134,8 +134,7 @@ func stage( cfg *config.Config , new_key string ) ( log_files int , err error ) 
 	if err = os.MkdirAll( directory , 0o700 ); err != nil { return }
 
 	// Every database, staged at its own path under the rotation folder
-	// (config.FinishRotationData puts each back): app.db from before
-	// instances, control.db, and each instance's app.db, which is sealed under
+	// (config.FinishRotationData puts each back): control.db, and each instance's app.db, which is sealed under
 	// its own root and so moves from the old key's root to the new one's.
 	type database struct {
 		live     string
@@ -143,7 +142,6 @@ func stage( cfg *config.Config , new_key string ) ( log_files int , err error ) 
 		new_root string
 	}
 	databases := []database{
-		{ cfg.DatabasePath , cfg.SecretKey , new_key },
 		{ instances.ControlPath( cfg.AppDir ) , cfg.SecretKey , new_key },
 	}
 	entries , _ := os.ReadDir( filepath.Join( cfg.AppDir , instances.DirName ) )
@@ -192,19 +190,18 @@ func stage( cfg *config.Config , new_key string ) ( log_files int , err error ) 
 }
 
 func ensureStopped( cfg *config.Config ) ( err error ) {
-	for _ , held := range []string{ instances.ControlPath( cfg.AppDir ) , cfg.DatabasePath } {
-		if _ , stat_err := os.Stat( held ); stat_err != nil { continue }
-		release , lock_err := db.Exclusive( held )
-		if errors.Is( lock_err , db.ErrInUse ) {
-			err = ErrServerRunning
-			return
-		}
-		if lock_err != nil {
-			err = lock_err
-			return
-		}
-		release()
+	held := instances.ControlPath( cfg.AppDir )
+	if _ , stat_err := os.Stat( held ); stat_err != nil { return }
+	release , lock_err := db.Exclusive( held )
+	if errors.Is( lock_err , db.ErrInUse ) {
+		err = ErrServerRunning
+		return
 	}
+	if lock_err != nil {
+		err = lock_err
+		return
+	}
+	release()
 	return
 }
 

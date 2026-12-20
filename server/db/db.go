@@ -12,10 +12,8 @@ import (
 	errors "errors"
 	fmt "fmt"
 	io "io"
-	log "log"
 	os "os"
 	filepath "path/filepath"
-	atomic "sync/atomic"
 	time "time"
 
 	bolt "go.etcd.io/bbolt"
@@ -92,14 +90,8 @@ type Store struct {
 	// config, so a field sealed in one instance never opens in another.
 	root string
 	// scope is what every credential stored here is issued for and checked
-	// against: "c" for control.db, the instance id for an instance, and ""
-	// for a database opened without one (tests, tools), whose credentials
-	// keep the two-part shape. See CredentialScope.
+	// against: "c" for control.db, the instance id for an instance.
 	scope string
-	// legacy says two-part credentials, from before instances, still resolve
-	// here. Only the instance the old database became has it, and only until
-	// the owner turns legacy credentials off.
-	legacy atomic.Bool
 	// dir is the directory the database file sits in. The scope's file
 	// storage and uploads in flight live beside it (StorageDir, UploadsDir).
 	dir string
@@ -111,28 +103,14 @@ func newStore( handle *bolt.DB , root string , encrypt_at_rest bool ) ( store *S
 }
 
 // SetScope names the scope this database belongs to, once, right after it is
-// opened and before anything reads it. It also stops two-part credentials
-// resolving here; SetLegacy turns them back on for the one database that may
-// still take them.
+// opened and before anything reads it.
 func ( store *Store ) SetScope( scope string ) {
 	store.scope = scope
-	store.legacy.Store( scope == "" )
 }
 
 // Scope is "c" for control.db, the instance id for an instance, or "".
 func ( store *Store ) Scope() ( result string ) {
 	result = store.scope
-	return
-}
-
-// SetLegacy says whether two-part credentials resolve in this database.
-func ( store *Store ) SetLegacy( on bool ) {
-	store.legacy.Store( on )
-}
-
-// AcceptsLegacy is whether two-part credentials resolve in this database.
-func ( store *Store ) AcceptsLegacy() ( result bool ) {
-	result = store.legacy.Load()
 	return
 }
 
@@ -174,21 +152,6 @@ func ( store *Store ) UploadsDir() ( result string ) {
 	return
 }
 
-// FieldRekey is what moving a record to another key does to the fields a
-// model seals on its own, inside the record. models sets it (models.RekeyRecord)
-// so that Open can bring a database sealed the old way up to date: db cannot
-// import models, which imports db.
-var FieldRekey func( old_key string , new_key string ) func( bucket string , plain []byte ) ( []byte , error )
-
-// Open creates the file if needed and makes sure every bucket exists. The
-// timeout matters: bolt takes an exclusive flock, so without it a second
-// process (a stray `manage` command, a container that did not fully stop)
-// blocks forever instead of telling you what is wrong.
-func Open( cfg *config.Config ) ( store *Store , err error ) {
-	store , err = openWith( cfg.DatabasePath , cfg.SecretKey , cfg.EncryptAtRest , migrations )
-	return
-}
-
 // OpenPath opens one database file sealed under root: control.db with
 // secret.key, an instance's app.db with that instance's root key. Its
 // storage lives beside it.
@@ -201,9 +164,6 @@ func OpenPath( path string , root string , encrypt_at_rest bool ) ( store *Store
 // its own.
 func openWith( path string , root string , encrypt_at_rest bool , steps []Migration ) ( store *Store , err error ) {
 	fresh := exists( path ) == false
-	if fresh == false {
-		if err = resealIfOld( path , root , encrypt_at_rest ); err != nil { return }
-	}
 	if err = os.MkdirAll( filepath.Dir( path ) , 0o700 ); err != nil { return }
 	handle , err := bolt.Open( path , 0o600 , &bolt.Options{ Timeout: 5 * time.Second } )
 	if err != nil {
@@ -213,16 +173,12 @@ func openWith( path string , root string , encrypt_at_rest bool , steps []Migrat
 	store = newStore( handle , root , encrypt_at_rest )
 	store.dir = filepath.Dir( path )
 	store.path = path
-	// Until a scope is set, this is a database of its own: two-part
-	// credentials are its only kind.
-	store.legacy.Store( true )
 	err = handle.Update( func( tx *bolt.Tx ) ( tx_err error ) {
 		for _ , name := range bucketNames {
 			if _ , tx_err = tx.CreateBucketIfNotExists( []byte( name ) ); tx_err != nil {
 				return
 			}
 		}
-		if fresh { tx_err = writeSealing( tx ) }
 		return
 	} )
 	if err == nil {
@@ -293,10 +249,6 @@ func CheckFile( path string , secret_key string , encrypt_at_rest bool ) ( err e
 	defer handle.Close()
 	reader := newStore( nil , secret_key , encrypt_at_rest )
 	err = handle.View( func( tx *bolt.Tx ) ( tx_err error ) {
-		if readSealing( tx ) != sealingVersion {
-			tx_err = ErrSealedTheOldWay
-			return
-		}
 		tx_err = tx.ForEach( func( name []byte , bucket *bolt.Bucket ) ( bucket_err error ) {
 			if string( name ) == BucketSchema { return }
 			bucket_err = bucket.ForEach( func( key []byte , value []byte ) ( record_err error ) {
@@ -319,11 +271,6 @@ func CheckFile( path string , secret_key string , encrypt_at_rest bool ) ( err e
 // through rewrite as plain JSON, for the fields a model encrypts a second
 // time on its own (see models.RekeyRecord). With encrypt_at_rest off only
 // rewrite has anything to change.
-//
-// A file sealed the old way (before records were bound to their place, see
-// encode) is read the old way and written the new way, so the same call that
-// rotates a key also brings an old database or backup up to date; old_key and
-// new_key may then be the same key.
 func Rekey( path string , old_key string , new_key string , encrypt_at_rest bool , rewrite func( bucket string , plain []byte ) ( []byte , error ) ) ( err error ) {
 	handle , err := bolt.Open( path , 0o600 , &bolt.Options{ Timeout: 5 * time.Second } )
 	if err != nil { return }
@@ -331,7 +278,6 @@ func Rekey( path string , old_key string , new_key string , encrypt_at_rest bool
 	reader := newStore( nil , old_key , encrypt_at_rest )
 	writer := newStore( nil , new_key , encrypt_at_rest )
 	err = handle.Update( func( tx *bolt.Tx ) ( tx_err error ) {
-		old_way := readSealing( tx ) != sealingVersion
 		tx_err = tx.ForEach( func( name []byte , bucket *bolt.Bucket ) ( bucket_err error ) {
 			if string( name ) == BucketSchema { return }
 			// Collected first: changing a bucket under its own cursor is the
@@ -339,12 +285,7 @@ func Rekey( path string , old_key string , new_key string , encrypt_at_rest bool
 			changed := map[string][]byte{}
 			bucket_err = bucket.ForEach( func( key []byte , value []byte ) ( record_err error ) {
 				if value == nil { return }
-				var plain []byte
-				if old_way {
-					plain , record_err = openTheOldWay( old_key , encrypt_at_rest , value )
-				} else {
-					plain , record_err = reader.open( string( name ) , key , value )
-				}
+				plain , record_err := reader.open( string( name ) , key , value )
 				if record_err != nil {
 					record_err = fmt.Errorf( "could not decrypt %s/%q with the old key: %w" , name , key , record_err )
 					return
@@ -364,69 +305,8 @@ func Rekey( path string , old_key string , new_key string , encrypt_at_rest bool
 			}
 			return
 		} )
-		if tx_err == nil { tx_err = writeSealing( tx ) }
 		return
 	} )
-	return
-}
-
-// ErrSealedTheOldWay is a database file whose records are not yet bound to
-// their place. Open brings it up to date by itself; CheckFile refuses it.
-var ErrSealedTheOldWay = errors.New( "db: the database is sealed the old way, before records were bound to their place -- open it with this version once (the server does it at start) or pass it through Rekey" )
-
-// sealingKey, in the schema bucket, says how values are sealed. Missing is
-// the old way: secret.key itself, bound to nothing.
-var sealingKey = []byte( "sealing" )
-
-const sealingVersion = "2"
-
-func readSealing( tx *bolt.Tx ) ( result string ) {
-	bucket := tx.Bucket( []byte( BucketSchema ) )
-	if bucket == nil { return }
-	result = string( bucket.Get( sealingKey ) )
-	return
-}
-
-func writeSealing( tx *bolt.Tx ) ( err error ) {
-	bucket , err := tx.CreateBucketIfNotExists( []byte( BucketSchema ) )
-	if err != nil { return }
-	err = bucket.Put( sealingKey , []byte( sealingVersion ) )
-	return
-}
-
-// SealedTheOldWay says whether the database file at path still needs
-// bringing up to date. A file that cannot be read says no: whatever opens it
-// next reports the real problem.
-func SealedTheOldWay( path string ) ( result bool ) {
-	handle , err := bolt.Open( path , 0o600 , &bolt.Options{ Timeout: 5 * time.Second , ReadOnly: true } )
-	if err != nil { return }
-	defer handle.Close()
-	handle.View( func( tx *bolt.Tx ) ( tx_err error ) {
-		result = readSealing( tx ) != sealingVersion
-		return
-	} )
-	return
-}
-
-// resealIfOld brings a database sealed the old way up to date, once, before
-// anything reads it: every record is opened with secret.key, bound to nothing,
-// and sealed again with the PurposeDB subkey, bound to its bucket and key, and
-// the fields models seal on their own move to their own subkeys. The file
-// before is kept beside it, as a migration keeps it.
-func resealIfOld( path string , root string , encrypt_at_rest bool ) ( err error ) {
-	if SealedTheOldWay( path ) == false { return }
-	kept := fmt.Sprintf( "%s.before-reseal-%s" , path , time.Now().UTC().Format( "20060102-150405" ) )
-	if err = copyFile( path , kept ); err != nil {
-		err = fmt.Errorf( "could not copy the database before re-sealing it: %w" , err )
-		return
-	}
-	rewrite := func( bucket string , plain []byte ) ( []byte , error ) { return plain , nil }
-	if FieldRekey != nil { rewrite = FieldRekey( root , root ) }
-	if err = Rekey( path , root , root , encrypt_at_rest , rewrite ); err != nil {
-		err = fmt.Errorf( "could not re-seal the database, it is unchanged (a copy is at %s): %w" , kept , err )
-		return
-	}
-	log.Printf( "[reseal] every record is now bound to its place; the database before is kept at %s" , kept )
 	return
 }
 
@@ -447,14 +327,6 @@ func copyFile( source string , target string ) ( err error ) {
 	if _ , err = io.Copy( output , input ); err != nil { return }
 	if err = output.Sync(); err != nil { return }
 	err = output.Close()
-	return
-}
-
-// openTheOldWay is how a value was opened before records were bound.
-func openTheOldWay( secret_key string , encrypt_at_rest bool , raw []byte ) ( plain []byte , err error ) {
-	plain = raw
-	if encrypt_at_rest == false { return }
-	plain , err = encryption.ChaChaDecryptBytes( secret_key , raw )
 	return
 }
 
