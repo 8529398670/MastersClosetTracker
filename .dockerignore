@@ -17,7 +17,6 @@ config/secret.key
 **/secret.key.*
 config/config.yaml.*
 config/.config.yaml.*
-config/site.json
 *.md
 docker/
 scripts/

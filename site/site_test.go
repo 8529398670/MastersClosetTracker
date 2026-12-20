@@ -13,10 +13,8 @@ var testKey = "B" + strings.Repeat( "A" , 86 )
 
 func testSite( t *testing.T ) ( made *site ) {
 	t.Helper()
-	settings , err := readSettings( "../config/site.example.json" )
+	made , err := newSite( Settings{ Calendar: "https://calendar.google.com/calendar/embed?src=example" , ICal: "https://calendar.google.com/calendar/ical/example/public/basic.ics" , Key: testKey } , ".." )
 	if err != nil { t.Fatal( err ) }
-	settings.Key = testKey
-	if made , err = newSite( settings , ".." ); err != nil { t.Fatal( err ) }
 	return
 }
 
@@ -65,7 +63,7 @@ func TestWords( t *testing.T ) {
 
 func TestOnlyItsOwn( t *testing.T ) {
 	made := testSite( t )
-	for _ , path := range []string{ "/index.html" , "/js/closet/desk.js" , "/js/app.js" , "/config/site.json" , "/../main.go" , "/static/js/dom.js" , "/api/me" , "/vendor/" , "/site/www/sw.js" } {
+	for _ , path := range []string{ "/index.html" , "/js/closet/desk.js" , "/js/app.js" , "/config/config.yaml" , "/../main.go" , "/static/js/dom.js" , "/api/me" , "/vendor/" , "/site/www/sw.js" } {
 		if got := ask( made , "GET" , path , "" , nil ); got.Code != 404 { t.Errorf( "%s: %d" , path , got.Code ) }
 	}
 	if got := ask( made , "POST" , "/" , "" , nil ); got.Code != 405 { t.Errorf( "POST /: %d" , got.Code ) }

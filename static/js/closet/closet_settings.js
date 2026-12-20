@@ -28,7 +28,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   // ---- the website key (phone_code.js) --------------------------------------
 
-  // Its public half, to copy into the website's settings (config/site.json).
+  // Its public half, to copy into website.key in config.yaml.
   paintKey() {
     const key = ClosetScreens.desk.websiteKey;
     Dom.show( Dom.get( "website-key-card" ) , ClosetScreens.admin );

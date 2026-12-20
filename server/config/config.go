@@ -124,6 +124,7 @@ type File struct {
 	Files    FilesSection    `yaml:"files"`
 	Transfer TransferSection `yaml:"transfer"`
 	Docker DockerSection `yaml:"docker"`
+	Website WebsiteSection `yaml:"website"`
 	Build  BuildSection  `yaml:"build"`
 }
 
@@ -248,6 +249,17 @@ type DockerSection struct {
 	PidsLimit   int    `yaml:"pids_limit"`
 	TmpfsSize   string `yaml:"tmpfs_size"`
 	Network     string `yaml:"network"`
+}
+
+// WebsiteSection is the public website (site/), which docker/run_site.sh runs in
+// a container of its own.
+type WebsiteSection struct {
+	Enabled       bool   `yaml:"enabled"`
+	Container     string `yaml:"container"`
+	PublishedPort int    `yaml:"published_port"`
+	Calendar      string `yaml:"calendar"`
+	ICal          string `yaml:"ical"`
+	Key           string `yaml:"key"`
 }
 
 type BuildSection struct {
@@ -896,6 +908,13 @@ func ( file *File ) Validate() ( err error ) {
 		"docker.network must be empty or the name of a network of its own (not bridge, host or none), got %q" , docker.Network )
 	check( sizePattern.MatchString( docker.TmpfsSize ) , "docker.tmpfs_size must look like 16m, got %q" , docker.TmpfsSize )
 
+	website := file.Website
+	check( containerPattern.MatchString( website.Container ) && website.Container != docker.Container , "website.container %q must be a container name of its own" , website.Container )
+	check( website.PublishedPort >= 1 && website.PublishedPort <= 65535 && website.PublishedPort != docker.HostPort , "website.published_port must be 1-65535 and not docker.host_port, got %d" , website.PublishedPort )
+	check( validHTTPS( website.Calendar ) , "website.calendar %q must be empty or an https address" , website.Calendar )
+	check( validHTTPS( website.ICal ) , "website.ical %q must be empty or an https address" , website.ICal )
+	check( website.Key == "" || websiteKeyPattern.MatchString( website.Key ) , "website.key is not a whole website key" )
+
 	build := file.Build
 	check( binaryPattern.MatchString( build.BinaryName ) , "build.binary_name %q must be a plain file name" , build.BinaryName )
 	check( path_ok( build.OutputDir ) , "build.output_dir must be a path with no ':' in it" )
@@ -952,6 +971,16 @@ func validProxyEntry( value string ) ( result bool ) {
 		return
 	}
 	result = net.ParseIP( value ) != nil
+	return
+}
+
+// websiteKeyPattern is the public half of the website key, as phone_code.js
+// writes it.
+var websiteKeyPattern = regexp.MustCompile( `^[A-Za-z0-9_-]{87}$` )
+
+func validHTTPS( value string ) ( result bool ) {
+	parsed , err := url.Parse( value )
+	result = value == "" || ( err == nil && parsed.Scheme == "https" && parsed.Host != "" )
 	return
 }
 

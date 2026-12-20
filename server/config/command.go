@@ -38,7 +38,7 @@ Usage:
                                      defaults.yaml, config.example.yaml and
                                      .skill-origin.yaml. random picks a free
                                      one in 20000-39999
-  shell [-file path] [-format sh|bat] server|docker|build
+  shell [-file path] [-format sh|bat] server|docker|website|build
                                      print one section as assignments for the
                                      scripts to read: sh (quoted, for eval) or
                                      bat (plain key=value, for for /f).
@@ -307,7 +307,7 @@ func commandShell( arguments []string ) ( err error ) {
 	set.Parse( arguments )
 
 	if set.NArg() != 1 {
-		err = fmt.Errorf( "config shell needs one section: server, docker or build" )
+		err = fmt.Errorf( "config shell needs one section: server, docker, website or build" )
 		return
 	}
 	if *format != "sh" && *format != "bat" {
@@ -380,6 +380,16 @@ func commandShell( arguments []string ) ( err error ) {
 		if docker.Network != "" { lines = append( lines , [2]string{ "docker_network" , docker.Network } ) }
 		docker_url , docker_url_source := DockerURL( file )
 		lines = append( lines , [2]string{ "docker_url" , docker_url } , [2]string{ "docker_url_source" , docker_url_source } )
+	case "website":
+		website := file.Website
+		lines = [][2]string{
+			{ "website_enabled" , strconv.FormatBool( website.Enabled ) },
+			{ "website_container" , website.Container },
+			{ "website_port" , strconv.Itoa( website.PublishedPort ) },
+			{ "website_calendar" , website.Calendar },
+			{ "website_ical" , website.ICal },
+			{ "website_key" , website.Key },
+		}
 	case "build":
 		build := file.Build
 		lines = [][2]string{
@@ -388,7 +398,7 @@ func commandShell( arguments []string ) ( err error ) {
 			{ "build_targets" , strings.Join( build.Targets , " " ) },
 		}
 	default:
-		err = fmt.Errorf( "unknown section %q: use server, docker or build" , set.Arg( 0 ) )
+		err = fmt.Errorf( "unknown section %q: use server, docker, website or build" , set.Arg( 0 ) )
 		return
 	}
 

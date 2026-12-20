@@ -7,62 +7,35 @@
 // at the desk. All this server does is hand out files, and give a phone back
 // its own code as a cookie (keep.go).
 //
-//	site [-config config/site.json] [-listen 127.0.0.1:8070]   run it
-//	site -config config/site.json port                         print the port it is published on
-//	site health                                                the container's healthcheck
+// Its settings are the website section of config.yaml. docker/run_site.sh reads
+// and checks them, and passes them here, so this container never has that file.
+//
+//	site [-listen 127.0.0.1:8070] [-calendar URL] [-ical URL] [-key KEY]   run it
+//	site [-listen 127.0.0.1:8070] health                                   the container's healthcheck
 package main
 
 import (
 	context "context"
-	json "encoding/json"
 	errors "errors"
 	flag "flag"
-	fmt "fmt"
 	log "log"
 	http "net/http"
-	url "net/url"
 	os "os"
 	signal "os/signal"
-	regexp "regexp"
 	syscall "syscall"
 	time "time"
 )
 
-// Settings is config/site.json. Nothing in it is secret.
+// Settings is what the website section of config.yaml says. Nothing in it is
+// secret.
 type Settings struct {
-	// Port is where docker/run_site.sh publishes the site on this computer.
-	Port int `json:"port"`
 	// Calendar is the address of the calendar shown on the first page.
-	Calendar string `json:"calendar"`
+	Calendar string
 	// ICal is where /ical sends people. Empty makes it a 404.
-	ICal string `json:"ical"`
+	ICal string
 	// Key is the website key, from the closet app's Closet settings screen.
 	// Without it there is no form.
-	Key string `json:"key"`
-}
-
-var websiteKey = regexp.MustCompile( `^[A-Za-z0-9_-]{87}$` )
-
-func readSettings( path string ) ( settings Settings , err error ) {
-	content , err := os.ReadFile( path )
-	if err != nil { return }
-	if err = json.Unmarshal( content , &settings ); err != nil {
-		err = fmt.Errorf( "%s: %w" , path , err )
-		return
-	}
-	switch {
-	case settings.Port < 1 || settings.Port > 65535:
-		err = fmt.Errorf( "%s: port must be 1-65535" , path )
-	case settings.Key != "" && websiteKey.MatchString( settings.Key ) == false:
-		err = fmt.Errorf( "%s: key is not a whole website key" , path )
-	}
-	for name , address := range map[string]string{ "calendar": settings.Calendar , "ical": settings.ICal } {
-		parsed , parse_err := url.Parse( address )
-		if err == nil && address != "" && ( parse_err != nil || parsed.Scheme != "https" || parsed.Host == "" ) {
-			err = fmt.Errorf( "%s: %s must be an https address" , path , name )
-		}
-	}
-	return
+	Key string
 }
 
 func health( listen string ) ( err error ) {
@@ -100,7 +73,10 @@ func run( settings Settings , root string , listen string ) ( err error ) {
 }
 
 func main() {
-	config := flag.String( "config" , "config/site.json" , "the settings file" )
+	var settings Settings
+	flag.StringVar( &settings.Calendar , "calendar" , "" , "the calendar's address" )
+	flag.StringVar( &settings.ICal , "ical" , "" , "where /ical leads" )
+	flag.StringVar( &settings.Key , "key" , "" , "the website key" )
 	listen := flag.String( "listen" , "127.0.0.1:8070" , "the address to listen on" )
 	root := flag.String( "root" , "." , "the folder that holds site/, static/ and config/" )
 	flag.Parse()
@@ -108,14 +84,7 @@ func main() {
 	if flag.Arg( 0 ) == "health" {
 		err = health( *listen )
 	} else {
-		var settings Settings
-		if settings , err = readSettings( *config ); err == nil {
-			if flag.Arg( 0 ) == "port" {
-				fmt.Println( settings.Port )
-			} else {
-				err = run( settings , *root , *listen )
-			}
-		}
+		err = run( settings , *root , *listen )
 	}
 	if err != nil { log.Fatalf( "[fatal] %v" , err ) }
 }

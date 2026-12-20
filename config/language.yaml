@@ -456,7 +456,7 @@ closet:
   setting_ticket_public_url: "Public Site Address"
   help_ticket_public_url: "The public website that phone passes open, like https://example.org. Empty turns phone passes off."
   website_key_heading: "Website key"
-  website_key_body: "It encrypts what families type on the public website, so that only an unlocked closet can read it. The website needs a copy of the part shown here, which is not a secret."
+  website_key_body: "It encrypts what families type on the public website, so that only an unlocked closet can read it. The website needs the part shown here, as website.key in config.yaml. It is not a secret."
   website_key_make: "Make website key"
   website_key_replace: "Make a new website key"
   website_key_confirm: "Codes already on families' phones, and the info in tickets already printed, stop working. Their barcodes still work. The website also needs the new key. Continue?"

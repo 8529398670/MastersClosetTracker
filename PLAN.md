@@ -254,12 +254,12 @@ A small container of its own, from this repository (`site/`, `docker/site/Docker
 - What a family types is encrypted on their phone into the QR code they show. Only an unlocked closet can read it. The website's server never gets it readable.
 - At the desk a sign-up fills the new user form. Changes come up beside the family, old and new, each with a checkbox. The volunteer accepts those that are right, or ignores them all. A code is asked about once.
 - A family's current info reaches their phone through "Send to phone" on the laptop, and through the QR code on their ticket. Admins choose how much a ticket has (`ticket.phone_info`): all, minimal (name, family size, and the members with ages; the default), or nothing. With minimal, the phone's form leaves the other fields empty, and empty means no change. A family that wants no name on its tickets gets none in that code. Guests' own tickets never have it.
-- The website key is made once on the Closet settings screen. Its private half is a sealed record. Its public half goes into the website's `config/site.json`. Making a new one ends the codes already out, but not the barcodes.
+- The website key is made once on the Closet settings screen. Its private half is a sealed record. Its public half goes into `website.key` in `config.yaml`. Making a new one ends the codes already out, but not the barcodes.
 - The codes are protobuf, deflated when that is smaller, then encrypted (`phone_code.js`).
 
 **Accepted limits:** anyone who finds a ticket can open its info on the website. Anyone who knows a barcode can make a change code, which is why a volunteer accepts it. The website's server briefly gets the barcode and the encrypted code, to give them back as a cookie that outlasts Safari's seven days.
 
-**To switch:** make the website key, fill in `config/site.json`, run it on a spare port, try a phone and the scanner, then stop the old website and take its port. Laptops need the new print helper before the website key is made.
+**To switch:** make the website key, fill in the `website` section of `config.yaml`, and run it on its own port (26871) beside the old website. Try a phone and the scanner, point the public address at the new port, then stop the old website. Laptops need the new print helper before the website key is made.
 
 **Done when:** a family's change goes from their own phone through the desk's scanner into the closet, and the old website is off.
 

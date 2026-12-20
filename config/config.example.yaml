@@ -404,6 +404,27 @@ docker:
   # reach this server, so put only the apps that need it there. Empty: none.
   network: ""
 
+# [scripts] Read by docker/run_site.sh, which runs the public website (site/) in
+# a container of its own. That container gets these values and nothing else: not
+# this file, not secret.key, no data.
+website:
+  # false: docker/run_site.sh does nothing.
+  enabled: false
+  container: masters-closet-site
+
+  # Where it is published on this machine: 127.0.0.1 and this port, one more
+  # than docker.host_port.
+  published_port: 26871
+
+  # The calendar on its first page, and where its /ical link leads: https
+  # addresses. Empty leaves them out.
+  calendar: ""
+  ical: ""
+
+  # The website key, as the Closet settings screen shows it. Not a secret.
+  # Empty leaves out the form for signing up and changing details.
+  key: ""
+
 # [scripts] Read by scripts/build.sh.
 build:
   binary_name: masters-closet
