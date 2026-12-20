@@ -120,7 +120,6 @@ const App = {
     Dom.all( ".view" ).forEach( ( view ) => Dom.show( view , false ) );
     Dom.show( Dom.get( "offline-banner" ) , true );
     Dom.get( "offline-reload" ).addEventListener( "click" , () => window.location.reload() );
-    Dom.show( Dom.get( "signed-in" ) , true );
     Dom.show( Dom.get( "app-nav" ) , true );
     this.showViewOnly( me );
     this.labelAccount();
@@ -129,6 +128,8 @@ const App = {
     Fresh.init( me );
     Changes.init();
     await Closet.init( me );
+    // As in renderSignedIn: everything appears at once.
+    Dom.show( Dom.get( "signed-in" ) , true );
     Nav.init();
   },
 
@@ -312,9 +313,11 @@ const App = {
     } catch ( error ) { /* storage blocked: it comes back on the next load */ }
   },
 
+  // The screens stay hidden behind the spinner until every one has loaded and
+  // the sidebar is drawn, then all appear in one frame: a card shown early
+  // would jump when the spinner and the sidebar went.
   async renderSignedIn( me ) {
     Dom.show( Dom.get( "app-loading" ) , true );
-    Dom.show( Dom.get( "signed-in" ) , true );
     this.showMaintenance( me );
     this.showAnnouncement( me );
     Dom.get( "announcement-dismiss" ).addEventListener( "click" , () => this.onDismissAnnouncement() );
@@ -389,6 +392,7 @@ const App = {
       if ( result.status === "rejected" ) this.showError( result.reason.message );
     } );
     Dom.show( Dom.get( "app-loading" ) , false );
+    Dom.show( Dom.get( "signed-in" ) , true );
 
     // Last, so the sidebar offers exactly the screens the lines above un-hid.
     Nav.init();

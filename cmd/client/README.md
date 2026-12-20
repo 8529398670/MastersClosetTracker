@@ -23,20 +23,25 @@ A laptop without it still works in the browser alone, as before.
 
 ## Getting it
 
-Each staff member downloads it from Account, Laptop client. The button offers
-this computer's kind; the others are links under it. The zip holds the program,
-an installer and `client.json`, which names the closet and carries a one-time
-sign-in for that account (7 days). Unzip it and open:
+On Account, Laptop client, pick the computer and choose Make the command. It
+shows a one-line command and a 4-digit PIN. On the laptop, paste the command
+into PowerShell (Windows) or Terminal (macOS, Linux). It fetches the program
+with curl, installs it and removes the fetched copy.
 
-- Windows: `Install Masters Closet.bat`
-- macOS: `Install Masters Closet.command`. macOS asks about a program it does
-  not know: right-click it and choose Open.
-- Linux: `install.sh`
+The server writes the closet's address and a sign-in token into the end of
+each copy it hands out (`server/clientstamp`); there is no zip or settings file
+beside it. The link in the command works once, for an hour. A file fetched
+with curl is not marked as downloaded, so neither the browser's download
+checks nor Windows SmartScreen or macOS Gatekeeper stop it.
 
-It copies itself into the account's own folder, signs the laptop in, starts,
-starts again at each login, puts Masters Closet among the computer's programs,
-and opens the closet. No administrator is needed. The programs are not signed,
-so Windows SmartScreen and macOS warn the first time.
+The token alone signs nothing in. Installed, the program opens the closet in
+the browser, and every page asks for the PIN (`pin.go`) until it is typed:
+then the program signs in as the account that made the command. The PIN works
+for 7 days; five wrong ones use the token up, and a new command is needed.
+
+`install` copies itself into the account's own folder without the token,
+starts, starts again at each login, and puts Masters Closet among the
+computer's programs. No administrator is needed.
 
 The server builds every kind in its Docker image (`docker/Dockerfile`).
 `scripts/build_client.sh` builds them into `.run/clients/` for a server run
@@ -75,7 +80,7 @@ other program to print.
 
 | Command | What it does |
 |---|---|
-| `install [<address>]` | Installs it for that closet, or the one in `client.json`, and replaces an older copy |
+| `install [<address>]` | Installs it for that closet, or the one written into it, and replaces an older copy |
 | `open` | Opens the closet in the browser (what the icon does) |
 | `uninstall` | Removes it, its sign-in and its kept pages |
 | `serve` | Runs it here |

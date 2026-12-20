@@ -906,6 +906,10 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 html:not([data-closet-open]) .view[data-closet] { display: none !important; }
 .closet-gate { max-width: 30rem; margin-inline: auto; }
 .closet-pin { max-width: 10rem; letter-spacing: 0.4em; }
+/* Entering the PIN is the field, its show button and Unlock, on one line. */
+.closet-unlock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.closet-unlock-row > .input-group { width: auto; flex: 0 0 auto; }
+.closet-unlock-row .input-group > .btn { --bs-btn-padding-y: 0.5rem; --bs-btn-padding-x: 1rem; --bs-btn-font-size: 1.25rem; }
 /* The Google Sheet's script, shown to copy by hand when the clipboard can't be used. */
 #google-sheet-script { max-height: 14rem; overflow: auto; font-size: 0.8rem; }
 .closet-family { flex: 1 1 16rem; min-width: 0; }
@@ -1017,3 +1021,7 @@ button.closet-verified:hover { border-color: var(--app-accent); }
   .closet-printing > .closet-print { position: static; visibility: visible; }
   .closet-print svg:not(:last-child) { break-after: page; }
 }
+
+/* The laptop client's command and PIN on Account (client_download.js). */
+.client-command { white-space: pre-wrap; word-break: break-all; padding: 0.6rem 0.75rem; border-radius: 0.375rem; background: var(--bs-tertiary-bg); font-size: 0.85rem; margin-bottom: 0.5rem; }
+.client-pin-code { font-size: 2rem; font-weight: 600; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; margin-bottom: 0.5rem; }

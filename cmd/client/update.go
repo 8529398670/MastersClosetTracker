@@ -1,7 +1,6 @@
 package main
 
 import (
-	bytes "bytes"
 	context "context"
 	sha256 "crypto/sha256"
 	hex "encoding/hex"
@@ -106,22 +105,3 @@ func ( helper *helper ) fetch( ctx context.Context , client *http.Client , jar *
 	return
 }
 
-// enroll signs this laptop in with the one-time token a download carries, as
-// the account that downloaded it.
-func enroll( folder string , closet string , token string ) ( err error ) {
-	name , _ := os.Hostname()
-	body , _ := json.Marshal( map[string]string{ "token": token , "name": name } )
-	request , err := http.NewRequest( http.MethodPost , closet + "/api/client/enroll" , bytes.NewReader( body ) )
-	if err != nil { return }
-	request.Header.Set( "Content-Type" , "application/json" )
-	response , err := ( &http.Client{ Timeout: 30 * time.Second } ).Do( request )
-	if err != nil { return }
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		err = fmt.Errorf( "the closet did not take the download's sign-in: %s" , response.Status )
-		return
-	}
-	jar := openSession( folder )
-	jar.heard( response )
-	return
-}

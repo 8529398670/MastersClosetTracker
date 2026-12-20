@@ -21,7 +21,7 @@ var version = "dev"
 const usage = `usage: closet <command>
 
   install [<address>]    install it, for the closet at this address or the
-                         one client.json beside it names, and open it
+                         one written into it, and open it
   open                   open the closet in the browser (the default when it
                          is installed and running)
   uninstall              remove it

@@ -49,6 +49,8 @@ type helper struct {
 	pairs    pairing
 	releases *releases
 	relay    http.Handler
+	// The closet's cookies: this laptop's sign-in.
+	jar      *session
 
 	// The closet key and opened records, while it is unlocked.
 	held held
@@ -91,6 +93,7 @@ func serve( folder string , show bool ) ( err error ) {
 	helper := &helper{ folder: folder , closet: found.Closet , settings: found , stop: stop , printers: printers , send: send }
 	helper.releases = openReleases( folder , found.Closet , &http.Client{ Transport: transport , Timeout: 2 * time.Minute } )
 	jar := openSession( folder )
+	helper.jar = jar
 	if helper.relay , err = newRelay( found.Closet , jar , transport , nudge ); err != nil { return }
 	go helper.releases.keepUp( ctx , nudge )
 	// What an update left behind on Windows.
@@ -192,6 +195,12 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && origin != self {
 		refuse( w , http.StatusForbidden , "client_refused" , "" )
+		return
+	}
+
+	// Not signed in until the PIN is typed (pin.go).
+	if helper.pending() != "" {
+		helper.pinRoutes( w , r )
 		return
 	}
 

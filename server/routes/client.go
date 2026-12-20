@@ -1,11 +1,8 @@
 package routes
 
 import (
-	bytes "bytes"
-	zip "archive/zip"
 	sha256 "crypto/sha256"
 	hex "encoding/hex"
-	json "encoding/json"
 	errors "errors"
 	io "io"
 	fs "io/fs"
@@ -17,6 +14,7 @@ import (
 
 	fiber "github.com/gofiber/fiber/v3"
 
+	clientstamp "github.com/8529398670/MastersClosetTracker/server/clientstamp"
 	apidoc "github.com/8529398670/MastersClosetTracker/server/apidoc"
 	logs "github.com/8529398670/MastersClosetTracker/server/logs"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
@@ -24,59 +22,30 @@ import (
 )
 
 // The laptop client: the program in cmd/client, which prints labels for the
-// closet in a browser on the same computer. An account downloads it from the
-// Account screen as a zip that already holds a one-time token (client.json),
-// so the program signs itself in the first time it runs.
+// closet in a browser on the same computer. The Account screen makes a
+// one-line command and a 4-digit PIN (createClientLink). The command fetches
+// the program from a terminal, which no browser's download checks see, and
+// the copy it gets has this closet's address and a token written into its end
+// (fetchClient, server/clientstamp). Installed, the program opens the closet in
+// the browser, which asks for the PIN: the token signs nothing in without it.
 //
 // The programs are built beside the server, in a clients folder. See
-// models/client_enrollment.go for the token.
+// models/client_enrollment.go for the link, the token and the PIN.
 
 // clientOS is one kind of computer a client is built for.
 type clientOS struct {
-	Key     string
-	Label   string
-	File    string
-	Program string
-	// Installer is the name of the file the person opens, and Script what is
-	// in it.
-	Installer string
-	Script    string
-	Windows   bool
+	Key   string
+	Label string
+	File  string
 }
-
-const (
-	clientInstalledText = "The Masters Closet client is installed and running."
-
-	clientWindowsScript = "@echo off\r\n" +
-		"cd /d \"%~dp0\"\r\n" +
-		"start \"\" /wait closet.exe install\r\n" +
-		"if errorlevel 1 goto failed\r\n" +
-		"echo " + clientInstalledText + "\r\n" +
-		"pause\r\n" +
-		"exit /b 0\r\n" +
-		":failed\r\n" +
-		"echo It could not be installed. The end of its log says why:\r\n" +
-		"echo.\r\n" +
-		"powershell -NoProfile -Command \"Get-Content -Tail 5 (Join-Path $env:LOCALAPPDATA 'MastersCloset\\client.log')\"\r\n" +
-		"pause\r\n" +
-		"exit /b 1\r\n"
-
-	clientUnixScript = "#!/bin/bash\n" +
-		"cd \"$( dirname \"$0\" )\"\n" +
-		"if ./closet install; then\n" +
-		"  echo \"" + clientInstalledText + "\"\n" +
-		"else\n" +
-		"  echo \"It could not be installed: see above.\"\n" +
-		"fi\n"
-)
 
 // clientOSes is every kind of computer, in the order the version route lists
 // them.
 var clientOSes = []clientOS{
-	{ Key: "windows" , Label: "Windows" , File: "closet-windows-amd64.exe" , Program: "closet.exe" , Installer: "Install Masters Closet.bat" , Script: clientWindowsScript , Windows: true },
-	{ Key: "macos-arm64" , Label: "Mac, Apple chip" , File: "closet-darwin-arm64" , Program: "closet" , Installer: "Install Masters Closet.command" , Script: clientUnixScript },
-	{ Key: "macos-intel" , Label: "Mac, Intel chip" , File: "closet-darwin-amd64" , Program: "closet" , Installer: "Install Masters Closet.command" , Script: clientUnixScript },
-	{ Key: "linux" , Label: "Linux" , File: "closet-linux-amd64" , Program: "closet" , Installer: "install.sh" , Script: clientUnixScript },
+	{ Key: "windows" , Label: "Windows" , File: "closet-windows-amd64.exe" },
+	{ Key: "macos-arm64" , Label: "Mac, Apple chip" , File: "closet-darwin-arm64" },
+	{ Key: "macos-intel" , Label: "Mac, Intel chip" , File: "closet-darwin-amd64" },
+	{ Key: "linux" , Label: "Linux" , File: "closet-linux-amd64" },
 }
 
 func findClientOS( key string ) ( found *clientOS ) {
@@ -153,12 +122,6 @@ type clientOSRequest struct {
 	OS string `json:"os,omitempty" query:"os" jsonschema_description:"Which computer: windows, macos-arm64, macos-intel or linux."`
 }
 
-// clientConfig is client.json, inside the download.
-type clientConfig struct {
-	Closet string `json:"closet"`
-	Enroll string `json:"enroll"`
-}
-
 // closetOrigin is the address the closet is reached at, as scheme://host[:port]
 // with no path: server.public_url when set, otherwise what the links the
 // server prints start with (config.ServerURL).
@@ -174,17 +137,25 @@ func ( handlers *Handlers ) clientSessionRefusal( c fiber.Ctx ) ( refused *refus
 	return
 }
 
-// downloadClient answers a zip with the program, its installer, and a token
-// that signs it in as the caller.
+type clientLinkReply struct {
+	URL       string    `json:"url" jsonschema_description:"Where the command fetches the program from, once, within an hour."`
+	PIN       string    `json:"pin" jsonschema_description:"The 4 digits to type in the browser on that laptop once it is installed."`
+	OS        string    `json:"os" jsonschema_description:"Which computer the program is for."`
+	ExpiresAt time.Time `json:"expires_at" jsonschema_description:"When the PIN stops working, if the laptop has not signed in by then."`
+}
+
+// createClientLink makes the link a laptop's command fetches the program from,
+// and the PIN that signs it in.
 //
-// @route("GET /api/client/download", summary="Download the laptop client",
-//     tag="Account", access=SESSION_ONLY, feature="closet", reply_type="application/zip", errors=(400, 503),
-//     description="A zip for one kind of computer (os: windows, macos-arm64, macos-intel or linux) with a "
-//         "folder Masters Closet holding the program, an installer to open, and client.json: this closet's "
-//         "address and a token that works once, for 7 days, and signs the program in as you. 400 "
-//         "client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+// @route("POST /api/client/link", summary="Set up a laptop client",
+//     tag="Account", access=SESSION_ONLY, feature="closet", errors=(400, 503),
+//     description="Answers a link that fetches the program for one kind of computer (os: windows, "
+//         "macos-arm64, macos-intel or linux) once, within an hour, and a 4-digit PIN. The copy fetched "
+//         "carries this closet's address and a token; installed, it signs in as you once the PIN is typed "
+//         "in the browser on that laptop, within 7 days. 5 wrong PINs spend it. 400 client_os_unknown: no "
+//         "such os. 503 client_missing: this server has no program for it.",
 // )
-func ( handlers *Handlers ) downloadClient( c fiber.Ctx , in *clientOSRequest ) ( err error ) {
+func ( handlers *Handlers ) createClientLink( c fiber.Ctx , in *clientOSRequest ) ( reply *clientLinkReply , err error ) {
 	if refused := handlers.clientSessionRefusal( c ); refused != nil {
 		err = refused
 		return
@@ -194,57 +165,90 @@ func ( handlers *Handlers ) downloadClient( c fiber.Ctx , in *clientOSRequest ) 
 		err = refuse( fiber.StatusBadRequest , "client_os_unknown" )
 		return
 	}
-	program , err := handlers.clientProgram( kind )
-	if err != nil { return }
+	if _ , err = handlers.clientProgram( kind ); err != nil { return }
 	user := security.UserFrom( c )
-	credential , _ , err := models.IssueClientEnrollment( handlers.store( c ) , user.ID , kind.Key , models.ClientEnrollmentTTL )
+	link , pin , info , err := models.IssueClientEnrollment( handlers.store( c ) , user.ID , kind.Key , models.ClientEnrollmentTTL )
 	if err != nil { return }
-	settings , err := json.MarshalIndent( clientConfig{ Closet: handlers.closetOrigin() , Enroll: credential } , "" , "  " )
-	if err != nil { return }
+	handlers.audit( c , logs.KindAuth , "laptop client set up" , fiber.Map{ "user_id": user.ID , "name": user.DisplayName , "os": kind.Key , "enrollment_id": info.ID } )
+	reply = &clientLinkReply{ URL: handlers.closetOrigin() + "/api/client/get/" + link , PIN: pin , OS: kind.Key , ExpiresAt: info.ExpiresAt }
+	return
+}
 
-	var archive bytes.Buffer
-	writer := zip.NewWriter( &archive )
-	add := func( name string , mode fs.FileMode , content []byte ) ( add_err error ) {
-		header := &zip.FileHeader{ Name: "Masters Closet/" + name , Method: zip.Deflate , Modified: time.Now() }
-		header.SetMode( mode )
-		file , add_err := writer.CreateHeader( header )
-		if add_err != nil { return }
-		_ , add_err = file.Write( content )
+type clientFetchPath struct {
+	Link string `json:"link" path:"link" jsonschema:"minLength=1,maxLength=200" jsonschema_description:"The link from POST /api/client/link." error:"invalid link"`
+}
+
+// fetchClient answers the program with this closet's address and a token
+// written into its end. The link works once. Counted against the sign-in
+// budget, like the token (middleware.signInPaths).
+//
+// @route("GET /api/client/get/{link}", summary="Fetch a laptop client",
+//     tag="Sign-in", access=PUBLIC, reply_type="application/octet-stream", errors=(403, 503),
+//     description="The program the link from POST /api/client/link was made for, carrying this closet's "
+//         "address and a token that signs it in with the PIN. Works once, within an hour. 403 "
+//         "client_enroll_invalid for every way the link can fail.",
+// )
+func ( handlers *Handlers ) fetchClient( c fiber.Ctx , in *clientFetchPath ) ( err error ) {
+	store := handlers.store( c )
+	// The program first, so a server without it spends no link.
+	id , _ , _ := strings.Cut( in.Link , "." )
+	os_key := models.ClientEnrollmentOS( store , id )
+	kind := findClientOS( os_key )
+	if kind == nil {
+		err = handlers.clientFetchRefused( c )
 		return
 	}
-	if err = add( kind.Program , 0755 , program ); err != nil { return }
-	script_mode := fs.FileMode( 0755 )
-	if kind.Windows { script_mode = 0644 }
-	if err = add( kind.Installer , script_mode , []byte( kind.Script ) ); err != nil { return }
-	if err = add( "client.json" , 0600 , append( settings , '\n' ) ); err != nil { return }
-	if err = writer.Close(); err != nil { return }
-
-	handlers.audit( c , logs.KindAuth , "laptop client downloaded" , fiber.Map{ "user_id": user.ID , "name": user.DisplayName , "os": kind.Key } )
-	c.Set( fiber.HeaderContentType , "application/zip" )
-	c.Set( fiber.HeaderContentDisposition , `attachment; filename="Masters Closet (` + kind.Label + `).zip"` )
+	program , err := handlers.clientProgram( kind )
+	if err != nil { return }
+	token , _ , fetch_err := models.FetchClientEnrollment( store , in.Link )
+	if fetch_err != nil {
+		if errors.Is( fetch_err , models.ErrClientEnrollmentInvalid ) {
+			err = handlers.clientFetchRefused( c )
+			return
+		}
+		err = fetch_err
+		return
+	}
+	stamped , err := clientstamp.Write( program , clientstamp.Stamp{ Closet: handlers.closetOrigin() , Enroll: token } )
+	if err != nil { return }
+	handlers.auditAs( c , logs.Anonymous() , logs.KindAuth , logs.LevelInfo , "laptop client fetched" , fiber.Map{ "enrollment_id": id , "os": kind.Key } )
+	c.Set( fiber.HeaderContentType , "application/octet-stream" )
 	c.Set( fiber.HeaderCacheControl , "no-store" )
-	err = c.Send( archive.Bytes() )
+	err = c.Send( stamped )
+	return
+}
+
+func ( handlers *Handlers ) clientFetchRefused( c fiber.Ctx ) ( err error ) {
+	handlers.auditAs( c , logs.Anonymous() , logs.KindAuth , logs.LevelWarn , "laptop client fetch refused" , nil )
+	err = refuse( fiber.StatusForbidden , "client_enroll_invalid" )
 	return
 }
 
 type enrollClientRequest struct {
-	Token string `json:"token,omitempty" jsonschema_description:"The enroll value from client.json."`
+	Token string `json:"token,omitempty" jsonschema_description:"The token written into the fetched program."`
+	PIN   string `json:"pin,omitempty" jsonschema_description:"The 4 digits the Account screen showed."`
 	Name  string `json:"name,omitempty" jsonschema_description:"The computer's name, shown on your devices list. Cut to 60 characters."`
 }
 
-// enrollClient is the program signing itself in with the token its download
-// carried. Not a browser's call, so there is no csrf token and no same-origin
+// enrollClient is the program signing itself in with the token its copy
+// carried and the PIN typed in the browser. Not a browser's call, so there is no csrf token and no same-origin
 // rule; the token is the credential, and tries are counted against the
 // sign-in budget (middleware.signInPaths).
 //
-// @route("POST /api/client/enroll", summary="Sign a downloaded laptop client in",
+// @route("POST /api/client/enroll", summary="Sign a laptop client in",
 //     tag="Sign-in", access=PUBLIC, errors=(403,),
-//     description="Spends the one-time token from the download's client.json and answers with a session "
-//         "cookie for the account that downloaded it, named Laptop client (name) on its devices list. "
-//         "403 client_enroll_invalid for every way the token can fail.",
+//     description="Spends the token written into the fetched program, with its PIN, and answers with a "
+//         "session cookie for the account that set it up, named Laptop client (name) on its devices list. "
+//         "403 client_enroll_pin_wrong: a wrong PIN, with tries_left; the last wrong one spends the token. "
+//         "403 client_enroll_invalid for every other way it can fail.",
 // )
 func ( handlers *Handlers ) enrollClient( c fiber.Ctx , in *enrollClientRequest ) ( reply *okReply , err error ) {
-	user_id , credential , redeem_err := models.RedeemClientEnrollment( handlers.store( c ) , strings.TrimSpace( in.Token ) , in.Name )
+	user_id , credential , left , redeem_err := models.RedeemClientEnrollment( handlers.store( c ) , strings.TrimSpace( in.Token ) , strings.TrimSpace( in.PIN ) , in.Name )
+	if errors.Is( redeem_err , models.ErrClientEnrollmentPin ) {
+		handlers.auditAs( c , logs.Anonymous() , logs.KindAuth , logs.LevelWarn , "laptop client PIN wrong" , fiber.Map{ "tries_left": left } )
+		err = refuse( fiber.StatusForbidden , "client_enroll_pin_wrong" , fiber.Map{ "tries_left": left } )
+		return
+	}
 	if redeem_err != nil {
 		if errors.Is( redeem_err , models.ErrClientEnrollmentInvalid ) {
 			handlers.auditAs( c , logs.Anonymous() , logs.KindAuth , logs.LevelWarn , "laptop client enrollment refused" , nil )
@@ -305,17 +309,16 @@ func ( handlers *Handlers ) downloadClientBinary( c fiber.Ctx , in *clientOSRequ
 }
 
 type clientEnrollmentsReply struct {
-	Enrollments []models.ClientEnrollmentInfo `json:"enrollments" jsonschema_description:"Downloads that have not signed in yet and have not expired, newest first."`
+	Enrollments []models.ClientEnrollmentInfo `json:"enrollments" jsonschema_description:"Laptops being set up that have not signed in yet and have not expired, newest first."`
 }
 
 type clientEnrollmentPath struct {
 	ID string `json:"enrollment_id" path:"enrollment_id" jsonschema:"minLength=1,maxLength=64" jsonschema_description:"The enrollment's id, from GET /api/client/enrollments." error:"invalid enrollment id"`
 }
 
-// listClientEnrollments is the caller's own downloads that are waiting to be
-// used.
+// listClientEnrollments is the caller's own laptops being set up.
 //
-// @route("GET /api/client/enrollments", summary="Your laptop client downloads not yet signed in",
+// @route("GET /api/client/enrollments", summary="Your laptop clients not yet signed in",
 //     tag="Account", access=SESSION_ONLY, feature="closet",
 // )
 func ( handlers *Handlers ) listClientEnrollments( c fiber.Ctx , in *apidoc.None ) ( reply *clientEnrollmentsReply , err error ) {
@@ -325,12 +328,12 @@ func ( handlers *Handlers ) listClientEnrollments( c fiber.Ctx , in *apidoc.None
 	return
 }
 
-// revokeClientEnrollment cancels one of the caller's own downloads, so the
-// copy of the program that holds its token can no longer sign in.
+// revokeClientEnrollment cancels one of the caller's own laptops being set
+// up, so the copy of the program that holds its token can no longer sign in.
 //
-// @route("DELETE /api/client/enrollments/{enrollment_id}", summary="Cancel a laptop client download",
+// @route("DELETE /api/client/enrollments/{enrollment_id}", summary="Cancel a laptop client being set up",
 //     tag="Account", access=SESSION_ONLY, feature="closet", errors=(404,),
-//     description="The token in that download stops working. A client that already signed in stays signed in: "
+//     description="Its link and its token stop working. A client that already signed in stays signed in: "
 //         "sign it out from your devices.",
 // )
 func ( handlers *Handlers ) revokeClientEnrollment( c fiber.Ctx , in *clientEnrollmentPath ) ( reply *okReply , err error ) {
@@ -343,7 +346,7 @@ func ( handlers *Handlers ) revokeClientEnrollment( c fiber.Ctx , in *clientEnro
 		err = revoke_err
 		return
 	}
-	handlers.audit( c , logs.KindAuth , "laptop client download cancelled" , fiber.Map{ "user_id": user.ID , "enrollment_id": in.ID } )
+	handlers.audit( c , logs.KindAuth , "laptop client set-up cancelled" , fiber.Map{ "user_id": user.ID , "enrollment_id": in.ID } )
 	reply = &okReply{ Ok: true }
 	return
 }

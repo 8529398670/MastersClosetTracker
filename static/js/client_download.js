@@ -1,8 +1,10 @@
-// The laptop client's card on Account: a download for this computer, as far
-// as the browser says what it is, and for the others. Each download comes
-// signed in as this account, once (server/routes/client.go).
+// The laptop client's card on Account. It makes a one-line command for one
+// kind of computer and a 4-digit PIN (server/routes/client.go). The command
+// fetches the program in a terminal, so no browser's download checks are in
+// the way, and installs it; the closet then opens in the browser on that
+// laptop and asks for the PIN, which signs it in as this account.
 const ClientDownload = {
-  // The closet's names for each build, with the words for each.
+  // The closet's names for each build.
   SYSTEMS: [ "windows" , "macos-arm64" , "macos-intel" , "linux" ],
 
   init( me ) {
@@ -10,18 +12,42 @@ const ClientDownload = {
     if ( !me.closet_enabled || me.viewing ) return;
     Dom.show( panel , true );
     Dom.show( Dom.get( "client-here" ) , ClosetClient.on );
+    const select = Dom.get( "client-os" );
     const mine = this.detect();
-    const button = Dom.get( "client-download" );
-    button.href = this.address( mine );
-    Dom.text( button , I18n.get( "account.client_download_" + mine.replace( "-" , "_" ) ) );
-    Dom.get( "client-others" ).replaceChildren( ...this.SYSTEMS.filter( ( each ) => each !== mine ).flatMap( ( each , at ) => [
-      ...( at ? [ document.createTextNode( " · " ) ] : [] ),
-      Dom.el( "a" , { text: I18n.get( "account.client_system_" + each.replace( "-" , "_" ) ) , attrs: { href: this.address( each ) , download: "" } } ),
-    ] ) );
+    select.replaceChildren( ...this.SYSTEMS.map( ( each ) => Dom.el( "option" , { text: I18n.get( "account.client_system_" + each.replace( "-" , "_" ) ) , attrs: { value: each } } ) ) );
+    select.value = mine;
+    if ( this.bound ) return;
+    this.bound = true;
+    select.addEventListener( "change" , () => Dom.show( Dom.get( "client-ready" ) , false ) );
+    Dom.onPress( Dom.get( "client-make" ) , () => this.make() );
+    Dom.onPress( Dom.get( "client-copy" ) , () => Dom.copy( Dom.get( "client-command" ) ) );
   },
 
-  address( system ) {
-    return "/api/client/download?os=" + encodeURIComponent( system );
+  async make() {
+    const system = Dom.get( "client-os" ).value;
+    let made;
+    try {
+      made = await Api.post( "/api/client/link" , { os: system } );
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+      return;
+    }
+    const windows = system === "windows";
+    Dom.text( Dom.get( "client-run" ) , I18n.get( windows ? "account.client_run_windows" : "account.client_run_unix" ) );
+    Dom.text( Dom.get( "client-command" ) , this.command( windows , made.url ) );
+    Dom.text( Dom.get( "client-pin" ) , made.pin );
+    Dom.show( Dom.get( "client-ready" ) , true );
+  },
+
+  // PowerShell on Windows, which every Windows has with curl.exe; the shell of
+  // Terminal on a Mac or Linux. Each fetches the program into the temporary
+  // folder, installs it from there, and removes that copy.
+  command( windows , url ) {
+    if ( windows ) {
+      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { $p=Start-Process $f install -Wait -PassThru;" +
+        " if ($p.ExitCode) { Get-Content -Tail 5 \"$env:LOCALAPPDATA\\MastersCloset\\client.log\" } }; Remove-Item $f -ErrorAction Ignore";
+    }
+    return "f=\"${TMPDIR:-/tmp}/closet\"; curl -fLo \"$f\" \"" + url + "\" && chmod +x \"$f\" && \"$f\" install; rm -f \"$f\"";
   },
 
   // Windows, a Mac (Apple silicon: browsers do not tell the two kinds apart,

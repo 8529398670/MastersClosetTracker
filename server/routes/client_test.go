@@ -1,11 +1,8 @@
 package routes
 
 import (
-	bytes "bytes"
-	zip "archive/zip"
 	sha256 "crypto/sha256"
 	hex "encoding/hex"
-	json "encoding/json"
 	io "io"
 	http "net/http"
 	os "os"
@@ -15,6 +12,8 @@ import (
 	time "time"
 
 	fiber "github.com/gofiber/fiber/v3"
+
+	clientstamp "github.com/8529398670/MastersClosetTracker/server/clientstamp"
 )
 
 // clientFixture is a server with a clients folder holding a program for every
@@ -45,63 +44,49 @@ func ( client *browser ) raw( t *testing.T , method string , path string ) ( res
 	return
 }
 
-func unzip( t *testing.T , body []byte ) ( files map[string]*zip.File , content map[string][]byte ) {
+// setUp makes a laptop's link as client, and fetches the program from it as
+// a terminal would: no cookie. Answers the PIN and what was written into the
+// program.
+func setUp( t *testing.T , fixture *authFixture , client *browser , kind string ) ( pin string , stamp clientstamp.Stamp ) {
 	t.Helper()
-	reader , err := zip.NewReader( bytes.NewReader( body ) , int64( len( body ) ) )
-	if err != nil { t.Fatal( err ) }
-	files , content = map[string]*zip.File{} , map[string][]byte{}
-	for _ , file := range reader.File {
-		opened , _ := file.Open()
-		content[ file.Name ] , _ = io.ReadAll( opened )
-		opened.Close()
-		files[ file.Name ] = file
-	}
+	status , reply := send( t , client , "/api/client/link" , fiber.Map{ "os": kind } )
+	if status != fiber.StatusOK { t.Fatalf( "link %s: %d %v" , kind , status , reply ) }
+	link , _ := reply[ "url" ].( string )
+	pin , _ = reply[ "pin" ].( string )
+	if strings.HasPrefix( link , "https://closet.example.org/api/client/get/" ) == false || len( pin ) != 4 || reply[ "os" ] != kind { t.Fatalf( "%v" , reply ) }
+	response , body := fixture.browser().raw( t , http.MethodGet , strings.TrimPrefix( link , "https://closet.example.org" ) )
+	if response.StatusCode != fiber.StatusOK || response.Header.Get( "Content-Type" ) != "application/octet-stream" { t.Fatalf( "fetch %s: %d %s" , kind , response.StatusCode , body ) }
+	program , stamp , found := clientstamp.Split( body )
+	if found == false || string( program ) != "program for " + kind { t.Fatalf( "%s: not stamped: %q" , kind , body ) }
+	// Once only.
+	if again , _ := fixture.browser().raw( t , http.MethodGet , strings.TrimPrefix( link , "https://closet.example.org" ) ); again.StatusCode != fiber.StatusForbidden { t.Fatalf( "fetched twice: %d" , again.StatusCode ) }
 	return
 }
 
-func TestTheClientDownloadPerComputer( t *testing.T ) {
-	cases := []struct{ key , label , program , installer string; windows bool }{
-		{ "windows" , "Windows" , "closet.exe" , "Install Masters Closet.bat" , true },
-		{ "macos-arm64" , "Mac, Apple chip" , "closet" , "Install Masters Closet.command" , false },
-		{ "macos-intel" , "Mac, Intel chip" , "closet" , "Install Masters Closet.command" , false },
-		{ "linux" , "Linux" , "closet" , "install.sh" , false },
-	}
+func TestTheClientIsStampedPerComputer( t *testing.T ) {
 	fixture := clientFixture( t )
 	alice := fixture.signIn( t , fixture.alice.ID )
-	for _ , test := range cases {
-		response , body := alice.raw( t , http.MethodGet , "/api/client/download?os=" + test.key )
-		if response.StatusCode != fiber.StatusOK { t.Fatalf( "%s: %d %s" , test.key , response.StatusCode , body ) }
-		if response.Header.Get( "Content-Type" ) != "application/zip" { t.Fatalf( "%s: type %q" , test.key , response.Header.Get( "Content-Type" ) ) }
-		if disposition := response.Header.Get( "Content-Disposition" ); disposition != `attachment; filename="Masters Closet (` + test.label + `).zip"` { t.Fatalf( "%s: %q" , test.key , disposition ) }
-		files , content := unzip( t , body )
-		if len( files ) != 3 { t.Fatalf( "%s: %d files" , test.key , len( files ) ) }
-		program := files[ "Masters Closet/" + test.program ]
-		if program == nil || string( content[ program.Name ] ) != "program for " + test.key || program.Mode().Perm() != 0755 { t.Fatalf( "%s: program %+v" , test.key , program ) }
-		installer := files[ "Masters Closet/" + test.installer ]
-		if installer == nil { t.Fatalf( "%s: no installer" , test.key ) }
-		script := string( content[ installer.Name ] )
-		if strings.Contains( script , "The Masters Closet client is installed and running." ) == false { t.Fatalf( "%s: %q" , test.key , script ) }
-		if test.windows {
-			if strings.Contains( script , "closet.exe install\r\n" ) == false || strings.Contains( script , "MastersCloset\\client.log" ) == false || strings.Contains( strings.ReplaceAll( script , "\r\n" , "" ) , "\n" ) { t.Fatalf( "windows script: %q" , script ) }
-		} else {
-			if installer.Mode().Perm() != 0755 || strings.Contains( script , "./closet install;" ) == false || strings.Contains( script , "\r" ) { t.Fatalf( "%s: script %q mode %v" , test.key , script , installer.Mode() ) }
-		}
-		settings := map[string]string{}
-		if err := json.Unmarshal( content[ "Masters Closet/client.json" ] , &settings ); err != nil { t.Fatal( err ) }
-		if settings[ "closet" ] != "https://closet.example.org" || settings[ "enroll" ] == "" || len( settings ) != 2 { t.Fatalf( "%s: %v" , test.key , settings )}
+	for _ , kind := range []string{ "windows" , "macos-arm64" , "macos-intel" , "linux" } {
+		_ , stamp := setUp( t , fixture , alice , kind )
+		if stamp.Closet != "https://closet.example.org" || stamp.Enroll == "" { t.Fatalf( "%s: %+v" , kind , stamp ) }
 	}
 }
 
-func TestTheDownloadsTokenEnrollsOnce( t *testing.T ) {
+func TestTheTokenNeedsThePinAndWorksOnce( t *testing.T ) {
 	fixture := clientFixture( t )
 	alice := fixture.signIn( t , fixture.alice.ID )
-	_ , body := alice.raw( t , http.MethodGet , "/api/client/download?os=linux" )
-	_ , content := unzip( t , body )
-	settings := map[string]string{}
-	json.Unmarshal( content[ "Masters Closet/client.json" ] , &settings )
+	pin , stamp := setUp( t , fixture , alice , "linux" )
+	wrong := "0000"
+	if pin == wrong { wrong = "1111" }
+
+	// No PIN, or a wrong one, signs nothing in and says how many tries are left.
+	status , reply := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "name": "Front desk" } )
+	if status != fiber.StatusForbidden || reply[ "tries_left" ] != float64( 4 ) { t.Fatalf( "no PIN: %d %v" , status , reply ) }
+	status , reply = fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": wrong } )
+	if status != fiber.StatusForbidden || reply[ "tries_left" ] != float64( 3 ) { t.Fatalf( "wrong PIN: %d %v" , status , reply ) }
 
 	program := fixture.browser()
-	status , reply := program.post( t , "/api/client/enroll" , fiber.Map{ "token": settings[ "enroll" ] , "name": "Front desk" } )
+	status , reply = program.post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": pin , "name": "Front desk" } )
 	if status != fiber.StatusOK || reply[ "ok" ] != true { t.Fatalf( "%d %v" , status , reply ) }
 	if program.cookie == "" || strings.HasPrefix( program.cookie , "session=" ) == false { t.Fatalf( "cookie %q" , program.cookie ) }
 	if status , me := program.do( t , http.MethodGet , "/api/me" , nil ); status != fiber.StatusOK || me[ "display_name" ] != "Alice" { t.Fatalf( "the program is not signed in as Alice: %d %v" , status , me ) }
@@ -113,29 +98,44 @@ func TestTheDownloadsTokenEnrollsOnce( t *testing.T ) {
 	if found == false { t.Fatalf( "no labelled session: %v" , sessions )}
 
 	// Once only, and the same refusal as a token that never existed.
-	status , reply = fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": settings[ "enroll" ] , "name": "Again" } )
-	if status != fiber.StatusForbidden || reply[ "error" ] != "client_enroll_invalid" { t.Fatalf( "%d %v" , status , reply ) }
-	status , reply2 := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": "nope.nope" } )
-	if status != fiber.StatusForbidden || reply2[ "error" ] != "client_enroll_invalid" { t.Fatalf( "%d %v" , status , reply2 ) }
+	status , reply = fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": pin , "name": "Again" } )
+	if status != fiber.StatusForbidden || reply[ "tries_left" ] != nil { t.Fatalf( "%d %v" , status , reply ) }
+	status , reply2 := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": "nope.nope" , "pin": pin } )
+	if status != fiber.StatusForbidden || reply2[ "error" ] != reply[ "error" ] { t.Fatalf( "%d %v" , status , reply2 ) }
 	if status , _ = fixture.browser().post( t , "/api/client/enroll" , fiber.Map{} ); status != fiber.StatusForbidden { t.Fatalf( "no token: %d" , status ) }
 }
 
-func TestADownloadNeedsASession( t *testing.T ) {
+func TestFiveWrongPinsSpendTheToken( t *testing.T ) {
 	fixture := clientFixture( t )
-	if response , _ := fixture.browser().raw( t , http.MethodGet , "/api/client/download?os=linux" ); response.StatusCode != fiber.StatusUnauthorized { t.Fatalf( "signed out: %d" , response.StatusCode ) }
-	if response , _ := fixture.browser().raw( t , http.MethodGet , "/api/client/binary?os=linux" ); response.StatusCode != fiber.StatusUnauthorized { t.Fatalf( "binary signed out: %d" , response.StatusCode ) }
+	alice := fixture.signIn( t , fixture.alice.ID )
+	pin , stamp := setUp( t , fixture , alice , "windows" )
+	wrong := "0000"
+	if pin == wrong { wrong = "1111" }
+	for left := 4 ; left >= 1 ; left-- {
+		if _ , reply := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": wrong } ); reply[ "tries_left" ] != float64( left ) { t.Fatalf( "%d left: %v" , left , reply ) }
+	}
+	if status , reply := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": wrong } ); status != fiber.StatusForbidden || reply[ "tries_left" ] != nil { t.Fatalf( "the last try: %d %v" , status , reply ) }
+	if status , _ := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": pin } ); status != fiber.StatusForbidden { t.Fatalf( "the right PIN after the tries ran out: %d" , status ) }
+	if _ , list := alice.do( t , http.MethodGet , "/api/client/enrollments" , nil ); len( list[ "enrollments" ].( []any ) ) != 0 { t.Fatalf( "a spent one is listed: %v" , list ) }
 }
 
-func TestTheClientDownloadRefusals( t *testing.T ) {
+func TestSettingUpNeedsASession( t *testing.T ) {
+	fixture := clientFixture( t )
+	if status , _ := fixture.browser().post( t , "/api/client/link" , fiber.Map{ "os": "linux" } ); status != fiber.StatusUnauthorized { t.Fatalf( "signed out: %d" , status ) }
+	if response , _ := fixture.browser().raw( t , http.MethodGet , "/api/client/binary?os=linux" ); response.StatusCode != fiber.StatusUnauthorized { t.Fatalf( "binary signed out: %d" , response.StatusCode ) }
+	if response , _ := fixture.browser().raw( t , http.MethodGet , "/api/client/get/nope.nope" ); response.StatusCode != fiber.StatusForbidden { t.Fatalf( "a made-up link: %d" , response.StatusCode ) }
+}
+
+func TestTheClientLinkRefusals( t *testing.T ) {
 	fixture := clientFixture( t , "linux" )
 	alice := fixture.signIn( t , fixture.alice.ID )
-	response , body := alice.raw( t , http.MethodGet , "/api/client/download?os=beos" )
-	if response.StatusCode != fiber.StatusBadRequest || strings.Contains( string( body ) , "client_os_unknown" ) == false { t.Fatalf( "%d %s" , response.StatusCode , body ) }
-	response , body = alice.raw( t , http.MethodGet , "/api/client/download?os=linux" )
-	if response.StatusCode != fiber.StatusServiceUnavailable || strings.Contains( string( body ) , "client_missing" ) == false { t.Fatalf( "%d %s" , response.StatusCode , body ) }
-	// A download that could not be made leaves no token behind.
+	status , reply := send( t , alice , "/api/client/link" , fiber.Map{ "os": "beos" } )
+	if status != fiber.StatusBadRequest { t.Fatalf( "%d %v" , status , reply ) }
+	status , reply = send( t , alice , "/api/client/link" , fiber.Map{ "os": "linux" } )
+	if status != fiber.StatusServiceUnavailable { t.Fatalf( "%d %v" , status , reply ) }
+	// A link that could not be made leaves nothing behind.
 	if _ , list := alice.do( t , http.MethodGet , "/api/client/enrollments" , nil ); len( list[ "enrollments" ].( []any ) ) != 0 { t.Fatalf( "%v" , list ) }
-	if response , _ = alice.raw( t , http.MethodGet , "/api/client/binary?os=linux" ); response.StatusCode != fiber.StatusServiceUnavailable { t.Fatalf( "binary: %d" , response.StatusCode ) }
+	if response , _ := alice.raw( t , http.MethodGet , "/api/client/binary?os=linux" ); response.StatusCode != fiber.StatusServiceUnavailable { t.Fatalf( "binary: %d" , response.StatusCode ) }
 }
 
 func TestTheClientVersionAndBinary( t *testing.T ) {
@@ -164,17 +164,14 @@ func TestListingAndRevokingEnrollments( t *testing.T ) {
 	fixture := clientFixture( t )
 	alice := fixture.signIn( t , fixture.alice.ID )
 	owner := fixture.signIn( t , fixture.owner.ID )
-	_ , body := alice.raw( t , http.MethodGet , "/api/client/download?os=windows" )
-	_ , content := unzip( t , body )
-	settings := map[string]string{}
-	json.Unmarshal( content[ "Masters Closet/client.json" ] , &settings )
-	alice.raw( t , http.MethodGet , "/api/client/download?os=linux" )
+	pin , stamp := setUp( t , fixture , alice , "windows" )
+	send( t , alice , "/api/client/link" , fiber.Map{ "os": "linux" } )
 
 	_ , list := alice.do( t , http.MethodGet , "/api/client/enrollments" , nil )
 	rows := list[ "enrollments" ].( []any )
 	if len( rows ) != 2 { t.Fatalf( "%v" , list ) }
 	first := rows[ 0 ].( map[string]any )
-	for _ , name := range []string{ "id" , "os" , "created_at" , "expires_at" } {
+	for _ , name := range []string{ "id" , "os" , "fetched" , "created_at" , "expires_at" } {
 		if first[ name ] == nil { t.Fatalf( "no %s: %v" , name , first ) }
 	}
 	if _ , theirs := owner.do( t , http.MethodGet , "/api/client/enrollments" , nil ); len( theirs[ "enrollments" ].( []any ) ) != 0 { t.Fatalf( "someone else's downloads: %v" , theirs ) }
@@ -186,15 +183,15 @@ func TestListingAndRevokingEnrollments( t *testing.T ) {
 	if status , _ := alice.do( t , http.MethodDelete , path , fiber.Map{} ); status != fiber.StatusForbidden { t.Fatalf( "no csrf token: %d" , status ) }
 	if status , reply := alice.do( t , http.MethodDelete , path , fiber.Map{ "csrf_token": alice.csrf( t ) } ); status != fiber.StatusOK || reply[ "ok" ] != true { t.Fatalf( "%d %v" , status , reply ) }
 	if status , _ := alice.do( t , http.MethodDelete , path , fiber.Map{ "csrf_token": alice.csrf( t ) } ); status != fiber.StatusNotFound { t.Fatalf( "twice: %d" , status ) }
-	if status , _ := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": settings[ "enroll" ] } ); status != fiber.StatusForbidden { t.Fatalf( "a revoked token enrolled: %d" , status ) }
+	if status , _ := fixture.browser().post( t , "/api/client/enroll" , fiber.Map{ "token": stamp.Enroll , "pin": pin } ); status != fiber.StatusForbidden { t.Fatalf( "a revoked token enrolled: %d" , status ) }
 	if _ , list = alice.do( t , http.MethodGet , "/api/client/enrollments" , nil ); len( list[ "enrollments" ].( []any ) ) != 1 { t.Fatalf( "%v" , list ) }
 }
 
-func TestAnAPIKeyCannotDownloadTheClient( t *testing.T ) {
+func TestAnAPIKeyCannotSetUpALaptop( t *testing.T ) {
 	fixture := clientFixture( t )
 	owner := fixture.signIn( t , fixture.owner.ID )
 	_ , made := send( t , owner , "/api/keys" , fiber.Map{ "name": "script" } )
 	key , _ := made[ "credential" ].( string )
 	if key == "" { t.Skipf( "no key from /api/keys: %v" , made ) }
-	if status , _ := fixture.withKey( t , key , http.MethodGet , "/api/client/download?os=linux" , nil ); status != fiber.StatusForbidden { t.Fatalf( "a key downloaded: %d" , status ) }
+	if status , _ := fixture.withKey( t , key , http.MethodPost , "/api/client/link" , fiber.Map{ "os": "linux" } ); status != fiber.StatusForbidden { t.Fatalf( "a key set a laptop up: %d" , status ) }
 }

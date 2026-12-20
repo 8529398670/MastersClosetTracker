@@ -11,6 +11,8 @@ import (
 	filepath "path/filepath"
 	runtime "runtime"
 	time "time"
+
+	clientstamp "github.com/8529398670/MastersClosetTracker/server/clientstamp"
 )
 
 // program is the installed copy.
@@ -31,18 +33,27 @@ func install( folder string , addresses []string ) ( err error ) {
 	if len( addresses ) == 1 { given = addresses[ 0 ] }
 	self_path , err := os.Executable()
 	if err != nil { return }
-	given , token , err := installFor( self_path , given )
+	file , err := os.ReadFile( self_path )
 	if err != nil { return }
+	// A copy fetched with the Account screen's command carries its closet and
+	// a token. The installed copy is the program without them.
+	bare , stamp , stamped := clientstamp.Split( file )
+	if given == "" { given = stamp.Closet }
+	if given == "" {
+		err = errors.New( "which closet? give its address, like https://closet.example.org" )
+		return
+	}
 	closet , err := closetOrigin( given )
 	if err != nil { return }
 	if err = stopRunning( folder ); err != nil { return }
-	if err = replace( self_path , program( folder ) ); err != nil { return }
-	if err = saveSettings( folder , newSettings( folder , closet ) ); err != nil { return }
-	// Signed in already, as whoever downloaded it. Without that, the closet's
-	// page asks for a sign-in link as in any browser.
-	if token != "" {
-		if failed := enroll( folder , closet , token ); failed != nil { log.Printf( "sign-in: %v" , failed ) }
+	if same , _ := filepath.EvalSymlinks( self_path ); same != program( folder ) {
+		if err = write( program( folder ) , bare ); err != nil { return }
 	}
+	made := newSettings( folder , closet )
+	// It signs in once the browser gives the PIN (pin.go). Without a token,
+	// the closet's page asks for a sign-in link as in any browser.
+	if stamped && stamp.Closet == closet { made.Enroll = stamp.Enroll }
+	if err = saveSettings( folder , made ); err != nil { return }
 	if err = startAtLogin( folder ); err != nil { return }
 	if err = makeLauncher( folder ); err != nil { log.Printf( "the icon: %v" , err ) }
 	for range 50 {
@@ -54,26 +65,6 @@ func install( folder string , addresses []string ) ( err error ) {
 		time.Sleep( 200 * time.Millisecond )
 	}
 	err = errors.New( "it is installed, but did not start" )
-	return
-}
-
-// installFor is the closet to install for: the address given, else the one
-// in client.json beside this program, which a download from the closet has,
-// with the one-time token that signs this laptop in.
-func installFor( self_path string , given string ) ( closet string , token string , err error ) {
-	closet = given
-	if closet != "" { return }
-	content , err := os.ReadFile( filepath.Join( filepath.Dir( self_path ) , "client.json" ) )
-	if err != nil {
-		err = errors.New( "which closet? give its address, like https://closet.example.org" )
-		return
-	}
-	var found struct {
-		Closet string `json:"closet"`
-		Enroll string `json:"enroll"`
-	}
-	if err = json.Unmarshal( content , &found ); err != nil { return }
-	closet , token = found.Closet , found.Enroll
 	return
 }
 
@@ -100,11 +91,9 @@ func uninstall( folder string ) ( err error ) {
 	return
 }
 
-// replace copies a file over another, never leaving half of one.
-func replace( from string , to string ) ( err error ) {
-	if from == to { return }
-	content , err := os.ReadFile( from )
-	if err != nil { return }
+// write puts content in place of a file, never leaving half of one. The file
+// may be the program that is running: on Windows, only after it ended.
+func write( to string , content []byte ) ( err error ) {
 	if err = os.WriteFile( to + ".new" , content , 0o700 ); err != nil { return }
 	for range 25 {
 		if err = os.Rename( to + ".new" , to ); err == nil { return }

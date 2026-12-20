@@ -351,7 +351,7 @@
         "type": "object"
       },
       "ClientEnrollment": {
-        "description": "A laptop client download that has not signed in yet. Its token works once, until it expires.",
+        "description": "A laptop client being set up that has not signed in yet. It works once, with its PIN, until it expires.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -361,17 +361,22 @@
             "format": "date-time",
             "type": "string"
           },
+          "fetched": {
+            "description": "Whether the command fetched the program yet.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
           "os": {
-            "description": "Which computer the download was for: windows, macos-arm64, macos-intel or linux.",
+            "description": "Which computer it is for: windows, macos-arm64, macos-intel or linux.",
             "type": "string"
           }
         },
         "required": [
           "created_at",
           "expires_at",
+          "fetched",
           "id",
           "os"
         ],
@@ -8943,65 +8948,9 @@
       },
       "x-feature": "closet"
     },
-    "/api/client/download": {
-      "get": {
-        "description": "A zip for one kind of computer (os: windows, macos-arm64, macos-intel or linux) with a folder Masters Closet holding the program, an installer to open, and client.json: this closet's address and a token that works once, for 7 days, and signs the program in as you. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
-        "operationId": "get_api_client_download",
-        "parameters": [
-          {
-            "description": "Which computer: windows, macos-arm64, macos-intel or linux.",
-            "in": "query",
-            "name": "os",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/zip": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "404": {
-            "$ref": "#/components/responses/E404"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ],
-        "summary": "Download the laptop client",
-        "tags": [
-          "Account"
-        ]
-      },
-      "x-feature": "closet"
-    },
     "/api/client/enroll": {
       "post": {
-        "description": "Spends the one-time token from the download's client.json and answers with a session cookie for the account that downloaded it, named Laptop client (name) on its devices list. 403 client_enroll_invalid for every way the token can fail.",
+        "description": "Spends the token written into the fetched program, with its PIN, and answers with a session cookie for the account that set it up, named Laptop client (name) on its devices list. 403 client_enroll_pin_wrong: a wrong PIN, with tries_left; the last wrong one spends the token. 403 client_enroll_invalid for every other way it can fail.",
         "operationId": "post_api_client_enroll",
         "requestBody": {
           "content": {
@@ -9013,8 +8962,12 @@
                     "description": "The computer's name, shown on your devices list. Cut to 60 characters.",
                     "type": "string"
                   },
+                  "pin": {
+                    "description": "The 4 digits the Account screen showed.",
+                    "type": "string"
+                  },
                   "token": {
-                    "description": "The enroll value from client.json.",
+                    "description": "The token written into the fetched program.",
                     "type": "string"
                   }
                 },
@@ -9057,7 +9010,7 @@
           }
         },
         "security": [],
-        "summary": "Sign a downloaded laptop client in",
+        "summary": "Sign a laptop client in",
         "tags": [
           "Sign-in"
         ]
@@ -9073,7 +9026,7 @@
                 "schema": {
                   "properties": {
                     "enrollments": {
-                      "description": "Downloads that have not signed in yet and have not expired, newest first.",
+                      "description": "Laptops being set up that have not signed in yet and have not expired, newest first.",
                       "items": {
                         "$ref": "#/components/schemas/ClientEnrollment"
                       },
@@ -9110,7 +9063,7 @@
             "sessionCookie": []
           }
         ],
-        "summary": "Your laptop client downloads not yet signed in",
+        "summary": "Your laptop clients not yet signed in",
         "tags": [
           "Account"
         ]
@@ -9119,7 +9072,7 @@
     },
     "/api/client/enrollments/{enrollment_id}": {
       "delete": {
-        "description": "The token in that download stops working. A client that already signed in stays signed in: sign it out from your devices.",
+        "description": "Its link and its token stop working. A client that already signed in stays signed in: sign it out from your devices.",
         "operationId": "delete_api_client_enrollments_enrollment_id",
         "parameters": [
           {
@@ -9194,7 +9147,154 @@
             "sessionCookie": []
           }
         ],
-        "summary": "Cancel a laptop client download",
+        "summary": "Cancel a laptop client being set up",
+        "tags": [
+          "Account"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/client/get/{link}": {
+      "get": {
+        "description": "The program the link from POST /api/client/link was made for, carrying this closet's address and a token that signs it in with the PIN. Works once, within an hour. 403 client_enroll_invalid for every way the link can fail.",
+        "operationId": "get_api_client_get_link",
+        "parameters": [
+          {
+            "description": "The link from POST /api/client/link.",
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "Fetch a laptop client",
+        "tags": [
+          "Sign-in"
+        ]
+      }
+    },
+    "/api/client/link": {
+      "post": {
+        "description": "Answers a link that fetches the program for one kind of computer (os: windows, macos-arm64, macos-intel or linux) once, within an hour, and a 4-digit PIN. The copy fetched carries this closet's address and a token; installed, it signs in as you once the PIN is typed in the browser on that laptop, within 7 days. 5 wrong PINs spend it. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+        "operationId": "post_api_client_link",
+        "parameters": [
+          {
+            "description": "Which computer: windows, macos-arm64, macos-intel or linux.",
+            "in": "query",
+            "name": "os",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "expires_at": {
+                      "description": "When the PIN stops working, if the laptop has not signed in by then.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "os": {
+                      "description": "Which computer the program is for.",
+                      "type": "string"
+                    },
+                    "pin": {
+                      "description": "The 4 digits to type in the browser on that laptop once it is installed.",
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "Where the command fetches the program from, once, within an hour.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "expires_at",
+                    "os",
+                    "pin",
+                    "url"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set up a laptop client",
         "tags": [
           "Account"
         ]

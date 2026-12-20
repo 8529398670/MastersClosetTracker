@@ -150,6 +150,9 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 	switch {
 	case method == fiber.MethodPost && signInPaths[ normalised ]:
 		budget = budgetSignIn
+	// A laptop client's link, which a terminal fetches once.
+	case strings.HasPrefix( normalised , "/api/client/get/" ):
+		budget = budgetSignIn
 	// Replacing the closet key sends every record again.
 	case strings.HasPrefix( normalised , "/api/closet/" ) || strings.HasPrefix( normalised , "/api/admin/closet/" ):
 		budget = budgetCloset

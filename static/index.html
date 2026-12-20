@@ -263,15 +263,11 @@
               <p id="closet-problem" class="alert alert-warning" role="alert" hidden></p>
 
               <form id="closet-unlock-form" autocomplete="off" hidden>
-                <div class="mb-3">
-                  <label for="closet-pin" class="form-label" data-i18n="closet.pin_label"></label>
-                  <input id="closet-pin" class="form-control form-control-lg closet-pin" type="text" data-secret inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                <div class="closet-unlock-row">
+                  <input id="closet-pin" class="form-control form-control-lg closet-pin" type="text" data-secret inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required data-i18n-attr="aria-label:closet.pin_label" />
+                  <button type="submit" class="btn btn-primary btn-lg" data-i18n="closet.unlock"></button>
+                  <button id="closet-repin" type="button" class="btn btn-outline-secondary btn-lg" data-i18n="closet.repin" hidden></button>
                 </div>
-                <div class="row-actions">
-                  <button type="submit" class="btn btn-primary" data-i18n="closet.unlock"></button>
-                  <button id="closet-repin" type="button" class="btn btn-outline-secondary" data-i18n="closet.repin" hidden></button>
-                </div>
-                <p class="form-text mb-0 mt-3" data-i18n="closet.forgot_pin"></p>
               </form>
 
               <form id="closet-pin-form" autocomplete="off" hidden>
@@ -765,9 +761,18 @@
               <h3 class="card-title" data-i18n="account.client_heading"></h3>
               <p class="text-body-secondary" data-i18n="account.client_description"></p>
               <p id="client-here" class="small" data-i18n="account.client_here" hidden></p>
-              <a id="client-download" class="btn btn-primary" download></a>
-              <p class="small mt-3 mb-1"><span data-i18n="account.client_other"></span> <span id="client-others"></span></p>
-              <p class="small text-body-secondary mb-0" data-i18n="account.client_warning"></p>
+              <div class="row-actions">
+                <select id="client-os" class="form-select w-auto" data-i18n-attr="aria-label:account.client_for"></select>
+                <button id="client-make" type="button" class="btn btn-primary" data-i18n="account.client_make"></button>
+              </div>
+              <div id="client-ready" class="mt-3" hidden>
+                <p id="client-run" class="mb-2"></p>
+                <pre id="client-command" class="client-command"></pre>
+                <button id="client-copy" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="ui.copy"></button>
+                <p class="mt-3 mb-1" data-i18n="account.client_pin_step"></p>
+                <p id="client-pin" class="client-pin-code"></p>
+                <p class="small text-body-secondary mb-0" data-i18n="account.client_once"></p>
+              </div>
             </div>
           </section>
 

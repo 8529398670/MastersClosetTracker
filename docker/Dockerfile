@@ -47,8 +47,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build -tags container -trimpath \
       -o /out/server .
 
 # The laptop client (cmd/client), for each kind of laptop, with the same
-# version as the server: Account offers them for download, and an installed
-# client updates itself when the server's version changes
+# version as the server: Account hands each out with this closet written into
+# it (server/clientstamp), and an installed client updates itself when the
+# server's version changes
 # (server/routes/client.go). No console window on Windows.
 RUN for TARGET in windows/amd64 darwin/arm64 darwin/amd64 linux/amd64; do \
       SYSTEM="${TARGET%%/*}"; ARCH="${TARGET##*/}"; NAME="closet-${SYSTEM}-${ARCH}"; FLAGS="-s -w -X main.version=${VERSION}"; \

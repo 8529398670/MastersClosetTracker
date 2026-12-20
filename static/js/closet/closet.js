@@ -77,6 +77,13 @@ const Closet = {
       if ( this.ready ) ClosetScreens.open();
     } );
     Dom.onSubmit( Dom.get( "closet-unlock-form" ) , ( event ) => this.onUnlock( event ) );
+    // The fourth digit unlocks by itself; Enter and the button still do.
+    Dom.get( "closet-pin" ).addEventListener( "input" , ( event ) => {
+      const input = event.target;
+      const digits = input.value.replace( /[^0-9]/g , "" ).slice( 0 , 4 );
+      if ( digits !== input.value ) input.value = digits;
+      if ( digits.length === 4 ) Dom.get( "closet-unlock-form" ).requestSubmit();
+    } );
     Dom.onSubmit( Dom.get( "closet-pin-form" ) , ( event ) => this.onNewPin( event ) );
     Dom.onSubmit( Dom.get( "closet-paste-form" ) , ( event ) => this.onPaste( event ) );
     Dom.onSubmit( Dom.get( "closet-made" ) , ( event ) => this.onMade( event ) );
@@ -179,7 +186,18 @@ const Closet = {
     event.preventDefault();
     const input = Dom.get( "closet-pin" );
     const pin = input.value;
+    if ( this.unlocking || !ClosetVault.validPin( pin ) ) return;
+    this.unlocking = true;
     input.value = "";
+    try {
+      await this.unlock( input , pin );
+    } finally {
+      this.unlocking = false;
+    }
+  },
+
+  // A wrong PIN is said in a toast, so the card keeps its size.
+  async unlock( input , pin ) {
     await this.drawn();
     let token;
     try {
@@ -190,7 +208,7 @@ const Closet = {
         await this.erased();
         return;
       }
-      this.problem( error.code === "pin_wrong" ? I18n.get( "closet.pin_wrong" ).replace( "{left}" , error.left ) : Dom.worded( error ) );
+      Dom.toast( error.code === "pin_wrong" ? I18n.get( "closet.pin_wrong" ).replace( "{left}" , error.left ) : Dom.worded( error ) , "error" );
       input.focus();
       return;
     }
@@ -550,6 +568,8 @@ const Closet = {
     Dom.show( Dom.get( "closet-not-ready" ) , Boolean( missing ) );
     Dom.show( Dom.get( "closet-setup-link" ) , App.isAdmin( this.me ) );
     Dom.text( Dom.get( "closet-gate-heading" ) , I18n.get( "closet.heading_" + ( missing ? "not_ready" : this.state ) ) );
+    // Locked, the card is the PIN field and Unlock alone.
+    Dom.show( Dom.get( "closet-gate-heading" ) , this.state !== "locked" || Boolean( missing ) );
     this.problem( this.notice ? I18n.get( this.notice ) : "" );
     if ( !open ) {
       const input = { locked: "closet-pin" , new_pin: "closet-new-pin-one" }[ this.state ];

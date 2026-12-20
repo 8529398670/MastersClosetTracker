@@ -66,9 +66,9 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/bulk/account/sessions/revoke`](#post-apibulkaccountsessionsrevoke) | Sign out one of your devices, for many at once | browser session or API key, anyone signed in |
 | GET | [`/api/changes`](#get-apichanges) | Hear when what a page shows has changed | browser session only, anyone signed in |
 | GET | [`/api/client/binary`](#get-apiclientbinary) | The laptop client's program | browser session only, anyone signed in |
-| GET | [`/api/client/download`](#get-apiclientdownload) | Download the laptop client | browser session only, anyone signed in |
-| GET | [`/api/client/enrollments`](#get-apiclientenrollments) | Your laptop client downloads not yet signed in | browser session only, anyone signed in |
-| DELETE | [`/api/client/enrollments/{enrollment_id}`](#delete-apiclientenrollmentsenrollment_id) | Cancel a laptop client download | browser session only, anyone signed in |
+| GET | [`/api/client/enrollments`](#get-apiclientenrollments) | Your laptop clients not yet signed in | browser session only, anyone signed in |
+| DELETE | [`/api/client/enrollments/{enrollment_id}`](#delete-apiclientenrollmentsenrollment_id) | Cancel a laptop client being set up | browser session only, anyone signed in |
+| POST | [`/api/client/link`](#post-apiclientlink) | Set up a laptop client | browser session only, anyone signed in |
 | GET | [`/api/language`](#get-apilanguage) | The UI's text | anyone |
 | POST | [`/api/logout`](#post-apilogout) | Sign out | browser session or API key, anyone signed in |
 | POST | [`/api/logs/events`](#post-apilogsevents) | Record what happened on the page | browser session or API key, anyone signed in |
@@ -580,30 +580,9 @@ The raw program for one os, for a client that is signed in to replace itself. 40
 
 Raw bytes, as `application/octet-stream`.
 
-### GET /api/client/download
-
-Download the laptop client
-
-A zip for one kind of computer (os: windows, macos-arm64, macos-intel or linux) with a folder Masters Closet holding the program, an installer to open, and client.json: this closet's address and a token that works once, for 7 days, and signs the program in as you. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.
-
-|  |  |
-|---|---|
-| Who may call | browser session only, anyone signed in |
-| Errors | 400, 401, 403, 404, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `os` | query | string | no |  | Which computer: windows, macos-arm64, macos-intel or linux. |
-
-**Reply 200**: Success
-
-Text, as `application/zip`.
-
 ### GET /api/client/enrollments
 
-Your laptop client downloads not yet signed in
+Your laptop clients not yet signed in
 
 |  |  |
 |---|---|
@@ -614,13 +593,13 @@ Your laptop client downloads not yet signed in
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `enrollments` | array of [`ClientEnrollment`](#clientenrollment) | yes |  | Downloads that have not signed in yet and have not expired, newest first. |
+| `enrollments` | array of [`ClientEnrollment`](#clientenrollment) | yes |  | Laptops being set up that have not signed in yet and have not expired, newest first. |
 
 ### DELETE /api/client/enrollments/{enrollment_id}
 
-Cancel a laptop client download
+Cancel a laptop client being set up
 
-The token in that download stops working. A client that already signed in stays signed in: sign it out from your devices.
+Its link and its token stop working. A client that already signed in stays signed in: sign it out from your devices.
 
 |  |  |
 |---|---|
@@ -644,6 +623,38 @@ The token in that download stops working. A client that already signed in stays 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
+
+### POST /api/client/link
+
+Set up a laptop client
+
+Answers a link that fetches the program for one kind of computer (os: windows, macos-arm64, macos-intel or linux) once, within an hour, and a 4-digit PIN. The copy fetched carries this closet's address and a token; installed, it signs in as you once the PIN is typed in the browser on that laptop, within 7 days. 5 wrong PINs spend it. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `os` | query | string | no |  | Which computer: windows, macos-arm64, macos-intel or linux. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) | yes |  | When the PIN stops working, if the laptop has not signed in by then. |
+| `os` | string | yes |  | Which computer the program is for. |
+| `pin` | string | yes |  | The 4 digits to type in the browser on that laptop once it is installed. |
+| `url` | string | yes |  | Where the command fetches the program from, once, within an hour. |
 
 ### GET /api/language
 
@@ -751,7 +762,8 @@ People with an active account, a page at a time: id and display name.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
-| POST | [`/api/client/enroll`](#post-apiclientenroll) | Sign a downloaded laptop client in | anyone |
+| POST | [`/api/client/enroll`](#post-apiclientenroll) | Sign a laptop client in | anyone |
+| GET | [`/api/client/get/{link}`](#get-apiclientgetlink) | Fetch a laptop client | anyone |
 | GET | [`/api/client/version`](#get-apiclientversion) | The laptop client's current version | anyone |
 | POST | [`/api/login`](#post-apilogin) | Redeem a login link | anyone |
 | POST | [`/api/login/two-factor`](#post-apilogintwo-factor) | Finish a sign-in with a code | anyone |
@@ -759,9 +771,9 @@ People with an active account, a page at a time: id and display name.
 
 ### POST /api/client/enroll
 
-Sign a downloaded laptop client in
+Sign a laptop client in
 
-Spends the one-time token from the download's client.json and answers with a session cookie for the account that downloaded it, named Laptop client (name) on its devices list. 403 client_enroll_invalid for every way the token can fail.
+Spends the token written into the fetched program, with its PIN, and answers with a session cookie for the account that set it up, named Laptop client (name) on its devices list. 403 client_enroll_pin_wrong: a wrong PIN, with tries_left; the last wrong one spends the token. 403 client_enroll_invalid for every other way it can fail.
 
 |  |  |
 |---|---|
@@ -773,13 +785,35 @@ Spends the one-time token from the download's client.json and answers with a ses
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `name` | string | no |  | The computer's name, shown on your devices list. Cut to 60 characters. |
-| `token` | string | no |  | The enroll value from client.json. |
+| `pin` | string | no |  | The 4 digits the Account screen showed. |
+| `token` | string | no |  | The token written into the fetched program. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
+
+### GET /api/client/get/{link}
+
+Fetch a laptop client
+
+The program the link from POST /api/client/link was made for, carrying this closet's address and a token that signs it in with the PIN. Works once, within an hour. 403 client_enroll_invalid for every way the link can fail.
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 400, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `link` | path | string | yes | 1 to 200 characters | The link from POST /api/client/link. |
+
+**Reply 200**: Success
+
+Raw bytes, as `application/octet-stream`.
 
 ### GET /api/client/version
 
@@ -3987,8 +4021,9 @@ The shapes the routes above refer to by name.
 |---|---|---|---|---|
 | `created_at` | string (date-time) | yes |  |  |
 | `expires_at` | string (date-time) | yes |  |  |
+| `fetched` | boolean | yes |  | Whether the command fetched the program yet. |
 | `id` | string | yes |  |  |
-| `os` | string | yes |  | Which computer the download was for: windows, macos-arm64, macos-intel or linux. |
+| `os` | string | yes |  | Which computer it is for: windows, macos-arm64, macos-intel or linux. |
 
 ### ClosetCollection
 

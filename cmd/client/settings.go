@@ -22,6 +22,9 @@ type settings struct {
 	Secret string `json:"secret"`
 	// Browsers are the hashes of the cookies of the browsers let in.
 	Browsers []string `json:"browsers,omitempty"`
+	// Enroll is the token its copy carried, until the PIN signs it in
+	// (pin.go). It signs nothing in alone.
+	Enroll string `json:"enroll,omitempty"`
 }
 
 // maxBrowsers is how many let-in browsers are remembered: the oldest goes.
