@@ -87,7 +87,7 @@ The server's database (`app.db`) has four collections:
 - A record deleted elsewhere is not brought back by an old edit. The Sync panel shows the edit that was dropped.
 - `410 sync_expired`, or a changed feed id after a server restore, triggers a full re-download that keeps the outbox.
 - If the session has expired when wifi returns, the outbox waits and the user is asked to sign in again.
-- The top bar shows online or offline, the number waiting, the last sync, and Lock.
+- The top bar has Lock. Its sync status, and the Sync link in the sidebar, appear only when something needs a look: offline or no server, a problem, changes waiting, conflicts, or records that did not open. The Sync screen stays at `/sync`. A dropped live stream makes the page try the server at once, so a server that went away shows as offline.
 
 ### Accepted limits
 
@@ -257,12 +257,12 @@ A small container of its own, from this repository (`site/`, `docker/site/Docker
 - A family's current info reaches their phone only through "Send to phone" on the laptop: a code that whoever scans it can read, on the screen for a minute and never printed. It also sets up a new phone.
 - After scanning only a ticket, "Edit my info" starts empty, and empty means no change. The phone remembers what was typed on it and starts from that the next time.
 - The QR code on a ticket has the family's info too, sealed so that only an unlocked closet can open it, like the phone's codes. The website and the phone cannot. The phone keeps it and shows it with the barcode. The desk reads only the barcode from it, and never takes the rest for a change. Beside it, readable, is the random number of the change the desk answered last, so the phone knows that it is done. Admins choose how much a ticket has (`ticket.phone_info`): all, minimal (name, family size, and the members with ages; the default), or nothing. A family that wants no name on its tickets gets none in that code. Guests' own tickets never have it.
-- The website key is made once on the Closet settings screen. Its private half is a sealed record. Its public half goes into `website.key` in `config.yaml`. Making a new one ends the codes already out, but not the barcodes.
+- The owner makes the website key on the server: `docker/website-key.sh` (`config website-key`). It writes the public half into `website.key` in `config.yaml` and prints the private half once. An admin pastes that into Closet settings, which checks that the two are one pair and keeps it as a sealed record. The server never keeps the private half. A new key (`--replace`) ends the codes already out, but not the barcodes.
 - The codes are protobuf, deflated when that is smaller, then encrypted (`phone_code.js`).
 
 **Accepted limits:** anyone who scans the laptop's screen during "Send to phone" can read that family's info. Safari can erase what a phone remembers for the form after seven days without a visit; the QR code stays. Anyone who knows a barcode can make a change code, which is why a volunteer accepts it. The website's server briefly gets the barcode and the encrypted codes, to give them back as cookies that outlast Safari's seven days.
 
-**To turn the form on:** make the website key, put it in `website.key` in `config.yaml`, and run `docker/run_site.sh`. Then try a phone and the scanner. Laptops need the new print helper before the website key is made.
+**To turn the form on:** run `docker/website-key.sh` on the server, paste the private half it prints into Closet settings on an unlocked laptop, and run `docker/run_site.sh`. Then try a phone and the scanner.
 
 **Done when:** a family's change goes from their own phone through the desk's scanner into the closet.
 

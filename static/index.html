@@ -50,7 +50,7 @@
              sidebar, not up here. -->
         <!-- How the closet stands, and Lock. See closet/closet.js. -->
         <div id="closet-bar" class="d-flex align-items-center gap-2" data-no-track hidden>
-          <a id="closet-bar-link" href="/sync" class="btn btn-sm btn-outline-secondary" role="status">
+          <a id="closet-bar-link" href="/sync" class="btn btn-sm btn-outline-secondary" role="status" hidden>
             <i id="closet-standing-icon" class="bi bi-lock" aria-hidden="true"></i>
             <span id="closet-standing" class="closet-wide"></span>
             <span id="closet-waiting" class="badge text-bg-warning" hidden></span>
@@ -89,7 +89,7 @@
           <a class="nav-link" href="/import" data-nav="import"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
           <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
           <a class="nav-link" href="/closet-settings" data-nav="closet-settings"><i class="bi bi-bag-heart" aria-hidden="true"></i><span data-i18n="nav.closet_settings"></span></a>
-          <a class="nav-link" href="/sync" data-nav="sync"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span data-i18n="nav.sync"></span></a>
+          <a class="nav-link" href="/sync" data-nav="sync" data-attention hidden><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span data-i18n="nav.sync"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
@@ -620,11 +620,12 @@
             <div class="card-body">
               <h3 class="card-title" data-i18n="closet.website_key_heading"></h3>
               <p class="text-body-secondary" data-i18n="closet.website_key_body"></p>
-              <div id="website-key-part" class="mb-3" hidden>
-                <code id="website-key-value" class="closet-code"></code>
-                <button id="website-key-copy" type="button" class="btn btn-sm btn-outline-secondary ms-2" data-i18n="ui.copy"></button>
-              </div>
-              <button id="website-key-make" type="button" class="btn btn-outline-secondary" data-write></button>
+              <p id="website-key-state" role="status"></p>
+              <form id="website-key-form" class="mb-0" hidden>
+                <label class="form-label" for="website-key-private" data-i18n="closet.website_key_paste"></label>
+                <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
+                <button type="submit" class="btn btn-primary" data-i18n="closet.website_key_save" data-write></button>
+              </form>
             </div>
           </section>
         </section>

@@ -26,7 +26,9 @@ const Nav = {
 
   init() {
     Dom.all( "[data-nav]" ).forEach( ( link ) => {
-      Dom.show( link , this.available( link.getAttribute( "data-nav" ) ) );
+      // data-attention: shown by its own screen's code, only when needed
+      // (the Sync link, closet.js).
+      Dom.show( link , this.available( link.getAttribute( "data-nav" ) ) && !link.hasAttribute( "data-attention" ) );
       link.addEventListener( "click" , () => this.closeSidebar() );
     } );
     // A group heading with nothing left under it goes too.

@@ -142,7 +142,9 @@ async function phones( ann , bob ) {
   const before = bob.desk.settings().values;
   const signed = { sheet: PhoneCode.sheet( { identity: { first_name: "Phona" , last_name: "Sample" , address: { city: "Dayton" } } , phone_number: "937-555-0142" , language: "es" , family_size: 2 , family_members: [ { age: 9 , sex: "female" } ] } ) , edit: "000000000001" , sign_up: "0000000000aa" };
   check( "no website key yet" , ann.desk.websiteKey === null && ( await refused( ann.desk.readCode( "MC2-ABCD" ) ) ) === "closet_no_website_key" );
-  await bob.desk.makeWebsiteKey();
+  const pair = await PhoneCode.makeKey() , stranger = await PhoneCode.makeKey();
+  check( "a website key that is not a pair is refused" , ( await refused( bob.desk.setWebsiteKey( stranger.private , pair.public ) ) ) === "closet_website_key_wrong" && bob.desk.websiteKey === null );
+  await bob.desk.setWebsiteKey( pair.private , pair.public );
   await bob.desk.saveSettings( { "ticket.public_url": "https://example.org" , max_family_size: "4" } );
   await meet();
   check( "the key reaches everyone" , ann.desk.websiteKey && ann.desk.websiteKey.private === bob.desk.websiteKey.private );

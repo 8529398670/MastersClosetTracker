@@ -351,6 +351,9 @@ type Config struct {
 	// so with APIKeysEnabled off it is not registered either -- nothing could
 	// authenticate to it.
 	MCPEnabled bool
+
+	// WebsiteKey is website.key: the public half of the website key, or "".
+	WebsiteKey string
 	// MetricsEnabled decides whether GET /metrics answers. Like /mcp it takes
 	// keys only, so it also needs APIKeysEnabled.
 	MetricsEnabled bool
@@ -785,7 +788,7 @@ func ( file *File ) Validate() ( err error ) {
 	check( website.PublishedPort >= 1 && website.PublishedPort <= 65535 && website.PublishedPort != docker.HostPort , "website.published_port must be 1-65535 and not docker.host_port, got %d" , website.PublishedPort )
 	check( validHTTPS( website.Calendar ) , "website.calendar %q must be empty or an https address" , website.Calendar )
 	check( validHTTPS( website.ICal ) , "website.ical %q must be empty or an https address" , website.ICal )
-	check( website.Key == "" || websiteKeyPattern.MatchString( website.Key ) , "website.key is not a whole website key" )
+	check( website.Key == "" || ValidWebsiteKey( website.Key ) , "website.key is not a whole website key: make one with config website-key" )
 
 	build := file.Build
 	check( binaryPattern.MatchString( build.BinaryName ) , "build.binary_name %q must be a plain file name" , build.BinaryName )
@@ -1150,6 +1153,7 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 		InviteLinksEnabled: file.Auth.InviteLinks,
 		APIKeyTTL:      seconds( file.Auth.APIKeyTTLSeconds ),
 		MCPEnabled:     file.Server.MCP,
+		WebsiteKey:     file.Website.Key,
 		Maintenance:    file.Server.Maintenance,
 		Announcement:   file.Server.Announcement,
 		LiveReload:     file.Server.LiveReload,

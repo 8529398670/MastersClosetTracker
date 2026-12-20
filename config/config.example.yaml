@@ -1,5 +1,4 @@
-wrote config/config.example.yaml (no secret key -- safe to commit)
-==========
+# ===========================================================================
 # config.example.yaml -- every setting with its default. Safe to commit: no
 # setting is a secret. config.yaml itself is gitignored, so a fresh clone
 # starts from this file.
@@ -365,8 +364,10 @@ website:
   calendar: ""
   ical: ""
 
-  # The website key, as the Closet settings screen shows it. Not a secret.
-  # Empty leaves out the form for signing up and changing details.
+  # [live] The public half of the website key. Not a secret. Make it with
+  # `config website-key` (docker/website-key.sh), which writes it here and
+  # prints the private half once, for Closet settings. Empty leaves out the
+  # form for signing up and changing details.
   key: ""
 
 # [scripts] Read by scripts/build.sh.

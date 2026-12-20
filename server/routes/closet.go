@@ -407,6 +407,7 @@ type closetStatusReply struct {
 	Ready     bool       `json:"ready" jsonschema_description:"Whether the closet has been set up."`
 	KeyID     string     `json:"key_id" jsonschema_description:"Which closet key is in use. It says nothing about the key itself."`
 	KeySince  *time.Time `json:"key_since" jsonschema_description:"When that key was made, or null."`
+	WebsiteKey string    `json:"website_key" jsonschema_description:"The public half of the website key from config.yaml, or empty. Not a secret."`
 }
 
 // @route("GET /api/closet/status", summary="Whether the closet is set up",
@@ -414,9 +415,10 @@ type closetStatusReply struct {
 // )
 func ( handlers *Handlers ) closetStatus( c fiber.Ctx , in *apidoc.None ) ( reply *closetStatusReply , err error ) {
 	state , err := models.GetClosetState( handlers.store( c ) )
-	if errors.Is( err , models.ErrClosetNotSetUp ) { return &closetStatusReply{} , nil }
+	website := handlers.cfg().WebsiteKey
+	if errors.Is( err , models.ErrClosetNotSetUp ) { return &closetStatusReply{ WebsiteKey: website } , nil }
 	if err != nil { return }
-	reply = &closetStatusReply{ Ready: true , KeyID: state.KeyID , KeySince: &state.At }
+	reply = &closetStatusReply{ Ready: true , KeyID: state.KeyID , KeySince: &state.At , WebsiteKey: website }
 	return
 }
 

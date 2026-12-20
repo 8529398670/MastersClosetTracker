@@ -262,9 +262,11 @@ const PhoneCode = {
 
   CURVE: { name: "ECDH" , namedCurve: "P-256" },
 
-  // A new pair: { public , private }. The website's pages have the public half,
-  // which anyone may know. It seals what only the private half opens, and the
-  // closet keeps that with its records.
+  // A new pair: { public , private }, for the checks in scripts/. The
+  // closet's own comes from `config website-key` on the server, which writes
+  // the public half to config.yaml and prints the private half once. The
+  // website's pages have the public half, which anyone may know. It seals what
+  // only the private half opens, and the closet keeps that with its records.
   async makeKey() {
     const pair = await crypto.subtle.generateKey( this.CURVE , true , [ "deriveBits" ] );
     return {

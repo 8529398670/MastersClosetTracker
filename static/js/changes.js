@@ -54,17 +54,19 @@ const Changes = {
     this.soon();
   },
 
-  // watch( topic , { refresh , screen , hold } ): call refresh() when topic
-  // changes. screen is the data-view name the watcher lives on, if any: it is
-  // refreshed only while that screen is showing. hold(), if given, returns
-  // true while a refresh would get in the way. refresh may return a promise.
-  // Returns a function that stops watching.
+  // watch( topic , { refresh , screen , hold , lost } ): call refresh() when
+  // topic changes. screen is the data-view name the watcher lives on, if any:
+  // it is refreshed only while that screen is showing. hold(), if given,
+  // returns true while a refresh would get in the way. refresh may return a
+  // promise. lost(), if given, is called when the stream drops: the server
+  // may be gone. Returns a function that stops watching.
   watch( topic , options ) {
     const watcher = {
       topic: topic,
       refresh: options.refresh,
       screen: options.screen || null,
       hold: options.hold || null,
+      lost: options.lost || null,
       due: false,
       busy: false,
       last: 0,
@@ -114,6 +116,7 @@ const Changes = {
     // CLOSED is the server saying no: try again later.
     source.addEventListener( "error" , () => {
       this.connected = false;
+      this.watchers.forEach( ( watcher ) => watcher.lost && watcher.lost() );
       if ( source.readyState !== EventSource.CLOSED ) return;
       this.close();
       this.retryTimer = window.setTimeout( () => {

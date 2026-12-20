@@ -35,6 +35,10 @@ Usage:
                                      defaults.yaml, config.example.yaml and
                                      .skill-origin.yaml. random picks a free
                                      one in 20000-39999
+  website-key [-file path] [-replace]
+                                     make the website key: writes its public
+                                     half to website.key and prints the
+                                     private half once, for Closet settings
   shell [-file path] [-format sh|bat] server|docker|website|build
                                      print one section as assignments for the
                                      scripts to read: sh (quoted, for eval) or
@@ -87,6 +91,8 @@ func RunCommand( arguments []string ) ( err error ) {
 		err = commandPort( rest )
 	case "shell":
 		err = commandShell( rest )
+	case "website-key":
+		err = commandWebsiteKey( rest )
 	default:
 		CommandUsage()
 		err = fmt.Errorf( "unknown config command %q" , command )

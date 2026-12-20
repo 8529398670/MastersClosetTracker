@@ -238,6 +238,9 @@ const Closet = {
     store.sync.on( "change" , () => this.refreshSoon() );
     store.sync.on( "status" , ( status ) => {
       const before = this.replacedHere();
+      // The stream dropped while all was quiet: try the server now, so an
+      // unreachable one shows as offline instead of synced.
+      if ( this.settled && this.settled.live && !status.live && status.state === "idle" ) store.sync.sync();
       this.settled = status;
       if ( this.replacedHere() && !before ) App.showError( I18n.get( "errors.closet_key_replaced" ) );
       this.paintStatus();
@@ -554,6 +557,13 @@ const Closet = {
     Dom.text( Dom.get( "sync-reason" ) , reason );
     Dom.show( Dom.get( "sync-reason" ) , reason !== "" );
     Dom.show( Dom.get( "sync-new-key" ) , this.replacedHere() );
+    // The Sync link and the bar's status are there only when something needs
+    // a look: no server, a problem, changes not sent yet, conflicts to read,
+    // or records that did not open. Its screen stays at /sync either way.
+    const attention = this.state === "open" && ( standing === "offline" || standing === "problem" || waiting > 0
+      || this.noteCount > 0 || ( this.desk && this.desk.broken > 0 ) || this.replacedHere() );
+    Dom.show( Dom.get( "closet-bar-link" ) , attention );
+    Dom.show( document.querySelector( '#sidebar-nav [data-nav="sync"]' ) , attention || Nav.current() === "sync" );
   },
 
   reason( code ) {
@@ -615,6 +625,8 @@ const Closet = {
     Dom.swap( Dom.get( "sync-waiting" ) , ...waiting.slice( 0 , 100 ).map( ( entry ) => this.waitingRow( entry ) ) );
     Dom.show( Dom.get( "sync-conflicts-empty" ) , !notes.length );
     Dom.swap( Dom.get( "sync-conflicts" ) , ...notes.reverse().map( ( note ) => this.noteRow( note ) ) );
+    this.noteCount = notes.length;
+    this.paintStatus();
     this.paintStay();
   },
 

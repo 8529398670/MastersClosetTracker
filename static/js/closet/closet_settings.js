@@ -7,8 +7,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   init() {
     Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
     Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
-    Dom.onPress( Dom.get( "website-key-make" ) , () => this.makeKey() );
-    Dom.get( "website-key-copy" ).addEventListener( "click" , () => Dom.copy( Dom.get( "website-key-value" ) ) );
+    Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
   },
 
   open() {
@@ -28,21 +27,33 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   // ---- the website key (phone_code.js) --------------------------------------
 
-  // Its public half, to copy into website.key in config.yaml.
-  paintKey() {
-    const key = ClosetScreens.desk.websiteKey;
+  // Whether the closet's key is the pair of the public half in config.yaml,
+  // which only the server knows. Offline, it says what it can.
+  async paintKey() {
+    const { desk } = ClosetScreens , key = desk.websiteKey;
     Dom.show( Dom.get( "website-key-card" ) , ClosetScreens.admin );
-    Dom.text( Dom.get( "website-key-value" ) , key ? key.public : "" );
-    Dom.show( Dom.get( "website-key-part" ) , key !== null );
-    Dom.text( Dom.get( "website-key-make" ) , ClosetScreens.text( key ? "website_key_replace" : "website_key_make" ) );
+    if ( !ClosetScreens.admin ) return;
+    const status = await Api.closetStatus().catch( () => null );
+    if ( ClosetScreens.desk !== desk ) return;
+    const config = status ? status.website_key || "" : null;
+    const state = config === null ? ( key ? "website_key_unchecked" : "website_key_needed" )
+      : config === "" ? ( key ? "website_key_orphan" : "website_key_none" )
+      : !key ? "website_key_needed"
+      : key.public === config ? "website_key_ok" : "website_key_differs";
+    this.configKey = config;
+    Dom.text( Dom.get( "website-key-state" ) , ClosetScreens.text( state ) );
+    Dom.show( Dom.get( "website-key-form" ) , config !== null && config !== "" && ( !key || key.public !== config ) );
   },
 
-  async makeKey() {
-    const { desk } = ClosetScreens;
+  async saveKey( event ) {
+    event.preventDefault();
+    const { desk } = ClosetScreens , field = Dom.get( "website-key-private" );
+    if ( !this.configKey ) return;
     if ( desk.websiteKey && !await Dom.confirm( ClosetScreens.text( "website_key_confirm" ) ) ) return;
-    if ( ClosetScreens.desk !== desk || !await ClosetScreens.save( "" , () => desk.makeWebsiteKey() ) || ClosetScreens.desk !== desk ) return;
-    this.paintKey();
-    Dom.toast( ClosetScreens.text( "website_key_made" ) , "ok" );
+    if ( ClosetScreens.desk !== desk || !await ClosetScreens.save( "" , () => desk.setWebsiteKey( field.value , this.configKey ) ) || ClosetScreens.desk !== desk ) return;
+    field.value = "";
+    await this.paintKey();
+    Dom.toast( ClosetScreens.text( "website_key_saved" ) , "ok" );
   },
 
   // ---- the printer ----------------------------------------------------------

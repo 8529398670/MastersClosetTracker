@@ -37,10 +37,12 @@ class ClosetApi extends DocsApi {
     return super.once( method , path , body );
   }
 
+  // Ends when the app's stream drops, so DocsSync knows it is not live.
   stream( heard , stop ) {
     return new Promise( ( resolve ) => {
-      const end = Changes.watch( "closet" , { refresh: () => heard( {} ) } );
-      stop.addEventListener( "abort" , () => { end(); resolve(); } );
+      const done = () => { end(); resolve(); };
+      const end = Changes.watch( "closet" , { refresh: () => heard( {} ) , lost: done } );
+      stop.addEventListener( "abort" , done );
     } );
   }
 }

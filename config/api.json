@@ -9537,12 +9537,17 @@
                     "ready": {
                       "description": "Whether the closet has been set up.",
                       "type": "boolean"
+                    },
+                    "website_key": {
+                      "description": "The public half of the website key from config.yaml, or empty. Not a secret.",
+                      "type": "string"
                     }
                   },
                   "required": [
                     "key_id",
                     "key_since",
-                    "ready"
+                    "ready",
+                    "website_key"
                   ],
                   "type": "object"
                 }

@@ -3771,6 +3771,7 @@ Whether the closet is set up
 | `key_id` | string | yes |  | Which closet key is in use. It says nothing about the key itself. |
 | `key_since` | string (date-time) or null | yes |  | When that key was made, or null. |
 | `ready` | boolean | yes |  | Whether the closet has been set up. |
+| `website_key` | string | yes |  | The public half of the website key from config.yaml, or empty. Not a secret. |
 
 ## Schemas
 

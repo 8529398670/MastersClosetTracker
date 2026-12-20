@@ -17,7 +17,8 @@ class ClosetDesk {
     this.kept = kept || window.localStorage;
     this.index = new ClosetIndex( {} );
     this.broken = 0;
-    // The pair of PhoneCode.makeKey, or null before an admin made one.
+    // The website key's { public , private }, or null before an admin
+    // entered it (setWebsiteKey).
     this.websiteKey = null;
     this.reading = Promise.resolve();
     // Family id -> when it was last checked in here.
@@ -272,8 +273,18 @@ class ClosetDesk {
     return PhoneCode.sealTicket( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { minimal: much === "minimal" , edit: ClosetDesk.answered( family ) } );
   }
 
-  async makeWebsiteKey() {
-    const made = await PhoneCode.makeKey();
+  // Keeps the website key that `config website-key` made: private, the half
+  // it printed, and public, the half in config.yaml. Refused unless the two
+  // are one pair.
+  async setWebsiteKey( private_half , public_half ) {
+    const made = { public: public_half , private: ClosetText.trim( private_half ) };
+    if ( !PhoneCode.validKey( made.public ) || !/^[A-Za-z0-9_-]{43}$/.test( made.private ) ) throw ClosetRules.fail( "closet_website_key_wrong" );
+    try {
+      const probe = await PhoneCode.wrap( { sheet: {} , barcode: "probe" } , made.public , "masters-closet key check" );
+      await PhoneCode.unwrap( Uint8Array.from( probe ) , made , "masters-closet key check" );
+    } catch ( error ) {
+      throw ClosetRules.fail( "closet_website_key_wrong" );
+    }
     await this.store.change( "settings" , ClosetDesk.WEBSITE_KEY , () => ( { value: made } ) );
     await this.refresh();
   }
