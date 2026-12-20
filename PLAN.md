@@ -200,7 +200,7 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 - The old interface has its own `app.css` that reuses names like `.btn`, `.card` and `.row`. Convert the markup to the template's Bootstrap with the same layout, wording and flow. The maroon `#913C67` becomes the accent.
 - Text moves to `language.yaml`. Translated field labels and ticket languages are kept.
-- Keep the public calendar link and the phone-pass QR setting. The pre-signup format stays compatible with codes already saved on phones.
+- Keep the public calendar link. The phone-pass QR setting is now part of the ticket's style (phase 6). The pre-signup format stays compatible with codes already saved on phones.
 
 **Done when:** a volunteer can register, find and check in an invented family offline without help.
 
@@ -216,7 +216,8 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 - It listens only on `127.0.0.1`, accepts requests only from the closet's address, and checks both the `Origin` and `Host` headers.
 - The app's security policy allows `connect-src` to the helper's address and nothing else new.
 - If the helper is not running, the browser opens a 4x6 print page that it draws itself. The helper normally draws the ticket, and the server cannot because it cannot read the data.
-- A reprint uses the ticket saved with the visit, so it matches the original.
+- A reprint uses the ticket saved with the visit, so it has the same name, language and limits as the original.
+- Admins choose the ticket's style: one QR code under the name (the default), the barcode, or both. The QR code holds the family's barcode, inside the phone pass's link when there is a public website, so a scanner must read QR codes. They also choose the full name or only the last name; then a guest's own ticket says "Sample - Guest 1".
 - Chrome may ask once for local network permission. Use Chrome or Firefox, since Safari blocks this connection.
 
 **Done when:** a real 4x6 ticket prints from a Windows laptop offline, both with the helper and with the fallback page.

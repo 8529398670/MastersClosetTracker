@@ -23,7 +23,7 @@ const ClosetBarcodes = ClosetScreens.add( {
       ClosetScreens.stat( new Set( all.map( ( row ) => row.client_id ) ).size , ClosetScreens.text( "total_families" ) ),
       ClosetScreens.stat( shared , ClosetScreens.text( "total_shared" ) , shared ? "warn" : "" ) );
     const only = Dom.get( "barcodes-shared" ).checked;
-    const typed = ClosetText.fold( Dom.get( "barcodes-search" ).value.trim() );
+    const typed = ClosetText.fold( ClosetPass.typed( Dom.get( "barcodes-search" ).value ) );
     const rows = all.filter( ( row ) => ( !only || row.owners > 1 ) && ( !typed || ClosetText.fold( row.barcode ).includes( typed ) || ClosetText.fold( row.name ).includes( typed ) ) );
     const barcode = ( a , b ) => a.barcode.localeCompare( b.barcode ) , name = ( a , b ) => a.name.localeCompare( b.name );
     const order = Dom.get( "barcodes-order" ).value;

@@ -249,10 +249,12 @@ const ClosetCheckIn = ClosetScreens.add( {
     Dom.show( Dom.get( "check-in-panel" ) , true );
     this.paintFamily();
     this.countPeople();
-    const holder = Dom.get( "ticket-pass" );
-    Dom.get( "ticket-foot" ).classList.toggle( "closet-ticket-with-pass" , found.handoff_qr );
-    Dom.show( holder , found.handoff_qr );
-    if ( found.handoff_qr ) ClosetPass.draw( holder , this.pass( 96 ) );
+    const style = ClosetScreens.values[ "ticket.style" ] , holder = Dom.get( "ticket-pass" );
+    Dom.get( "ticket-foot" ).classList.toggle( "closet-ticket-with-pass" , style === "both" );
+    Dom.get( "ticket-foot" ).classList.toggle( "closet-ticket-with-qr" , style === "qr" );
+    Dom.show( Dom.get( "ticket-barcode" ) , style !== "qr" );
+    Dom.show( holder , style !== "barcode" );
+    if ( style !== "barcode" ) ClosetPass.draw( holder , { ...this.pass( 96 ) , ticket: style === "qr" } );
   },
 
   pass( size ) {

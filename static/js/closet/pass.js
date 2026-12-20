@@ -7,15 +7,28 @@ const ClosetPass = {
     return site && barcode ? site + "/#" + encodeURIComponent( barcode ) : "";
   },
 
+  // What a ticket's QR code holds: the link, or only the barcode without a
+  // website. The desk's scanner reads either.
+  code( site , barcode ) {
+    return this.url( site , barcode ) || barcode || "";
+  },
+
   // The barcode in a scanned pass link, or "".
   barcode( text ) {
     const found = /^https?:\/\/[^\s#]+\/p?#([A-Za-z0-9-]{1,32})$/.exec( text );
     return found ? found[ 1 ] : "";
   },
 
-  // Draws the code into holder, or says why there is none.
-  draw( holder , { site , barcode , size } ) {
-    const url = this.url( site , barcode );
+  // What was typed or scanned where a barcode goes: of a pass link, its
+  // barcode.
+  typed( text ) {
+    return this.barcode( text.trim() ) || text.trim();
+  },
+
+  // Draws the code into holder, or says why there is none. ticket: as a ticket
+  // has it, which needs no website.
+  draw( holder , { site , barcode , size , ticket = false } ) {
+    const url = ticket ? this.code( site , barcode ) : this.url( site , barcode );
     if ( !url ) {
       Dom.text( holder , I18n.get( barcode ? "closet.pass_no_site" : "closet.pass_no_barcode" ) );
       return;

@@ -598,7 +598,10 @@ const ClosetSettings = {
     { path: "auto_verify_zipcode" , section: "check_in" , kind: "text" , def: "45424" , problem: "closet_setting_zipcode" , check: ( text ) => text === "" || /^[0-9]{5}$/.test( text ) },
     { path: "time_zone" , section: "check_in" , kind: "text" , def: "America/New_York" , problem: "closet_setting_time_zone" , check: ( text ) => ClosetDays.validZone( text ) },
     { path: "ical_url" , section: "check_in" , kind: "text" , def: "" , problem: "closet_setting_url" , check: ( text ) => text === "" || /^https?:\/\/\S+$/.test( text ) },
-    { path: "ticket.handoff_qr" , section: "ticket" , kind: "bool" , def: false },
+    // "qr": one code with the barcode in it. "barcode": the striped one.
+    // "both": that, with the phone pass beside it.
+    { path: "ticket.style" , section: "ticket" , kind: "choice" , def: "qr" , choices: [ "qr" , "barcode" , "both" ] },
+    { path: "ticket.name" , section: "ticket" , kind: "choice" , def: "full" , choices: [ "full" , "last" ] },
     { path: "ticket.public_url" , section: "ticket" , kind: "text" , def: "" , problem: "closet_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
     { path: "printer.printer_name" , section: "laptop" , kind: "text" , laptop: true , def: "" },
     { path: "printer.speed" , section: "laptop" , kind: "int" , laptop: true , def: 2 , low: 1 , high: 20 },
@@ -627,9 +630,9 @@ const ClosetSettings = {
       value = text === null ? raw : /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test( text ) ? Number( text ) : NaN;
       const good = field.kind === "int" ? Number.isInteger( value ) : Number.isFinite( value );
       if ( !good || value < field.low || value > field.high ) throw fail( "closet_setting_" + field.kind );
-    } else if ( field.kind === "bool" ) {
-      value = text === null ? raw : /^(1|t|true)$/i.test( text ) ? true : /^(0|f|false)$/i.test( text ) ? false : null;
-      if ( typeof value !== "boolean" ) throw fail( "closet_setting_bool" );
+    } else if ( field.kind === "choice" ) {
+      value = text;
+      if ( !field.choices.includes( value ) ) throw fail( "closet_setting_choice" );
     } else {
       value = text;
       if ( value === null || ( field.check && !field.check( value ) ) ) throw fail( field.problem || "closet_setting_text" );

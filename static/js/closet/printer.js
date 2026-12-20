@@ -24,6 +24,7 @@ const ClosetPrinter = {
 
   page( ticket , { people , guests = 0 , guest = 0 } , values ) {
     const { code , rtl } = ClosetLanguages.of( ticket.language );
+    const style = values[ "ticket.style" ] , site = values[ "ticket.public_url" ];
     const line = ( name , count ) => ClosetLanguages.phrase( code , name ).replace( "%d" , count );
     const some = ( name , count ) => "( " + count + " ) " + line( name + ( count === 1 ? "_singular" : "_plural" ) , count );
     return {
@@ -40,9 +41,10 @@ const ClosetPrinter = {
         { text: some( "accessory" , ticket.accessories_limit ) },
         { text: some( "seasonal" , ticket.seasonal_limit ) },
       ],
-      name: ticket.family_name,
-      barcode: ticket.barcode || "",
-      pass: values[ "ticket.handoff_qr" ] ? ClosetPass.url( values[ "ticket.public_url" ] , ticket.barcode ) : "",
+      name: guest && values[ "ticket.name" ] === "last" ? ClosetScreens.text( "ticket_guest_name" , { name: ticket.family_name , number: guest } ) : ticket.family_name,
+      // With a QR code and no barcode, the code goes under the name.
+      barcode: style === "qr" ? "" : ticket.barcode || "",
+      pass: style === "qr" ? ClosetPass.code( site , ticket.barcode ) : style === "both" ? ClosetPass.url( site , ticket.barcode ) : "",
     };
   },
 

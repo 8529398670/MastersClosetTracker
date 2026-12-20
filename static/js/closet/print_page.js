@@ -103,7 +103,7 @@ const ClosetPrintPage = {
       made.setAttribute( "font-size" , fit( made , size , smallest , max ) );
     };
 
-    const top = ticket.guest ? 0.4 : 0;
+    const top = ticket.guest ? 0.25 : 0;
     const block = top + ( ticket.guests ? 0.3 : 0 );
     if ( ticket.guest ) centered( ticket.guest , 18 , 11 , 1.45 + top );
     centered( ticket.family , 20 , 12 , 1.8 + top );
@@ -117,8 +117,11 @@ const ClosetPrintPage = {
     const size = Math.min( ...each.map( ( { made , indent } ) => fit( made , 12 , 8 , 3.75 - indent ) ) );
     each.forEach( ( { made } ) => made.setAttribute( "font-size" , size ) );
 
-    // With a phone pass: that on the left, the name over the barcode on the right.
-    const [ x , max , name_y , code_y ] = ticket.pass ? [ 2.725 , 2.05 , 5.1 , 5.25 ] : [ 2 , 3.5 , 5.4 , 5.5 ];
+    // The name over the barcode. With a QR code too, that is on the left and
+    // these on the right. Only a QR code goes under the name.
+    const alone = ticket.pass && !ticket.barcode;
+    const [ x , max , name_y , code_y ] = alone ? [ 2 , 3.5 , 4.6 ] : ticket.pass ? [ 2.725 , 2.05 , 5.1 , 5.25 ] : [ 2 , 3.5 , 5.4 , 5.5 ];
+    const [ pass_x , pass_y ] = alone ? [ 1.4 , 4.68 ] : [ 0.3 , 4.6 ];
     centered( ticket.name , 16 , 8 , name_y , x , max , false );
     if ( ticket.barcode ) {
       const widths = Array.from( this.barcode( ticket.barcode ) , Number );
@@ -132,7 +135,7 @@ const ClosetPrintPage = {
     }
     await Promise.all( [
       picture( "/img/logo.png" , 0.5 , 0.1 , 3 , 1.29 ),
-      ...( ticket.pass ? [ ClosetPass.picture( ticket.pass ).then( ( href ) => picture( href , 0.3 , 4.6 , 1.2 , 1.2 ) ) ] : [] ),
+      ...( ticket.pass ? [ ClosetPass.picture( ticket.pass ).then( ( href ) => picture( href , pass_x , pass_y , 1.2 , 1.2 ) ) ] : [] ),
     ] );
   },
 };

@@ -295,7 +295,6 @@ func settingCases() ( cases []testCase ) {
 		{ "auto_verify_zipcode" , []any{ "12345" , "" , "1234" , "12345-6789" , 12345.0 } } ,
 		{ "time_zone" , []any{ "America/New_York" , "UTC" , "Nowhere/City" , "" } } ,
 		{ "ical_url" , []any{ "https://example.com/calendar.ics" , "" , "example.com" , "https://example.com/a b" } } ,
-		{ "ticket.handoff_qr" , []any{ true , "true" , "1" , "f" , "yes" , 1.0 } } ,
 		{ "printer.page_width" , []any{ "4" , "4.25" , "0.5" , "21" , "wide" } } ,
 		{ "not.a.setting" , []any{ "1" } } ,
 	} {

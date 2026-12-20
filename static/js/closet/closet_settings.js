@@ -66,7 +66,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   read( path ) {
     const { input } = this.inputs.get( path );
-    return input.type === "checkbox" ? input.checked : input.value;
+    return input.value;
   },
 
   edits() {
@@ -89,21 +89,23 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     ] } ) ) );
   },
 
-  field( { path , kind , laptop , low , high } , value , admin ) {
+  field( { path , kind , laptop , low , high , choices } , value , admin ) {
     const name = path.replaceAll( "." , "_" );
     const id = "closet-setting-" + name.replaceAll( "_" , "-" );
     const help = ClosetScreens.text( "help_" + name );
-    const input = Dom.el( "input" , { class: kind === "bool" ? "form-check-input" : "form-control" , attrs: { id: id , type: kind === "bool" ? "checkbox" : kind === "text" ? "text" : "number" , autocomplete: "off" } } );
-    if ( kind === "bool" ) input.checked = value;
-    else input.value = value;
+    const input = kind === "choice"
+      ? Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } )
+      : Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
+    input.value = value;
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
     input.disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
     if ( path === "printer.printer_name" ) input.setAttribute( "list" , "closet-printer-names" );
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
-    this.inputs.set( path , { input: input , start: kind === "bool" ? input.checked : input.value } );
-    const label = Dom.el( "label" , { class: kind === "bool" ? "form-check-label" : "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
+    this.inputs.set( path , { input: input , start: input.value } );
+    const label = Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
     return Dom.el( "div" , { class: "col-md-6" , children: [
-      ...( kind === "bool" ? [ Dom.el( "div" , { class: "form-check" , children: [ input , label ] } ) ] : [ label , input ] ),
+      label,
+      input,
       ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ) ] : [] ),
     ] } );
   },

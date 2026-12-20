@@ -45,7 +45,8 @@ type Ticket struct {
 	Items   []Item `json:"items"`
 	Name    string `json:"name"`
 	Barcode string `json:"barcode"`
-	// Pass is the phone pass's link, drawn as a QR code beside the barcode.
+	// Pass is drawn as a QR code: beside the barcode, or under the name without
+	// one. It holds the phone pass's link, or only the family's barcode.
 	Pass string `json:"pass"`
 	// RTL: the language reads from right to left.
 	RTL bool `json:"rtl"`
@@ -113,7 +114,7 @@ func draw( on canvas , text *writer , ticket Ticket , at int ) ( err error ) {
 	// barcode stay where they are.
 	top , block := 0.0 , 0.0
 	if ticket.Guest != "" {
-		top , block = 0.4 , 0.4
+		top , block = 0.25 , 0.25
 		centered( ticket.Guest , 18 , 11 , 1.45 + top )
 	}
 	centered( ticket.Family , 20 , 12 , 1.8 + top )
@@ -146,15 +147,21 @@ func draw( on canvas , text *writer , ticket Ticket , at int ) ( err error ) {
 	text.prefer( ticket.Name )
 	name_x , name_y , name_max , code_y := center , 5.4 , centerMax , 5.5
 	if ticket.Pass != "" {
-		// Two columns: the phone pass on the left, big enough for a phone's
-		// camera, and the name over the barcode on the right.
-		const size , left , top = 1.2 , 0.3 , 4.6
+		// Big enough for a phone's camera.
+		const size = 1.2
+		left , top := center - size / 2 , 4.68
+		name_y = 4.6
+		if ticket.Barcode != "" {
+			// Two columns: the code on the left, and the name over the barcode
+			// on the right.
+			left , top = 0.3 , 4.6
+			column := left + size + 0.2
+			name_max = edge - column
+			name_x , name_y , code_y = column + name_max / 2 , 5.1 , 5.25
+		}
 		var pass []byte
 		if pass , err = passPNG( ticket.Pass , passLevel ); err != nil { return }
 		if err = on.picture( fmt.Sprintf( "pass-%d" , at ) , pass , left , top , size ); err != nil { return }
-		column := left + size + 0.2
-		name_max = edge - column
-		name_x , name_y , code_y = column + name_max / 2 , 5.1 , 5.25
 	}
 	text.centered( text.shape( ticket.Name , false ) , 16 , 8 , name_max , name_x , name_y )
 	if ticket.Barcode != "" {

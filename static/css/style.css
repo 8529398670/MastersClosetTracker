@@ -988,6 +988,7 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-ticket .closet-ticket-name { width: 100%; max-width: 260px; margin-bottom: 6px; }
 .closet-ticket-with-pass { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .closet-ticket-with-pass .closet-ticket-pass { grid-row: 1 / span 2; max-width: 110px; font-size: 0.75rem; }
+.closet-ticket-with-qr { display: flex; flex-direction: column-reverse; align-items: center; }
 .closet-ticket .closet-code { color: #444; }
 
 /* The pages of the browser's print window (print_page.js). They have a size

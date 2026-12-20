@@ -72,7 +72,7 @@ const ClosetClients = ClosetScreens.add( {
 
   paintList() {
     const { desk } = ClosetScreens;
-    const typed = this.search.value.trim();
+    const typed = ClosetPass.typed( this.search.value );
     // The editor has the screen to itself.
     const searching = typed !== "" && !this.form;
     Dom.show( Dom.get( "clients-panels" ) , typed === "" && !this.form );

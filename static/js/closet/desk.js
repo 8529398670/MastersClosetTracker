@@ -100,7 +100,6 @@ class ClosetDesk {
       result: this.index.standing( family.id , this.now() ).outcome,
       user: this.family( family.id ),
       balance_config: ClosetSettings.allowance( values ),
-      handoff_qr: values[ "ticket.handoff_qr" ],
       ticket: this.ticket( family ),
     };
   }
@@ -115,7 +114,7 @@ class ClosetDesk {
       shoes_limit: values[ "balance.shoes" ],
       accessories_limit: values[ "balance.accessories" ],
       seasonal_limit: values[ "balance.seasonals" ],
-      family_name: family.name,
+      family_name: ( values[ "ticket.name" ] === "last" && family.data.identity.last_name ) || family.name,
       language: family.data.language,
     };
   }
@@ -238,7 +237,7 @@ class ClosetDesk {
     try {
       await this.store.create( "visits" , ClosetRules.shoppingVisit( {
         client_id: family.id , name: family.name , at: now , zone: this.index.zone,
-        ticket: { ...ticket , family_name: ticket.family_name || family.name , language: ticket.language || family.data.language },
+        ticket: { ...ticket , family_name: ticket.family_name || this.ticket( family ).family_name , language: ticket.language || family.data.language },
         barcode: family.data.barcodes[ 0 ] || "",
         station: values[ "station.name" ] || this.who,
       } ) , visit_id );
