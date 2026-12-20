@@ -46,16 +46,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build -tags container -trimpath \
       -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE} -X main.skill=${SKILL} -X main.skillCommit=${SKILL_COMMIT}" \
       -o /out/server .
 
-# The laptop client (cmd/client), for each kind of laptop, with the same
-# version as the server: Account hands each out with this closet written into
-# it (server/clientstamp), and an installed client updates itself when the
-# server's version changes
-# (server/routes/client.go). No console window on Windows.
-RUN for TARGET in windows/amd64 darwin/arm64 darwin/amd64 linux/amd64; do \
-      SYSTEM="${TARGET%%/*}"; ARCH="${TARGET##*/}"; NAME="closet-${SYSTEM}-${ARCH}"; FLAGS="-s -w -X main.version=${VERSION}"; \
-      if [ "$SYSTEM" = "windows" ]; then NAME="${NAME}.exe"; FLAGS="${FLAGS} -H=windowsgui"; fi; \
-      CGO_ENABLED=0 GOOS="$SYSTEM" GOARCH="$ARCH" go build -buildvcs=false -trimpath -ldflags="$FLAGS" -o "/out/clients/${NAME}" ./cmd/client || exit 1; \
-    done
+# The laptop client (cmd/client) is not built here: gitPushUpdate.sh builds it
+# on the developer's computer and copies it to the live one, and docker/run.sh
+# mounts that clients folder at /app/clients.
 
 # --- runtime stage ---------------------------------------------------------
 FROM alpine:3.24 AS runtime
@@ -71,12 +64,12 @@ LABEL app.masters-closet.build=true
 # real account on a Linux host, and that account would get the same access.
 RUN apk add --no-cache ca-certificates \
  && addgroup -S -g 10001 app \
- && adduser -S -u 10001 -G app -h /app -s /sbin/nologin app
+ && adduser -S -u 10001 -G app -h /app -s /sbin/nologin app \
+ && mkdir -p /app/clients
 
 WORKDIR /app
 
 COPY --from=builder /out/server ./
-COPY --from=builder /out/clients ./clients
 
 # There is no ENV here, and no config.yaml or secret.key in the image
 # (.dockerignore keeps them out -- an image layer is forever, and a key in

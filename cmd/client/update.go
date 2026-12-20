@@ -16,8 +16,8 @@ import (
 	time "time"
 )
 
-// The client keeps itself the same build as its closet: the server builds
-// every kind of it (docker/Dockerfile) and lists them at /api/client/version.
+// The client keeps itself the same build as its closet: the server lists the
+// hash of each kind of it at /api/client/version.
 
 // errUpdated ends serve once a newer copy is in place, to start that one.
 var errUpdated = errors.New( "updated" )
@@ -65,8 +65,14 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client , jar 
 		Files   map[string]string `json:"files"`
 	}
 	if err = helper.fetch( ctx , client , nil , "/api/client/version" , func( body io.Reader ) error { return json.NewDecoder( io.LimitReader( body , 64 << 10 ) ).Decode( &listed ) } ); err != nil { return }
+	// The closet's build is told by its hash, not its version: the programs
+	// are built apart from the server (gitPushUpdate.sh) and carry their own.
 	want := listed.Files[ key ]
-	if listed.Version == "" || listed.Version == version || want == "" { return }
+	if want == "" { return }
+	if have , read_err := os.ReadFile( path ); read_err == nil {
+		sum := sha256.Sum256( have )
+		if hex.EncodeToString( sum[ : ] ) == want { return }
+	}
 	var content []byte
 	if err = helper.fetch( ctx , client , jar , "/api/client/binary?os=" + key , func( body io.Reader ) ( failed error ) {
 		content , failed = io.ReadAll( io.LimitReader( body , maxProgram ) )

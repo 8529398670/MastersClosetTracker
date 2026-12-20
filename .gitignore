@@ -77,3 +77,4 @@ $RECYCLE.BIN/
 *.private.md
 /tools/import/work/
 *.jsonl.gz
+/clients

@@ -41,9 +41,13 @@ func TestUpdateTakesOnlyTheListedBuild( t *testing.T ) {
 	made := &helper{ folder: folder , closet: closet.URL }
 	ctx := context.Background()
 
-	version = "2"
-	if updated , err := made.update( ctx , closet.Client() , jar ); updated || err != nil { t.Errorf( "the same build was taken again: %v" , err ) }
 	version = "1"
+	// The installed copy is the listed one: nothing to take.
+	mine , _ := os.ReadFile( running )
+	same := sha256.Sum256( mine )
+	listed = hex.EncodeToString( same[ : ] )
+	if updated , err := made.update( ctx , closet.Client() , jar ); updated || err != nil { t.Errorf( "the same build was taken again: %v" , err ) }
+	listed = hex.EncodeToString( sum[ : ] )
 	sent = []byte( "something else" )
 	if updated , err := made.update( ctx , closet.Client() , jar ); updated || err == nil { t.Error( "a build that is not the listed one was taken" ) }
 	if target , _ := os.Readlink( program( folder ) ); target != running { t.Error( "the installed copy changed" ) }

@@ -259,6 +259,12 @@ fi
 
 make_network
 
+# The laptop client's programs, which gitPushUpdate.sh builds elsewhere and
+# copies into ./clients (server/routes/client.go reads /app/clients). Without
+# the folder the closet says it has no program to hand out.
+CLIENTS_MOUNT=()
+if [ -d clients ]; then CLIENTS_MOUNT=( -v "$( cd clients && pwd -P ):/app/clients:ro" ); fi
+
 echo "Starting ${docker_container} on ${docker_bind_address}:${docker_host_port}..."
 docker run -d \
   --name "$docker_container" \
@@ -268,6 +274,7 @@ docker run -d \
   -v "${DATA_DIR}:/app/data" \
   -v "${CONFIG_FILE}:${CONTAINER_CONFIG}" \
   -v "${SECRET_FILE}:${CONTAINER_SECRET}:ro" \
+  ${CLIENTS_MOUNT[@]+"${CLIENTS_MOUNT[@]}"} \
   --read-only \
   --tmpfs "/tmp:rw,noexec,nosuid,size=${docker_tmpfs_size}" \
   --cap-drop ALL \
