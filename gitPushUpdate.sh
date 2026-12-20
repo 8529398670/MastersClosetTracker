@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-Remote="git@github-8529398670:8529398670/MastersClosetTrackerRedo.git"
+Remote="git@github-8529398670:8529398670/MastersClosetTracker.git"
 export GIT_SSH_COMMAND="ssh -o IdentitiesOnly=yes"
 [ -d .git ] || git init -b master
 git config user.name "8529398670"

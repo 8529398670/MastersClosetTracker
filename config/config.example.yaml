@@ -66,7 +66,7 @@ app:
   # server's own copy. scaffold.py fills it from --repo, or from a
   # github.com/... module path.
   # [live]
-  repo: "https://github.com/8529398670/MastersClosetTrackerRedo"
+  repo: "https://github.com/8529398670/MastersClosetTracker"
 
   # One line on what this app is for, shown on the About screen. [live]
   description: ""

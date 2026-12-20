@@ -147,7 +147,7 @@ The records were first kept in E2EEDB. They are now in this server's own databas
 
 ### Phase 2: Scaffold and staging
 
-**Status:** running on the deployment server behind https since 2026-12-19, rebuilding on each push. Left: a sign-in from a real laptop.
+**Status:** done. Staging ran on the deployment server from 2026-12-19 and was switched off on 2026-12-20, when the app moved to its own device. Left: a sign-in from a real laptop, now at the live address.
 
 - Scaffold "Masters Closet" from the `go-webserver` template with all features on and the template's optional tests off. The closet's own checks in this plan are still written.
 - Use the module path `github.com/8529398670/MastersClosetTracker`, the repository this will replace.
@@ -246,8 +246,8 @@ For the real import: copy the old databases again after their last use, run the 
 ### Phase 8: Pilot and switch
 
 1. Turn on the remote backup, then restore one on another machine. The closet key and the access key are kept separately.
-2. Replace the contents of the `MastersClosetTracker` repository in one new commit on `master`, without a force push. The old code stays in its history. Point `gitPushUpdate.sh` and automatic deployment at it.
-3. Put the app on its own device at its live address, create the closet, and check that it is healthy.
+2. Done 2026-12-20: this project replaced the contents of the `MastersClosetTracker` repository with a force push, after a full backup of the old repository. `gitPushUpdate.sh` and automatic deployment point at it.
+3. Put the app on its own device at its live address, create the closet, and check that it is healthy. Installed there 2026-12-20, deploying each push to `master` by itself. Left: the address and the closet.
 4. Set up each laptop: disk encryption, browser, print helper, sign-in link, PIN, and a test ticket.
 5. Import once, after the old system's last use, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
 6. Fix what the day turned up and switch every laptop.
@@ -263,7 +263,7 @@ For the real import: copy the old databases again after their last use, run the 
 2. If its disk was not encrypted, have every other laptop send its changes, then use "Replace closet key" on the Closet key screen.
 3. Save the new key and send every user a new link.
 
-Changes still unsent on another laptop are lost with the old key, because they are sealed with it. Replacing the key takes under a minute for a few thousand records. Practice this on staging before phase 8.
+Changes still unsent on another laptop are lost with the old key, because they are sealed with it. Replacing the key takes under a minute for a few thousand records. Practice this on a development machine with invented families before phase 8.
 
 ## Verification
 

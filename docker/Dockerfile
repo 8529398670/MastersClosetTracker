@@ -5,6 +5,10 @@
 # None of it survives into the shipped image.
 FROM golang:1.26-alpine AS builder
 
+# On both stages, so a deployment can remove this app's old build images, and
+# only those: docker image prune --filter label=app.masters-closet.build
+LABEL app.masters-closet.build=true
+
 WORKDIR /build
 
 # Copy the module files alone first. Docker caches this layer, so an edit to
@@ -44,6 +48,8 @@ RUN CGO_ENABLED=0 GOOS=linux go build -tags container -trimpath \
 
 # --- runtime stage ---------------------------------------------------------
 FROM alpine:3.24 AS runtime
+
+LABEL app.masters-closet.build=true
 
 # ca-certificates is the only package added: without it any outbound HTTPS
 # this app grows later fails with an opaque certificate error.
