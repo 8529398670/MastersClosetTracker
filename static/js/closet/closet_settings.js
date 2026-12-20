@@ -7,18 +7,45 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   init() {
     Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
     Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
+    Dom.onPress( Dom.get( "website-key-make" ) , () => this.makeKey() );
+    Dom.get( "website-key-copy" ).addEventListener( "click" , () => Dom.copy( Dom.get( "website-key-value" ) ) );
   },
 
   open() {
     if ( !this.editing() ) this.paint();
+    this.paintKey();
     this.findPrinters();
   },
-  refresh() { if ( !this.editing() ) this.paint(); },
+  refresh() {
+    if ( !this.editing() ) this.paint();
+    this.paintKey();
+  },
 
   clear() {
     this.inputs.clear();
     Dom.clear( Dom.get( "closet-settings-fields" ) );
   },
+
+  // ---- the website key (phone_code.js) --------------------------------------
+
+  // Its public half, to copy into the website's settings (config/site.json).
+  paintKey() {
+    const key = ClosetScreens.desk.websiteKey;
+    Dom.show( Dom.get( "website-key-card" ) , ClosetScreens.admin );
+    Dom.text( Dom.get( "website-key-value" ) , key ? key.public : "" );
+    Dom.show( Dom.get( "website-key-part" ) , key !== null );
+    Dom.text( Dom.get( "website-key-make" ) , ClosetScreens.text( key ? "website_key_replace" : "website_key_make" ) );
+  },
+
+  async makeKey() {
+    const { desk } = ClosetScreens;
+    if ( desk.websiteKey && !await Dom.confirm( ClosetScreens.text( "website_key_confirm" ) ) ) return;
+    if ( ClosetScreens.desk !== desk || !await ClosetScreens.save( "" , () => desk.makeWebsiteKey() ) || ClosetScreens.desk !== desk ) return;
+    this.paintKey();
+    Dom.toast( ClosetScreens.text( "website_key_made" ) , "ok" );
+  },
+
+  // ---- the printer ----------------------------------------------------------
 
   // Says whether the print helper is there, and offers the printers it knows.
   // Asking also makes the browser ask its own question, whether the page may

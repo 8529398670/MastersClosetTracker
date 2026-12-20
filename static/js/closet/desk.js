@@ -17,6 +17,8 @@ class ClosetDesk {
     this.kept = kept || window.localStorage;
     this.index = new ClosetIndex( {} );
     this.broken = 0;
+    // The pair of PhoneCode.makeKey, or null before an admin made one.
+    this.websiteKey = null;
     this.reading = Promise.resolve();
     // Family id -> when it was last checked in here.
     this.checkedIn = new Map();
@@ -32,6 +34,8 @@ class ClosetDesk {
     const read = this.reading.then( async () => {
       const [ families , visits , tallies , settings ] = await Promise.all( [ "clients" , "visits" , "day_tallies" , "settings" ].map( ( name ) => this.store.list( name ) ) );
       this.index = new ClosetIndex( { families: families.records , visits: visits.records , tallies: tallies.records , values: this.valuesOf( settings.records ) } );
+      const key = settings.records.find( ( record ) => record.id === ClosetDesk.WEBSITE_KEY );
+      this.websiteKey = key && key.data ? key.data.value : null;
       this.broken = this.index.broken + [ families , visits , tallies , settings ].reduce( ( sum , each ) => sum + each.broken , 0 );
     } );
     this.reading = read.catch( () => {} );
@@ -196,6 +200,81 @@ class ClosetDesk {
     return this.family( at );
   }
 
+  // ---- what comes from and goes to a family's phone (phone_code.js) ----------
+
+  // What a scanned code holds: { sheet , barcode , edit , sign_up }.
+  async readCode( text ) {
+    if ( !PhoneCode.started( text ) ) return { sheet: PhoneCode.sheet( await Presignup.read( text ) ) , barcode: "" , edit: "" , sign_up: "" };
+    const found = await PhoneCode.open( text , this.websiteKey );
+    const { sheet } = found;
+    Object.entries( sheet ).forEach( ( [ path , value ] ) => { if ( typeof value === "string" ) sheet[ path ] = value.replace( /\p{Cc}+/gu , " " ); } );
+    if ( !ClosetLanguages.list.some( ( each ) => each.code === sheet.language ) ) delete sheet.language;
+    if ( ![ "" , ...ClosetSettings.field( "ticket.name" ).choices ].includes( sheet.ticket_name ) ) delete sheet.ticket_name;
+    return found;
+  }
+
+  // The family that signed up with this code before, or null.
+  signedUp( { sign_up } ) {
+    return ( sign_up && Array.from( this.index.families.values() ).find( ( { data } ) => data.sign_up === sign_up ) ) || null;
+  }
+
+  // What would change if a code were accepted: a sheet. Nothing, when somebody
+  // answered for that code before.
+  phoneChanges( id , { sheet , edit } ) {
+    const { data } = this.found( id );
+    return ( data.phone_edits || [] ).includes( edit ) ? {} : PhoneCode.changes( PhoneCode.sheet( data ) , sheet );
+  }
+
+  // Saves the changes of a code that were accepted, by their paths, and
+  // remembers that the whole code was answered: the others are not asked about
+  // again. Answers the family before and after, for update to take it back.
+  async answerPhone( id , code , accepted ) {
+    const before = this.family( id );
+    const changes = Object.fromEntries( Object.entries( this.phoneChanges( id , code ) ).filter( ( [ path ] ) => accepted.includes( path ) ) );
+    const after = PhoneCode.record( changes , before );
+    if ( changes.family_members ) after.family_members = ClosetDesk.sameMembers( before.family_members , changes.family_members );
+    after.phone_edits = [ ...( before.phone_edits || [] ) , ...( code.edit ? [ code.edit ] : [] ) ].slice( -10 );
+    return { before: before , after: await this.update( id , before , after ) };
+  }
+
+  // A code has only ages, sexes and who is the spouse. Whatever else is on file
+  // about a person stays with them.
+  static sameMembers( old , now ) {
+    const left = old.slice();
+    const like = ( a , b ) => a.age === b.age && a.sex === b.sex && a.spouse === b.spouse;
+    const exact = now.map( ( each ) => {
+      const at = left.findIndex( ( other ) => other && like( other , each ) );
+      return at < 0 ? null : left.splice( at , 1 , null )[ 0 ];
+    } );
+    return now.map( ( each , at ) => ( { ...( exact[ at ] || ( old.length === now.length && left[ at ] ) || {} ) , ...each } ) );
+  }
+
+  // A family's details for the link to their phone, sealed, or "" when there is
+  // no website key yet. barcode: the one in the link.
+  async phoneInfo( id , barcode , minimal = false ) {
+    const family = this.index.family( id );
+    if ( !family || !this.websiteKey || !barcode ) return "";
+    const [ answered = "" ] = ( family.data.phone_edits || [] ).slice( -1 );
+    return PhoneCode.sealLink( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { minimal: minimal , edit: answered } );
+  }
+
+  // The same for a printed ticket, which may be left lying around: as much as
+  // the setting says, and nothing of a family that wants no name on theirs.
+  async ticketInfo( id , barcode ) {
+    const family = this.index.family( id ) , { values } = this.index;
+    const much = values[ "ticket.phone_info" ];
+    if ( much === "off" || values[ "ticket.public_url" ] === "" || !family || family.data.ticket_name === "none" ) return "";
+    return this.phoneInfo( id , barcode , much === "minimal" );
+  }
+
+  async makeWebsiteKey() {
+    const made = await PhoneCode.makeKey();
+    await this.store.change( "settings" , ClosetDesk.WEBSITE_KEY , () => ( { value: made } ) );
+    await this.refresh();
+  }
+
+  // ----------------------------------------------------------------------------
+
   // Their visits stay stored, and are shown nowhere. Answers the record, for
   // putBack.
   async remove( id ) {
@@ -344,3 +423,5 @@ class ClosetDesk {
 
 // Where this laptop's own settings are kept.
 ClosetDesk.LAPTOP = "closet-laptop";
+// The id of the website key's record, among the settings.
+ClosetDesk.WEBSITE_KEY = "website-key";

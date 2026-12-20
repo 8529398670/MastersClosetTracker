@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#913c67">
+  <meta name="website-key" content="{{key}}">
+  <title>Master's Closet</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/img/verified.png">
+  <link rel="apple-touch-icon" href="/img/verified.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/site/site.css">
+</head>
+<body class="site">
+  <header class="site-head">
+    <img src="/img/logo.png" alt="The Master's Closet">
+    <h1 data-i18n="site.welcome"></h1>
+  </header>
+  <main class="site-main">
+    <p id="notice" class="alert alert-warning" role="status" hidden></p>
+
+    <section id="mine" class="card site-card" hidden>
+      <div class="card-body text-center">
+        <h2 id="mine-title" class="h4 card-title"></h2>
+        <p id="mine-waiting" class="alert alert-info" hidden></p>
+        <div id="mine-tabs" class="btn-group mb-3" role="group" data-i18n-attr="aria-label:site.show_as">
+          <button id="tab-qr" type="button" class="btn btn-outline-primary" data-i18n="site.tab_qr"></button>
+          <button id="tab-barcode" type="button" class="btn btn-outline-primary" data-i18n="site.tab_barcode"></button>
+        </div>
+        <div id="mine-code" class="site-code"></div>
+        <p id="mine-number" class="site-number" hidden></p>
+        <p class="text-body-secondary small" data-i18n="site.show_this"></p>
+        <div class="site-actions">
+          <a id="edit" class="btn btn-primary" href="/join" hidden></a>
+          <button id="save-picture" type="button" class="btn btn-outline-secondary" data-i18n="site.save_picture"></button>
+          <button id="forget" type="button" class="btn btn-outline-secondary" data-i18n="site.forget"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="nothing" hidden>
+      <div class="site-actions">
+        <a id="sign-up" class="btn btn-primary" href="/join" data-i18n="site.sign_up" hidden></a>
+      </div>
+      <p class="text-center text-body-secondary" data-i18n="site.scan_ticket"></p>
+    </section>
+  </main>
+  <iframe class="site-calendar" title="Calendar" src="{{calendar}}"></iframe>
+
+  <script src="/vendor/qr-code-styling.min.js"></script>
+  <script src="/js/dom.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/closet/pieces.js"></script>
+  <script src="/js/closet/phone_code.js"></script>
+  <script src="/js/closet/pass.js"></script>
+  <script src="/js/closet/print_page.js"></script>
+  <script src="/site/phone.js"></script>
+  <script src="/site/home.js"></script>
+</body>
+</html>

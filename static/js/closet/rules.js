@@ -607,6 +607,9 @@ const ClosetSettings = {
     { path: "ticket.style" , section: "ticket" , kind: "choice" , def: "qr" , choices: [ "qr" , "barcode" , "both" ] },
     { path: "ticket.name" , section: "ticket" , kind: "choice" , def: "full" , choices: [ "full" , "last" , "none" ] },
     { path: "ticket.public_url" , section: "ticket" , kind: "text" , def: "" , problem: "closet_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
+    // How much of the family's details a ticket's QR code also holds, for the form
+    // on their phone. Needs the website and its key (phone_code.js).
+    { path: "ticket.phone_info" , section: "ticket" , kind: "choice" , def: "minimal" , choices: [ "all" , "minimal" , "off" ] },
     { path: "printer.printer_name" , section: "laptop" , kind: "text" , laptop: true , def: "" },
     { path: "printer.speed" , section: "laptop" , kind: "int" , laptop: true , def: 2 , low: 1 , high: 20 },
     { path: "printer.page_width" , section: "laptop" , kind: "float" , laptop: true , def: 4 , low: 1 , high: 20 },

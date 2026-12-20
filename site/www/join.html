@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#913c67">
+  <meta name="website-key" content="{{key}}">
+  <title>Master's Closet</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/img/verified.png">
+  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/site/site.css">
+</head>
+<body class="site">
+  <header class="site-head">
+    <a href="/"><img src="/img/logo.png" alt="The Master's Closet"></a>
+  </header>
+  <main class="site-main site-main-wide">
+    <p id="notice" class="alert alert-warning" role="status" hidden></p>
+    <section id="form-card" class="card" data-closet hidden>
+      <div class="card-body">
+        <h1 id="form-title" class="h4 card-title"></h1>
+        <p id="form-body" class="text-body-secondary"></p>
+        <p id="form-blank" class="alert alert-info" hidden></p>
+        <div id="form"></div>
+        <div class="row-actions">
+          <button id="form-save" type="button" class="btn btn-primary" data-i18n="site.save"></button>
+          <a class="btn btn-outline-secondary" href="/" data-i18n="site.cancel"></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/dom.js"></script>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/closet/pieces.js"></script>
+  <script src="/js/closet/languages.js"></script>
+  <script src="/js/closet/phone_code.js"></script>
+  <script src="/js/closet/family_form.js"></script>
+  <script src="/site/phone.js"></script>
+  <script src="/site/join.js"></script>
+</body>
+</html>

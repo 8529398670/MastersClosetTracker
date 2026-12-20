@@ -133,6 +133,77 @@ async function desks( ann , bob ) {
   check( "the desks are tidy" , !ann.desk.index.families.has( made.uuid ) && ann.desk.index.visitsOf( made.uuid ).length === 0 && ann.desk.settings().values.max_family_size === before.max_family_size );
 }
 
+// The codes of families' phones, on two laptops: ann a user's, bob an admin's.
+async function phones( ann , bob ) {
+  const { PhoneCode , ClosetPass } = ann.page;
+  const meet = async () => { for ( const at of [ bob , ann , bob ] ) { await at.sync(); await at.desk.refresh(); } };
+  const seal = ( details ) => PhoneCode.seal( details , bob.desk.websiteKey.public );
+  await meet();
+  const before = bob.desk.settings().values;
+  const signed = { sheet: PhoneCode.sheet( { identity: { first_name: "Phona" , last_name: "Sample" , address: { city: "Dayton" } } , phone_number: "937-555-0142" , language: "es" , family_size: 2 , family_members: [ { age: 9 , sex: "female" } ] } ) , edit: "000000000001" , sign_up: "0000000000aa" };
+  check( "no website key yet" , ann.desk.websiteKey === null && ( await refused( ann.desk.readCode( "MC2-ABCD" ) ) ) === "closet_no_website_key" );
+  await bob.desk.makeWebsiteKey();
+  await bob.desk.saveSettings( { "ticket.public_url": "https://example.org" , max_family_size: "4" } );
+  await meet();
+  check( "the key reaches everyone" , ann.desk.websiteKey && ann.desk.websiteKey.private === bob.desk.websiteKey.private );
+
+  // A sign-up, read offline.
+  ann.net.down = true;
+  const code = await ann.desk.readCode( await seal( signed ) );
+  check( "nobody signed up with it yet" , ann.desk.signedUp( code ) === null );
+  const made = await ann.desk.register( { ...PhoneCode.record( code.sheet ) , sign_up: code.sign_up , phone_edits: [ code.edit ] } );
+  check( "a sign-up" , made.name_string === "Phona Sample" && made.language === "es" && made.family_members[ 0 ].sex === "female" , made );
+  const again = await ann.desk.readCode( await seal( signed ) );
+  check( "the same code finds them" , ann.desk.signedUp( again ).id === made.uuid && !Object.keys( ann.desk.phoneChanges( made.uuid , again ) ).length );
+
+  // Changes, from what a ticket gave the phone.
+  const [ barcode ] = made.barcodes;
+  const told = async ( desk ) => PhoneCode.openLink( await desk.ticketInfo( made.uuid , barcode ) , barcode , desk.websiteKey.public );
+  const less = await told( ann.desk );
+  check( "a ticket has the least by itself" , less.sheet[ "identity.first_name" ] === "Phona" && less.sheet.family_size === 2 && !( "phone_number" in less.sheet ) && !( "identity.address.city" in less.sheet ) , less );
+  ann.net.down = false;
+  await bob.desk.saveSettings( { "ticket.phone_info": "all" } );
+  await meet();
+  ann.net.down = true;
+  const info = await ann.desk.ticketInfo( made.uuid , barcode );
+  const known = ( await told( ann.desk ) ).sheet;
+  check( "a ticket can have all their details" , known.phone_number === "937-555-0142" && known.family_members.length === 1 , known );
+  check( "and still scans at the desk" , ann.desk.barcodeIn( ClosetPass.code( "https://example.org" , barcode , 1 , info ) ) === barcode );
+  const change = { sheet: PhoneCode.changes( known , { ...known , phone_number: "" , "identity.address.city": "Xenia" , "identity.first_name": "PHONA" , family_members: [ { age: 10 , sex: "female" , spouse: false } , { age: 40 , sex: "male" , spouse: true } ] , family_size: 3 } ) , barcode: barcode , edit: "000000000002" };
+  const edited = await ann.desk.readCode( await seal( change ) );
+  check( "what would change" , Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).sort().join() === "family_members,family_size,identity.address.city,phone_number" , ann.desk.phoneChanges( made.uuid , edited ) );
+  check( "nothing changed yet" , ann.desk.family( made.uuid ).phone_number === "937-555-0142" );
+  const done = await ann.desk.answerPhone( made.uuid , edited , Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ) );
+  const now = ann.desk.family( made.uuid );
+  check( "accepted" , now.phone_number === "" && now.identity.address.city === "Xenia" && now.identity.first_name === "Phona" && now.family_size === 3 && now.family_members[ 1 ].spouse && now.barcodes[ 0 ] === barcode , now );
+  check( "asked once" , !Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length );
+  await ann.desk.update( made.uuid , done.after , done.before );
+  check( "undone, and asked again" , ann.desk.family( made.uuid ).phone_number === "937-555-0142" && Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length === 4 );
+  await ann.desk.answerPhone( made.uuid , edited , [ "identity.address.city" ] );
+  check( "all but what was unticked" , ann.desk.family( made.uuid ).identity.address.city === "Xenia" && ann.desk.family( made.uuid ).family_size === 2 && ann.desk.family( made.uuid ).phone_number === "937-555-0142" && !Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length );
+  check( "a ticket says it was answered" , ( await told( ann.desk ) ).edit === edited.edit );
+  ann.net.down = false;
+  await meet();
+  check( "the other laptop does not ask either" , !Object.keys( bob.desk.phoneChanges( made.uuid , edited ) ).length && bob.desk.signedUp( code ).id === made.uuid );
+
+  // What anyone could put in a code.
+  const odd = await ann.desk.readCode( await seal( { sheet: { language: "xx" , ticket_name: "evil" , "identity.first_name": "A\nB" , family_size: 900 } , barcode: barcode , edit: "000000000003" } ) );
+  check( "an odd code" , !( "language" in odd.sheet ) && !( "ticket_name" in odd.sheet ) && odd.sheet[ "identity.first_name" ] === "A B" , odd );
+  const large = await bob.desk.answerPhone( made.uuid , odd , [ "family_size" ] );
+  check( "the family size has its limit" , large.after.family_size === 4 , large.after.family_size );
+
+  // Who gets no details on paper.
+  const shown = bob.desk.family( made.uuid );
+  await bob.desk.update( made.uuid , shown , { ...shown , ticket_name: "none" } );
+  check( "no name, no details" , ( await bob.desk.ticketInfo( made.uuid , barcode ) ) === "" && ( await bob.desk.phoneInfo( made.uuid , barcode ) ) !== "" );
+  await bob.desk.update( made.uuid , bob.desk.family( made.uuid ) , { ...bob.desk.family( made.uuid ) , ticket_name: "" } );
+  await bob.desk.saveSettings( { "ticket.phone_info": "off" } );
+  check( "switched off" , ( await bob.desk.ticketInfo( made.uuid , barcode ) ) === "" );
+  await bob.desk.remove( made.uuid );
+  await bob.desk.saveSettings( before );
+  await meet();
+}
+
 async function main() {
   const [ base , admin_link , user_link , key_file ] = process.argv.slice( 2 );
   if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <admin login link> <user login link> [file for the key]" );
@@ -332,6 +403,7 @@ async function main() {
   check( "another instance" , status.state === "error" && status.error === "closet_other_instance" , status );
 
   await desks( await laptop( user ) , await laptop( admin ) );
+  await phones( await laptop( user ) , await laptop( admin ) );
 
   // The closet key is replaced while another laptop saves: that is kept too,
   // and only the new key opens or saves anything afterwards.

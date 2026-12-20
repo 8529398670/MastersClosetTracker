@@ -12,6 +12,7 @@ const RULES = [
   [ "js/closet/rules.js" , "ClosetDays" , "ClosetText" , "ClosetRules" , "ClosetSettings" ],
   [ "js/closet/search.js" , "ClosetIndex" ],
   [ "js/closet/export.js" , "ClosetExport" ],
+  [ "js/closet/languages.js" , "ClosetLanguages" ],
 ];
 
 // Runs a script in page and puts what it declares, names, on it.
@@ -28,7 +29,7 @@ function loadRules() {
 
 async function load( more = {} ) {
   const module_object = { instantiateWasm() { module_object.onAbort( "no WebAssembly" ); return {}; } };
-  const page = { libsodium_mod: module_object , crypto: require( "crypto" ).webcrypto , TextDecoder , console , AbortController , setTimeout , clearTimeout , setInterval , clearInterval , ...more };
+  const page = { libsodium_mod: module_object , crypto: require( "crypto" ).webcrypto , TextDecoder , console , AbortController , Blob , CompressionStream , DecompressionStream , btoa , atob , structuredClone , setTimeout , clearTimeout , setInterval , clearInterval , ...more };
   page.self = page;
   page.window = page;
   vm.createContext( page );
@@ -47,6 +48,8 @@ async function load( more = {} ) {
   run( "js/closet/sync.js" , "ClosetApi" , "ClosetStore" );
   run( "js/closet/keys.js" , "ClosetKeys" );
   RULES.forEach( ( each ) => run( ...each ) );
+  run( "js/closet/phone_code.js" , "PhoneCode" );
+  run( "js/closet/presignup.js" , "Presignup" );
   run( "js/closet/pass.js" , "ClosetPass" );
   run( "js/closet/desk.js" , "ClosetDesk" );
   await page.sodium.ready;

@@ -11,20 +11,21 @@ const ClosetPrinter = {
 
   // The pages of a visit: the family's ticket, unless nobody of it shopped,
   // and one for each guest when asked for. record: the visit as it is stored.
-  // Its ticket was kept with it, so printing again gives the same.
-  tickets( record , values ) {
+  // Its ticket was kept with it, so printing again gives the same. info: from
+  // desk.ticketInfo, for the family's own ticket and never a guest's.
+  tickets( record , values , info = "" ) {
     const { ticket , name , shopping_for , guests } = record;
     // A visit from before tickets were kept has none.
     if ( !ticket ) return [];
     const own = ticket.print_guest_tickets;
-    const pages = shopping_for ? [ this.page( ticket , { people: shopping_for , guests: own ? 0 : guests } , values ) ] : [];
+    const pages = shopping_for ? [ this.page( ticket , { people: shopping_for , guests: own ? 0 : guests , info: info } , values ) ] : [];
     for ( let guest = 1; own && guest <= guests; guest += 1 ) pages.push( this.page( ticket , { people: 1 , guest: guest , numbered: ticket.family_name !== "" && ticket.family_name !== name } , values ) );
     return pages;
   },
 
   // numbered: the guest's number goes after the name too, which a ticket
   // without the full name has.
-  page( ticket , { people , guests = 0 , guest = 0 , numbered = false } , values ) {
+  page( ticket , { people , guests = 0 , guest = 0 , numbered = false , info = "" } , values ) {
     const { code , rtl } = ClosetLanguages.of( ticket.language );
     const style = values[ "ticket.style" ] , site = values[ "ticket.public_url" ];
     const line = ( name , count ) => ClosetLanguages.phrase( code , name ).replace( "%d" , count );
@@ -46,7 +47,7 @@ const ClosetPrinter = {
       name: numbered ? ClosetScreens.text( "ticket_guest_name" , { name: ticket.family_name , number: guest } ) : ticket.family_name,
       // With a QR code and no barcode, the code goes under the name, if any.
       barcode: style === "qr" ? "" : ticket.barcode || "",
-      pass: style === "qr" ? ClosetPass.code( site , ticket.barcode , ticket.number ) : style === "both" && site ? ClosetPass.code( site , ticket.barcode , ticket.number ) : "",
+      pass: style === "qr" || ( style === "both" && site ) ? ClosetPass.code( site , ticket.barcode , ticket.number , info ) : "",
     };
   },
 
@@ -113,8 +114,12 @@ const ClosetPrinter = {
   async visit( id , quiet = false ) {
     const { desk , values } = ClosetScreens;
     const visit = desk.index.visit( id );
-    const tickets = visit ? this.tickets( visit.data , values ) : [];
-    if ( !tickets.length ) return;
+    if ( !this.can( id ) ) return;
+    const { client_id , ticket } = visit.data;
+    // As it is on file now, also when an old ticket is printed again. A ticket
+    // without it is better than none.
+    const info = await desk.ticketInfo( client_id , ticket.barcode ).catch( () => "" );
+    const tickets = this.tickets( visit.data , values , info );
     try {
       if ( await this.print( tickets , values ) === "printer" && !quiet ) Dom.toast( ClosetScreens.count( "printed" , tickets.length ) , "ok" );
     } catch ( error ) {

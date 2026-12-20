@@ -8,7 +8,7 @@ const fs = require( "fs" );
 const path = require( "path" );
 const { loadRules } = require( "./closet_page.js" );
 
-const { ClosetDays , ClosetText , ClosetRules , ClosetSettings , ClosetIndex , ClosetExport } = loadRules();
+const { ClosetDays , ClosetText , ClosetRules , ClosetSettings , ClosetIndex , ClosetExport , ClosetLanguages } = loadRules();
 
 // Go writes an empty list as null and no time as the year 1, where records
 // here have [] and "". A saved ticket has no "again": it only ever was false.
@@ -122,6 +122,12 @@ async function main() {
       if ( failed <= 10 ) console.error( "FAIL " + each.function + ": " + each.name + "\n  want " + want.slice( 0 , 1500 ) + "\n  got  " + got.slice( 0 , 1500 ) );
     }
   }
+  // Every number on a ticket stands in parentheses, in every language.
+  ClosetLanguages.list.forEach( ( { code , ticket } ) => Object.entries( ticket ).forEach( ( [ name , phrase ] ) => {
+    if ( !phrase.includes( "%d" ) ? ![ "clothing_items" , "pants_limit" , "family_size" , "total_items" , "guest" ].includes( name ) || phrase === "" : phrase.includes( "( %d )" ) ) return;
+    failed += 1;
+    console.error( "FAIL ticket wording: " + code + " " + name + ": " + phrase );
+  } ) );
   const unused = Object.keys( rules ).filter( ( name ) => !seen.has( name ) );
   if ( failed || unused.length ) throw new Error( failed + " of " + ( failed + passed ) + " cases differ" + ( unused.length ? "; no cases for " + unused.join( ", " ) : "" ) );
   console.log( "ok: " + passed + " cases as the Go app answered them" );

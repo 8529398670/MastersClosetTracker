@@ -3,6 +3,8 @@
 # names also catch a stray copy anywhere else.
 config.yaml
 secret.key
+# The public website's settings on this computer (config/site.example.json).
+config/site.json
 # A key rotation's new key, and every key it has retired.
 secret.key.*
 config.yaml.bak

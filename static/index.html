@@ -369,6 +369,7 @@
                 <div id="check-in-wait-text" class="fw-semibold"></div>
                 <div id="check-in-choice" class="closet-choice"></div>
               </div>
+              <div id="check-in-change" class="closet-change" hidden></div>
               <div class="row-actions mb-3">
                 <button id="check-in-button" type="button" class="btn btn-primary btn-lg" data-i18n="closet.check_in" data-write></button>
                 <button id="check-in-edit" type="button" class="btn btn-outline-secondary" data-i18n="closet.edit_user"></button>
@@ -557,6 +558,17 @@
               </div>
             </div>
           </form>
+          <section id="website-key-card" class="card mt-3" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="closet.website_key_heading"></h3>
+              <p class="text-body-secondary" data-i18n="closet.website_key_body"></p>
+              <div id="website-key-part" class="mb-3" hidden>
+                <code id="website-key-value" class="closet-code"></code>
+                <button id="website-key-copy" type="button" class="btn btn-sm btn-outline-secondary ms-2" data-i18n="ui.copy"></button>
+              </div>
+              <button id="website-key-make" type="button" class="btn btn-outline-secondary" data-write></button>
+            </div>
+          </section>
         </section>
 
         <section class="view" data-view="sync" data-path="/sync" id="sync-panel" data-closet data-no-track hidden>
@@ -1912,10 +1924,12 @@
   <script src="/js/closet/desk.js"></script>
   <script src="/js/closet/offline.js"></script>
   <script src="/js/closet/languages.js"></script>
+  <script src="/js/closet/phone_code.js"></script>
   <script src="/js/closet/presignup.js"></script>
   <script src="/js/closet/pass.js"></script>
   <script src="/js/closet/print_page.js"></script>
   <script src="/js/closet/printer.js"></script>
+  <script src="/js/closet/pieces.js"></script>
   <script src="/js/closet/screens.js"></script>
   <script src="/js/closet/family_form.js"></script>
   <script src="/js/closet/check_in.js"></script>

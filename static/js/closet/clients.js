@@ -19,7 +19,10 @@ const ClosetClients = ClosetScreens.add( {
     Dom.get( "client-cancel" ).addEventListener( "click" , () => this.leave() );
     Dom.get( "client-check-in" ).addEventListener( "click" , () => ClosetScreens.go( "check-in" , { family: this.id } ) );
     Dom.onPress( Dom.get( "client-delete" ) , () => this.remove() );
-    ClosetPass.toggle( Dom.get( "client-pass-button" ) , Dom.get( "client-pass" ) , () => ( { site: ClosetScreens.values[ "ticket.public_url" ] , barcode: this.form.family.barcodes[ 0 ] , size: 240 } ) );
+    ClosetPass.toggle( Dom.get( "client-pass-button" ) , Dom.get( "client-pass" ) , async () => {
+      const [ barcode ] = this.form.family.barcodes;
+      return { site: ClosetScreens.values[ "ticket.public_url" ] , barcode: barcode , size: 300 , info: await ClosetScreens.desk.phoneInfo( this.id , barcode ) };
+    } );
   },
 
   // Whether each part was left open is this browser's.

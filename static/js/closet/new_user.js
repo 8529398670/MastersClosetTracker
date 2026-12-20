@@ -50,8 +50,11 @@ const ClosetNewUser = ClosetScreens.add( {
     // Without a website there is no pass to offer.
     Dom.show( Dom.get( "new-user-pass-part" ) , site !== "" );
     if ( site ) {
+      const info = await desk.phoneInfo( id , barcode );
+      // Another screen, or locked, by now.
+      if ( ClosetScreens.desk !== desk || !this.made || this.made.uuid !== id ) return;
       const link = ClosetPass.url( site , barcode );
-      ClosetPass.draw( Dom.get( "new-user-pass" ) , { site: site , barcode: barcode , size: 240 } );
+      ClosetPass.draw( Dom.get( "new-user-pass" ) , { site: site , barcode: barcode , size: 300 , info: info } );
       Dom.swap( Dom.get( "new-user-link" ) , Dom.el( "a" , { text: link , attrs: { href: link , target: "_blank" , rel: "noopener noreferrer" } } ) );
     }
     Dom.show( Dom.get( "new-user-done" ) , true );

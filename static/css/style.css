@@ -971,6 +971,12 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-duplicate { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem 1rem; }
 .closet-duplicate-out .closet-family { opacity: 0.55; }
 
+/* Changes from a family's phone, waiting for an answer. */
+.closet-change { margin-bottom: 1rem; padding: 0.75rem; border: 2px solid var(--app-btn-warning); border-radius: var(--bs-border-radius); }
+.closet-change-value { white-space: pre-line; overflow-wrap: anywhere; }
+/* Unticked: what they have now stays. */
+.closet-change-out .closet-change-new { font-weight: 400 !important; text-decoration: line-through; opacity: 0.55; }
+
 /* A QR code keeps its white edge in the dark theme, or phones cannot read it. */
 .closet-pass { max-width: 100%; padding: 6px; border-radius: 8px; background: #fff; }
 .closet-pass canvas { display: block; width: 100%; height: 100%; }

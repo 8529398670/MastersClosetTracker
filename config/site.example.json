@@ -1,0 +1,6 @@
+{
+  "port": 8070,
+  "calendar": "https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FNew_York&src=example%40example.org",
+  "ical": "https://calendar.google.com/calendar/ical/example%40example.org/public/basic.ics",
+  "key": ""
+}

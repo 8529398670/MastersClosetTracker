@@ -162,7 +162,7 @@ func draw( on canvas , text *writer , ticket Ticket , at int ) ( err error ) {
 			name_x , name_y , code_y = column + name_max / 2 , 5.1 , 5.25
 		}
 		var pass []byte
-		if pass , err = passPNG( ticket.Pass , passLevel ); err != nil { return }
+		if pass , err = passPNG( ticket.Pass , passLevel( ticket.Pass ) ); err != nil { return }
 		if err = on.picture( fmt.Sprintf( "pass-%d" , at ) , pass , left , top , size ); err != nil { return }
 	}
 	text.centered( text.shape( ticket.Name , false ) , 16 , 8 , name_max , name_x , name_y )

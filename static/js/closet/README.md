@@ -19,7 +19,9 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `check_in.js`, `new_user.js`, `clients.js`, `history.js`, `barcodes.js`, `closet_settings.js` | One screen each; `history.js` also has the Day screen |
 | `family_form.js` | The form for one family, new or edited |
 | `languages.js` | Ticket languages: their phrases and field labels |
-| `presignup.js` | Reads the code a family makes on the public website |
+| `phone_code.js` | The encrypted codes between a family's phone and the desk, both ways. The public website (`site/`) uses it too |
+| `presignup.js` | Reads sign-up codes from before they were encrypted |
+| `pieces.js` | Text and buttons that the screens and the public website share |
 | `printer.js` | Words a visit's tickets and prints them, through the print helper (`cmd/printer`) or the browser |
 | `print_page.js` | Draws the tickets for the browser's own print window |
 | `pass.js` | The phone pass: its link and QR code |
@@ -28,6 +30,11 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 The four `docs_*.js` files and `vendor/sodium.js` are copied unchanged from
 E2EEDB at commit `7b762a7`. Fix a problem in them there, then copy them again.
 
+The public website also loads `pieces.js`, `languages.js`, `pass.js`,
+`print_page.js` and `family_form.js`, so those run without the other files. The
+list is in `site/files.go` and `docker/site/Dockerfile`.
+
+`node scripts/check_phone_code.js` checks the codes.
 `node scripts/check_rules.js` compares the rules with the old app's answers in
 `testdata/rules`. `node scripts/check_closet.js` runs the rest, except the
 screens, against a new running app with no closet yet, as several laptops would.

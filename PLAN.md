@@ -14,7 +14,7 @@ The remake is one web app on a server, used from the browser. It keeps the exist
 - Sign-in uses a link and a session cookie. A 4-digit PIN then unlocks the data each session, and again after 30 idle minutes.
 - Data from every older version is combined and deduplicated.
 
-**Not in this version:** phones as check-in stations, Safari with the print helper, and changes to the public website or its QR passes.
+**Not in this version:** phones as check-in stations, and Safari with the print helper.
 
 ## Public repository rules
 
@@ -204,7 +204,7 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 - The old interface has its own `app.css` that reuses names like `.btn`, `.card` and `.row`. Convert the markup to the template's Bootstrap with the same layout, wording and flow. The maroon `#913C67` becomes the accent.
 - Text moves to `language.yaml`. Translated field labels and ticket languages are kept.
-- Keep the public calendar link. The phone-pass QR setting is now part of the ticket's style (phase 6). The pre-signup format stays compatible with codes already saved on phones.
+- Keep the public calendar link. The phone-pass QR setting is now part of the ticket's style (phase 6). Sign-up codes already saved on phones can still be read.
 
 **Done when:** a volunteer can register, find and check in an invented family offline without help.
 
@@ -243,6 +243,26 @@ For the real import: copy the old databases again after their last use, run the 
 
 **Done when:** the live closet holds every record and a sample of families has been checked by hand.
 
+### The public website
+
+**Status:** built 2026-12-20 and checked with invented families, in Chrome as the family's phone and the laptop. Not running yet: it needs the live closet's website key. Left: a real phone with the desk's scanner, then the switch from the old website.
+
+A small container of its own, from this repository (`site/`, `docker/site/Dockerfile`, `docker/run_site.sh`). It has no database, no accounts and no way to reach the closet app.
+
+- It shows the calendar, and the family's QR code once they scanned a ticket or the laptop's screen. The phone keeps the code, also without a signal.
+- "Edit my info" and the sign-up before a first visit are the desk's own form (`family_form.js`), without the barcodes and the verified mark.
+- What a family types is encrypted on their phone into the QR code they show. Only an unlocked closet can read it. The website's server never gets it readable.
+- At the desk a sign-up fills the new user form. Changes come up beside the family, old and new, each with a checkbox. The volunteer accepts those that are right, or ignores them all. A code is asked about once.
+- A family's current info reaches their phone through "Send to phone" on the laptop, and through the QR code on their ticket. Admins choose how much a ticket has (`ticket.phone_info`): all, minimal (name, family size, and the members with ages; the default), or nothing. With minimal, the phone's form leaves the other fields empty, and empty means no change. A family that wants no name on its tickets gets none in that code. Guests' own tickets never have it.
+- The website key is made once on the Closet settings screen. Its private half is a sealed record. Its public half goes into the website's `config/site.json`. Making a new one ends the codes already out, but not the barcodes.
+- The codes are protobuf, deflated when that is smaller, then encrypted (`phone_code.js`).
+
+**Accepted limits:** anyone who finds a ticket can open its info on the website. Anyone who knows a barcode can make a change code, which is why a volunteer accepts it. The website's server briefly gets the barcode and the encrypted code, to give them back as a cookie that outlasts Safari's seven days.
+
+**To switch:** make the website key, fill in `config/site.json`, run it on a spare port, try a phone and the scanner, then stop the old website and take its port. Laptops need the new print helper before the website key is made.
+
+**Done when:** a family's change goes from their own phone through the desk's scanner into the closet, and the old website is off.
+
 ### Phase 8: Pilot and switch
 
 1. Turn on the remote backup, then restore one on another machine. The closet key and the access key are kept separately.
@@ -251,7 +271,7 @@ For the real import: copy the old databases again after their last use, run the 
 4. Set up each laptop: disk encryption, browser, print helper, sign-in link, PIN, and a test ticket.
 5. Import once, after the old system's last use, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
 6. Fix what the day turned up and switch every laptop.
-7. Turn the old hub, remote database and laptop apps off only when the project owner approves. The public website keeps running, so printed QR passes still work.
+7. Turn the old hub, remote database and laptop apps off only when the project owner approves. The public website is replaced on its own schedule (above), so printed QR passes still work.
 
 **Going back:** if the pilot fails, return to the old system and enter that day's check-ins there from the new app's day export. Nothing old is changed or deleted before step 7.
 

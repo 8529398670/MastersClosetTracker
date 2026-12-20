@@ -35,9 +35,14 @@ const (
 	qrImageMargin = 0.5
 )
 
-// passLevel is the ticket QR's error correction: "Q", the same level
-// qr-code-styling uses, so the cross can cover part of the code.
-const passLevel = qrcode.High
+// passLevel is the ticket QR's error correction: "Q", so the cross can cover
+// part of the code, and "M" for a long one, which keeps its dots large enough
+// to scan (styled in pass.js does the same).
+func passLevel( data string ) ( level qrcode.RecoveryLevel ) {
+	level = qrcode.High
+	if len( data ) > 64 { level = qrcode.Medium }
+	return
+}
 
 // ecShare is how much of the code each error-correction level can lose,
 // as qr-code-styling budgets it for the image.

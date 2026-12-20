@@ -1,0 +1,13 @@
+/* The public website, over the closet app's style.css. */
+body.site { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: var(--app-bg); }
+.site-head { padding: 1rem 0.75rem 0.5rem; text-align: center; }
+.site-head img { width: 240px; max-width: 70%; height: auto; }
+.site-head h1 { margin: 0.5rem 0 0; font-size: 1.25rem; }
+.site-main { width: 100%; max-width: 30rem; margin: 0 auto; padding: 0.5rem 0.75rem 1rem; }
+.site-main-wide { max-width: 60rem; }
+.site-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0.5rem 0; }
+/* A scanner wants even white around a code. */
+.site-code { display: flex; justify-content: center; margin-bottom: 0.75rem; padding: 0.75rem; border-radius: 0.75rem; background: #fff; }
+.site-bars { width: 100%; height: 7rem; fill: #000; }
+.site-number { margin-bottom: 0.25rem; font-family: var(--bs-font-monospace); font-size: 1.25rem; letter-spacing: 0.1em; overflow-wrap: anywhere; }
+.site-calendar { flex: 1 1 auto; width: 100%; min-height: 600px; border: 0; background: #fff; }
