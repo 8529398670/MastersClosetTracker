@@ -90,9 +90,11 @@ class FamilyForm {
     ] } );
   }
 
+  // On the desk, autocomplete is a word no browser knows: with "off" Chrome
+  // still offers to save a typed address.
   input( { path , word , type , required , fill } ) {
     const id = this.id + "-" + word;
-    const input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: type || "text" , autocomplete: ( this.phone && fill ) || "off" } } );
+    const input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: type || "text" , autocomplete: this.phone ? fill || "off" : "closet-family" } } );
     if ( required && !this.family && !this.blank ) input.required = true;
     const parts = [ this.label( "label" , "field_" + path.replaceAll( "." , "_" ) , word , id ) , input ];
     if ( path === "family_size" ) {

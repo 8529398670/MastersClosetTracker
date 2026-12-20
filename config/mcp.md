@@ -25,7 +25,6 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_delete_user`](#admin_delete_user) | [`POST /api/admin/users/{user_id}/delete`](api.md#post-apiadminusersuser_iddelete) | admin keys | Delete an account (admin) |
 | [`admin_delete_user_bulk`](#admin_delete_user_bulk) | [`POST /api/bulk/admin/users/delete`](api.md#post-apibulkadminusersdelete) | admin keys | Delete an account, for many at once (admin) |
 | [`admin_get_theme_defaults`](#admin_get_theme_defaults) | [`GET /api/admin/theme-defaults`](api.md#get-apiadmintheme-defaults) | admin keys | Default themes (admin) |
-| [`admin_list_files`](#admin_list_files) | [`GET /api/admin/files`](api.md#get-apiadminfiles) | admin keys | List everyone's files (admin) |
 | [`admin_list_invite_links`](#admin_list_invite_links) | [`GET /api/admin/invite-links`](api.md#get-apiadmininvite-links) | admin keys | List invite links (admin) |
 | [`admin_list_mirrors`](#admin_list_mirrors) | [`GET /api/admin/mirrors`](api.md#get-apiadminmirrors) | admin keys | Mirrors between accounts (admin) |
 | [`admin_list_user_sessions`](#admin_list_user_sessions) | [`GET /api/admin/users/{user_id}/sessions`](api.md#get-apiadminusersuser_idsessions) | admin keys | An account's signed-in devices (admin) |
@@ -53,27 +52,15 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_set_user_role`](#admin_set_user_role) | [`POST /api/admin/users/{user_id}/role`](api.md#post-apiadminusersuser_idrole) | admin keys | Change an account's role (admin) |
 | [`admin_set_user_role_bulk`](#admin_set_user_role_bulk) | [`POST /api/bulk/admin/users/role`](api.md#post-apibulkadminusersrole) | admin keys | Change an account's role, for many at once (admin) |
 | [`admin_set_user_theme`](#admin_set_user_theme) | [`POST /api/admin/users/{user_id}/theme`](api.md#post-apiadminusersuser_idtheme) | admin keys | Give an account a theme (admin) |
-| [`admin_storage`](#admin_storage) | [`GET /api/admin/storage`](api.md#get-apiadminstorage) | admin keys | Storage for everyone (admin) |
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
-| [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
-| [`files_delete_bulk`](#files_delete_bulk) | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) | any key | Delete a file, for many at once |
-| [`files_download_url`](#files_download_url) | [`GET /api/files/{file_id}/download`](api.md#get-apifilesfile_iddownload) | any key | Where to download a file |
-| [`files_finish_upload`](#files_finish_upload) | [`POST /api/files/{file_id}/finish`](api.md#post-apifilesfile_idfinish) | any key | Finish an upload |
-| [`files_get`](#files_get) | [`GET /api/files/{file_id}`](api.md#get-apifilesfile_id) | any key | One of your files |
-| [`files_list`](#files_list) | [`GET /api/files`](api.md#get-apifiles) | any key | List your files |
-| [`files_rename`](#files_rename) | [`POST /api/files/{file_id}/rename`](api.md#post-apifilesfile_idrename) | any key | Rename a file |
-| [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
-| [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
-| [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
-| [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
@@ -318,26 +305,6 @@ The theme list everyone without their own list sees. themes is null while the bu
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-
-## admin_list_files
-
-Every account's files, a page at a time, with whose each one is (user_id, user_name). next is the offset of the following page, or null on the last one.
-
-|  |  |
-|---|---|
-| Route | [`GET /api/admin/files`](api.md#get-apiadminfiles) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `dir` | string | no | one of `asc`, `desc` | Default asc. |
-| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
-| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
-| `q` | string | no |  | Keep files whose name or owner contains this, in any case. |
-| `sort` | string | no | one of `name`, `user_name`, `size`, `created_at` | Field to sort the whole list by. Rows without it go last. |
 
 ## admin_list_invite_links
 
@@ -865,21 +832,6 @@ Put one theme (the Theme schema) on another account and make it the one it uses.
 | `theme.surface` | string | no |  | Cards. Left out: the mode's own. |
 | `user_id` | integer | yes | at least 1 | The account's id, from GET /api/admin/users (admin_list_users over MCP). |
 
-## admin_storage
-
-How many bytes everyone's files use together, and this instance's storage limit (0 for none).
-
-|  |  |
-|---|---|
-| Route | [`GET /api/admin/storage`](api.md#get-apiadminstorage) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-
 ## admin_switch_on_invite_link
 
 Undo admin_revoke_invite_link: anyone still holding the link can use it again. The link then counts as this key's: revoking the key switches it off.
@@ -962,178 +914,6 @@ A link that signs your own account in on a browser or another device. An API key
 | `expires_in_minutes` | integer or null | no | 0 to 525600 | 0 never expires. Default auth.login_token_ttl_seconds for a link that works once, auth.multi_use_login_token_ttl_seconds otherwise. |
 | `max_uses` | integer or null | no | 0 to 1000 | Sign-ins the link allows: 1-1000, or 0 for unlimited. Default 1. |
 
-## files_delete
-
-Move one of your files to the bin. It can be restored for ten minutes; after that it is gone. files_restore brings it back.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) |
-| Read only | no |
-| Destructive | yes |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-
-## files_delete_bulk
-
-Runs files_delete once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/bulk/files/delete`](api.md#post-apibulkfilesdelete) |
-| Read only | no |
-| Destructive | yes |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
-| `items[].file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
-
-## files_download_url
-
-The address of one of your files. GET it over HTTP with the same Authorization: Bearer header this MCP connection uses; the bytes do not come through MCP.
-
-|  |  |
-|---|---|
-| Route | [`GET /api/files/{file_id}/download`](api.md#get-apifilesfile_iddownload) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-
-## files_finish_upload
-
-Seal an upload once every piece has arrived; the file is then ready to download. Asked again, it answers the same. If pieces are missing it says how many arrived (received).
-
-|  |  |
-|---|---|
-| Route | [`POST /api/files/{file_id}/finish`](api.md#post-apifilesfile_idfinish) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-
-## files_get
-
-One file: its details, and for an unfinished upload how many pieces have arrived (received), which is where to resume.
-
-|  |  |
-|---|---|
-| Route | [`GET /api/files/{file_id}`](api.md#get-apifilesfile_id) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-
-## files_list
-
-Your uploaded files, a page at a time: id, name, type, size, state (always ready: a file still uploading is not listed) and when. next is the offset of the following page, or null on the last one.
-
-|  |  |
-|---|---|
-| Route | [`GET /api/files`](api.md#get-apifiles) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `dir` | string | no | one of `asc`, `desc` | Default asc. |
-| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
-| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
-| `q` | string | no |  | Keep files whose name contains this, in any case. |
-| `sort` | string | no | one of `name`, `size`, `created_at` | Field to sort the whole list by. Rows without it go last. |
-
-## files_rename
-
-Give one of your files a new name. expect, when given, is the name you think it has now; a rename made meanwhile is refused with the current name.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/files/{file_id}/rename`](api.md#post-apifilesfile_idrename) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `expect` | string or null | no |  | The name you think it has. Answers 409 if it has another. |
-| `file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-| `name` | string | yes |  | Cleaned like an upload's name. 1-255 bytes. |
-
-## files_restore
-
-Bring back a file you deleted, while it is still in the bin and your storage quota has room.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-
-## files_restore_bulk
-
-Runs files_restore once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
-| `items[].file_id` | string | yes |  | The file's id, from GET /api/files (files_list over MCP). |
-| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
-
-## files_start_upload
-
-Reserve room for a file and get where to send it. The bytes do not go through MCP: POST each piece of chunk_bytes bytes (the last may be shorter), in order from index 0, as the raw body (Content-Type: application/octet-stream) to chunk_url with {index} filled in and the same Authorization: Bearer header this MCP connection uses. curl is a shell recipe that does all of it. Then call files_finish_upload.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/files`](api.md#post-apifiles) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `name` | string | yes |  |  |
-| `size` | integer | yes | at least 0 |  |
-| `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
-
 ## label_my_session
 
 Give one of your devices a name (at most 80 characters; empty clears it). expect, when given, is the name you think it has now.
@@ -1203,21 +983,6 @@ Makes an agent key: acts as the same account as the calling key, an hour by defa
 | `expires_in_minutes` | integer or null | no | 1 to 1440 | 1-1440 (24 hours). Default 60. Never later than the calling key's own expiry. |
 | `name` | string | no | at most 80 characters | A label for the key list. Default: Agent key. |
 | `role` | string | no | one of `admin`, `user`, `viewer` | Default: the calling key's role. May be lower, never higher. |
-
-## my_storage
-
-How many bytes your files use, and your quota (files.quota_bytes_per_user, always above 0).
-
-|  |  |
-|---|---|
-| Route | [`GET /api/account/storage`](api.md#get-apiaccountstorage) |
-| Read only | yes |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
 
 ## rename_account
 
@@ -1392,7 +1157,6 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/admin/users/{user_id}/export`](api.md#post-apiadminusersuser_idexport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
-| [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |
 | [`POST /api/logout`](api.md#post-apilogout) | Ends a browser session; a key has none to end. |

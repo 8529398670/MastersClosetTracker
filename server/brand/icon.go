@@ -186,6 +186,14 @@ func Scaled( source image.Image , size int ) ( result *image.RGBA ) {
 	return
 }
 
+// onWhite is picture with white behind whatever is clear in it.
+func onWhite( picture *image.RGBA ) ( result *image.RGBA ) {
+	result = image.NewRGBA( picture.Bounds() )
+	xdraw.Draw( result , result.Bounds() , image.White , image.Point{} , xdraw.Src )
+	xdraw.Draw( result , result.Bounds() , picture , picture.Bounds().Min , xdraw.Over )
+	return
+}
+
 // PNG encodes a picture.
 func PNG( picture image.Image ) ( result []byte ) {
 	var buffer bytes.Buffer

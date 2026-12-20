@@ -102,14 +102,8 @@ const Api = {
     return this.request( "/api/login" , { method: "POST" , body: { credential: credential } } );
   },
 
-  // What the signed-out page needs: whether passwords are on, and the salt.
-  loginOptions() { return this.request( "/api/login/options" ); },
-
-  // Signing in by password, and giving the code an account with two-factor
-  // on is asked for. No session yet, so the same rule as login().
-  passwordLogin( username , digest ) {
-    return this.request( "/api/login/password" , { method: "POST" , body: { username: username , password_digest: digest } } );
-  },
+  // The code an account with two-factor on is asked for. No session yet, so
+  // the same rule as login().
   finishSignIn( challenge , code ) {
     return this.request( "/api/login/two-factor" , { method: "POST" , body: { challenge: challenge , code: code } } );
   },
@@ -141,11 +135,6 @@ const Api = {
   // The themes everyone without their own list sees; null is the built-in ones.
   themeDefaults()              { return this.request( "/api/admin/theme-defaults" ); },
   setThemeDefaults( themes , builtins ) { return this.post( "/api/admin/theme-defaults" , { themes: themes , builtins: builtins || 0 } ); },
-  // digest is what password.js derived; the password itself is never sent.
-  // An empty digest removes the password.
-  setPassword( username , digest , code ) {
-    return this.post( "/api/account/password" , { username: username , password_digest: digest , code: code } );
-  },
   startTwoFactor()             { return this.post( "/api/account/two-factor/start" ); },
   confirmTwoFactor( code )     { return this.post( "/api/account/two-factor/confirm" , { code: code } ); },
   disableTwoFactor( code )     { return this.post( "/api/account/two-factor/disable" , { code: code } ); },
@@ -197,9 +186,6 @@ const Api = {
   revokeAccess( userId )       { return this.post( "/api/admin/users/" + userId + "/revoke-access" ); },
   deleteUser( userId )         { return this.post( "/api/admin/users/" + userId + "/delete" ); },
   resetTwoFactor( userId )     { return this.post( "/api/admin/users/" + userId + "/reset-two-factor" ); },
-  setPasswordAccess( userId , allowed ) {
-    return this.post( "/api/owner/users/" + userId + "/password-access" , { allowed: allowed } );
-  },
   listInvites( offset , params ) { return this.request( "/api/admin/invite-links" + this.query( { offset: offset , ...params } ) ); },
   createInvite( label , maxUses , days , role ) {
     return this.post( "/api/admin/invite-links" , { label: label , max_uses: maxUses , days: days , role: role || "user" } );
@@ -311,34 +297,6 @@ const Api = {
   ipNames()                    { return this.request( "/api/owner/logs/ip-names" ); },
   setIpName( target , name )   { return this.post( "/api/owner/logs/ip-names" , { target: target , name: name } ); },
   deleteIpName( target )       { return this.post( "/api/owner/logs/ip-names/delete" , { target: target } ); },
-
-  // Files. A piece's body is the file's own bytes, so unlike every other POST
-  // its CSRF token goes in a header.
-  files( offset , params )     { return this.request( "/api/files" + this.query( { offset: offset , ...params } ) ); },
-  allFiles( offset , params )  { return this.request( "/api/admin/files" + this.query( { offset: offset , ...params } ) ); },
-  storage()                    { return this.request( "/api/account/storage" ); },
-  allStorage()                 { return this.request( "/api/admin/storage" ); },
-  createFile( name , size , type ) { return this.post( "/api/files" , { name: name , size: size , type: type } ); },
-  sendFileChunk( id , index , piece ) {
-    return this.request( "/api/files/" + encodeURIComponent( id ) + "/chunks/" + index , {
-      method: "POST",
-      headers: { "Content-Type": "application/octet-stream" , "X-CSRF-Token": this.csrfToken },
-      raw: piece,
-    } );
-  },
-  finishFile( id )             { return this.post( "/api/files/" + encodeURIComponent( id ) + "/finish" ); },
-  renameFile( id , name , expect ) {
-    return this.post( "/api/files/" + encodeURIComponent( id ) + "/rename" , { name: name , expect: expect } );
-  },
-  renameAnyFile( id , name , expect ) {
-    return this.post( "/api/admin/files/" + encodeURIComponent( id ) + "/rename" , { name: name , expect: expect } );
-  },
-  deleteFile( id )             { return this.post( "/api/files/" + encodeURIComponent( id ) + "/delete" ); },
-  restoreFile( id )            { return this.post( "/api/files/" + encodeURIComponent( id ) + "/restore" ); },
-  deleteAnyFile( id )          { return this.post( "/api/admin/files/" + encodeURIComponent( id ) + "/delete" ); },
-  restoreAnyFile( id )         { return this.post( "/api/admin/files/" + encodeURIComponent( id ) + "/restore" ); },
-  fileDownloadPath( id )       { return "/api/files/" + encodeURIComponent( id ) + "/download"; },
-  anyFileDownloadPath( id )    { return "/api/admin/files/" + encodeURIComponent( id ) + "/download"; },
 
   // Webhooks (owner only). A test is queued, not sent, by the time this answers.
   webhooks( offset , params )  { return this.request( "/api/owner/webhooks" + this.query( { offset: offset , ...params } ) ); },

@@ -84,7 +84,7 @@
           <a class="nav-link" href="/check-in" data-nav="check-in"><i class="bi bi-person-check" aria-hidden="true"></i><span data-i18n="nav.check_in"></span></a>
           <a class="nav-link" href="/new-user" data-nav="new-user" data-write><i class="bi bi-person-plus" aria-hidden="true"></i><span data-i18n="nav.new_user"></span></a>
           <a class="nav-link" href="/users" data-nav="clients"><i class="bi bi-people" aria-hidden="true"></i><span data-i18n="nav.clients"></span></a>
-          <a class="nav-link" href="/check-ins" data-nav="check-ins"><i class="bi bi-calendar3" aria-hidden="true"></i><span data-i18n="nav.check_ins"></span></a>
+          <a class="nav-link" href="/history" data-nav="history"><i class="bi bi-calendar3" aria-hidden="true"></i><span data-i18n="nav.history"></span></a>
           <a class="nav-link" href="/barcodes" data-nav="barcodes"><i class="bi bi-upc-scan" aria-hidden="true"></i><span data-i18n="nav.barcodes"></span></a>
           <a class="nav-link" href="/closet-settings" data-nav="closet-settings"><i class="bi bi-bag-heart" aria-hidden="true"></i><span data-i18n="nav.closet_settings"></span></a>
           <a class="nav-link" href="/sync" data-nav="sync"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span data-i18n="nav.sync"></span></a>
@@ -92,7 +92,6 @@
           <a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
           <a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
           <a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
-          <a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
           <a class="nav-link" href="/about" data-nav="about"><i class="bi bi-info-circle" aria-hidden="true"></i><span data-i18n="nav.about"></span></a>
 
           <div id="sidebar-admin" class="sidebar-group" hidden>
@@ -166,22 +165,6 @@
           <p id="session-ended" class="alert alert-warning mb-0" data-i18n="signed_out.session_ended" hidden></p>
 
           <p id="closet-deleted" class="alert alert-warning mb-0" data-i18n="closet.deleted_here" hidden></p>
-
-          <!-- Only while the owner has auth.passwords on; see password.js. -->
-          <div id="password-login" class="mt-3" hidden>
-            <h3 class="h6" data-i18n="signed_out.password_heading"></h3>
-            <form id="password-login-form">
-              <div class="mb-3">
-                <label for="login-username" class="form-label" data-i18n="signed_out.username_label"></label>
-                <input id="login-username" class="form-control" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
-              </div>
-              <div class="mb-3">
-                <label for="login-password" class="form-label" data-i18n="signed_out.password_label"></label>
-                <input id="login-password" class="form-control" name="password" type="password" autocomplete="current-password" required />
-              </div>
-              <button id="password-login-button" type="submit" class="btn btn-primary" data-i18n="signed_out.password_button"></button>
-            </form>
-          </div>
         </div>
       </section>
 
@@ -260,7 +243,7 @@
             <form id="join-pin-form" autocomplete="off">
               <div class="mb-3">
                 <label for="join-pin" class="form-label" data-i18n="join.pin_label"></label>
-                <input id="join-pin" class="form-control" name="pin" type="password" inputmode="numeric" maxlength="8" required />
+                <input id="join-pin" class="form-control" name="pin" type="text" data-secret inputmode="numeric" maxlength="8" required />
               </div>
               <div class="row-actions">
                 <button type="submit" class="btn btn-primary" data-i18n="join.pin_button"></button>
@@ -288,7 +271,7 @@
               <form id="closet-unlock-form" autocomplete="off" hidden>
                 <div class="mb-3">
                   <label for="closet-pin" class="form-label" data-i18n="closet.pin_label"></label>
-                  <input id="closet-pin" class="form-control form-control-lg closet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                  <input id="closet-pin" class="form-control form-control-lg closet-pin" type="text" data-secret inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
                 </div>
                 <div class="row-actions">
                   <button type="submit" class="btn btn-primary" data-i18n="closet.unlock"></button>
@@ -301,11 +284,11 @@
                 <p data-i18n="closet.new_pin_body"></p>
                 <div class="mb-3">
                   <label for="closet-new-pin-one" class="form-label" data-i18n="closet.new_pin_label"></label>
-                  <input id="closet-new-pin-one" class="form-control form-control-lg closet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                  <input id="closet-new-pin-one" class="form-control form-control-lg closet-pin" type="text" data-secret inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
                 </div>
                 <div class="mb-3">
                   <label for="closet-new-pin-two" class="form-label" data-i18n="closet.new_pin_again"></label>
-                  <input id="closet-new-pin-two" class="form-control form-control-lg closet-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
+                  <input id="closet-new-pin-two" class="form-control form-control-lg closet-pin" type="text" data-secret inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required />
                 </div>
                 <button type="submit" class="btn btn-primary" data-i18n="closet.new_pin_button"></button>
               </form>
@@ -315,7 +298,7 @@
                 <form id="closet-paste-form" autocomplete="off">
                   <div class="mb-3">
                     <label for="closet-paste" class="form-label" data-i18n="closet.paste_label"></label>
-                    <input id="closet-paste" class="form-control" type="password" autocomplete="off" spellcheck="false" required />
+                    <input id="closet-paste" class="form-control" type="text" data-secret autocomplete="off" spellcheck="false" required />
                   </div>
                   <button type="submit" class="btn btn-primary" data-i18n="closet.paste_button"></button>
                 </form>
@@ -480,7 +463,7 @@
           </div>
         </section>
 
-        <section class="view" data-view="check-ins" data-path="/check-ins" data-closet data-no-track hidden>
+        <section class="view" data-view="history" data-path="/history" data-closet data-no-track hidden>
           <h2 class="view-title" data-i18n="closet.history_heading"></h2>
           <div id="history-totals" class="closet-stats"></div>
           <div class="closet-tools">
@@ -491,8 +474,8 @@
           <div id="history-list" class="list-group"></div>
         </section>
 
-        <section class="view view-wide" data-view="day" data-path="/check-ins/day" data-closet data-no-track hidden>
-          <p class="mb-2"><a href="/check-ins" class="btn btn-sm btn-outline-secondary" data-i18n="closet.all_days"></a></p>
+        <section class="view view-wide" data-view="day" data-path="/history/day" data-closet data-no-track hidden>
+          <p class="mb-2"><a href="/history" class="btn btn-sm btn-outline-secondary" data-i18n="closet.all_days"></a></p>
           <h2 id="day-title" class="view-title"></h2>
           <div id="day-pills" class="d-flex flex-wrap gap-2 mb-3"></div>
           <div class="closet-tools">
@@ -698,40 +681,6 @@
             </div>
           </section>
 
-          <!-- Only while the owner has auth.passwords on; see password.js. -->
-          <section class="card" id="password-panel" data-path="/account/password" data-write data-sign-in hidden>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="password.heading"></h3>
-              <p class="text-body-secondary" data-i18n="password.description"></p>
-              <p><span id="password-status" class="badge text-bg-secondary"></span></p>
-              <form id="password-form">
-                <div class="mb-3">
-                  <label for="password-username" class="form-label" data-i18n="password.username_label"></label>
-                  <input id="password-username" class="form-control" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
-                         minlength="3" maxlength="32" pattern="[A-Za-z0-9._\-]{3,32}" required />
-                  <div class="form-text" data-i18n="password.username_help"></div>
-                </div>
-                <div class="mb-3">
-                  <label for="password-new" class="form-label" data-i18n="password.new_label"></label>
-                  <input id="password-new" class="form-control" name="new_password" type="password" autocomplete="new-password" required />
-                  <div class="form-text" data-i18n="password.new_help"></div>
-                </div>
-                <div class="mb-3">
-                  <label for="password-confirm" class="form-label" data-i18n="password.confirm_label"></label>
-                  <input id="password-confirm" class="form-control" name="confirm_password" type="password" autocomplete="new-password" required />
-                </div>
-                <div id="password-code-row" class="mb-3" hidden>
-                  <label for="password-code" class="form-label" data-i18n="two_factor.code_label"></label>
-                  <input id="password-code" class="form-control" name="code" autocomplete="one-time-code" spellcheck="false" maxlength="24" />
-                </div>
-                <div class="row-actions">
-                  <button type="submit" class="btn btn-primary" data-i18n="password.save_button"></button>
-                  <button type="button" id="password-remove-button" class="btn btn-outline-danger" data-i18n="password.remove_button" hidden></button>
-                </div>
-              </form>
-            </div>
-          </section>
-
           <!-- Only for non-admin accounts; see pin.js. -->
           <section class="card" id="pin-panel" data-path="/account/pin" data-write data-sign-in hidden>
             <div class="card-body">
@@ -741,7 +690,7 @@
               <form id="pin-form" autocomplete="off">
                 <div class="mb-3">
                   <label for="pin-value" class="form-label" data-i18n="pin.label"></label>
-                  <input id="pin-value" class="form-control" name="pin" type="password" inputmode="numeric" minlength="4" maxlength="8"
+                  <input id="pin-value" class="form-control" name="pin" type="text" data-secret inputmode="numeric" minlength="4" maxlength="8"
                          pattern="[0-9]{4,8}" required data-i18n-attr="placeholder:pin.placeholder" />
                 </div>
                 <div class="row-actions">
@@ -1091,72 +1040,6 @@
               </div>
               <p class="small text-body-secondary" data-i18n="shortcuts.escape_note"></p>
               <button id="shortcuts-reset-all" type="button" class="btn btn-outline-secondary" data-i18n="shortcuts.reset_all" hidden></button>
-            </div>
-          </section>
-        </section>
-
-        <section class="view view-wide" data-view="files" data-path="/files" id="files-panel" hidden>
-          <h2 class="view-title" data-i18n="files.heading"></h2>
-          <p class="view-description" data-i18n="files.description"></p>
-
-          <!-- Upload above, the list it adds to below at the full width, as on
-               Users: a table takes the most room (see "Hard rules" in
-               references/frontend.md). -->
-          <section class="card" data-write>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="files.upload_heading"></h3>
-              <!-- One picker and its progress: a column, not the card's width. -->
-              <div class="row"><div class="col-md-8 col-xl-6">
-              <label for="file-input" class="form-label" data-i18n="files.upload_label"></label>
-              <input id="file-input" class="form-control" type="file" multiple />
-              <p class="form-text mb-0" data-i18n="files.drop_hint"></p>
-
-              <div id="file-progress-box" class="mt-3" hidden>
-                <div id="file-progress-text" class="small text-body-secondary mb-1 text-break"></div>
-                <div class="d-flex align-items-center gap-2">
-                  <progress id="file-progress" class="flex-grow-1" max="1" value="0" aria-labelledby="file-progress-text"></progress>
-                  <button id="file-cancel" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="ui.cancel"></button>
-                </div>
-              </div>
-
-              <div id="files-usage" class="mt-3" hidden>
-                <div id="files-usage-text" class="small text-body-secondary mb-1"></div>
-                <progress id="files-usage-bar" class="w-100" max="1" value="0" aria-labelledby="files-usage-text"></progress>
-              </div>
-              </div></div>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="files.list_heading"></h3>
-              <div id="files-everyone-field" class="form-check form-switch" hidden>
-                <input id="files-everyone" class="form-check-input" type="checkbox" role="switch" />
-                <label for="files-everyone" class="form-check-label" data-i18n="files.everyone_label"></label>
-              </div>
-              <p id="files-usage-all" class="small text-body-secondary mt-2 mb-0" hidden></p>
-
-              <div class="mt-3" role="search">
-                <label for="files-search" class="visually-hidden" data-i18n="files.search_label"></label>
-                <input id="files-search" class="form-control" type="search" autocomplete="off"
-                       data-i18n-attr="placeholder:files.search_label" />
-              </div>
-
-              <div class="table-responsive mt-3">
-                <table id="files-table" class="table table-hover align-middle">
-                  <thead>
-                    <tr>
-                      <th scope="col" data-sort="name"><button type="button" class="th-sort" data-i18n="files.table_name"></button></th>
-                      <th scope="col" id="files-owner-column" data-sort="user_name" hidden><button type="button" class="th-sort" data-i18n="files.table_owner"></button></th>
-                      <th scope="col" data-sort="size"><button type="button" class="th-sort" data-i18n="files.table_size"></button></th>
-                      <th scope="col" data-sort="created_at"><button type="button" class="th-sort" data-i18n="files.table_uploaded"></button></th>
-                      <th scope="col" data-i18n="files.table_actions"></th>
-                    </tr>
-                  </thead>
-                  <tbody></tbody>
-                </table>
-              </div>
-              <p id="files-empty" class="text-body-secondary mb-0" data-i18n="files.empty" hidden></p>
             </div>
           </section>
         </section>
@@ -1725,7 +1608,7 @@
                 </div>
                 <div class="mb-3">
                   <label for="remote-backup-token" class="form-label" data-i18n="remote_backup.token_label"></label>
-                  <input id="remote-backup-token" class="form-control" type="password" autocomplete="off" spellcheck="false" required />
+                  <input id="remote-backup-token" class="form-control" type="text" data-secret autocomplete="off" spellcheck="false" required />
                   <p class="form-text mb-0" data-i18n="remote_backup.token_help"></p>
                 </div>
                 <button type="submit" class="btn btn-outline-secondary" data-i18n="remote_backup.save_button"></button>
@@ -1884,11 +1767,9 @@
   <script src="/js/portal.js"></script>
   <script src="/js/mcp.js"></script>
   <script src="/js/sessions.js"></script>
-  <script src="/js/files.js"></script>
   <script src="/js/about.js"></script>
   <script src="/js/join.js"></script>
   <script src="/js/pin.js"></script>
-  <script src="/js/password.js"></script>
   <script src="/js/two_factor.js"></script>
   <script src="/js/invites.js"></script>
   <script src="/js/logs.js"></script>

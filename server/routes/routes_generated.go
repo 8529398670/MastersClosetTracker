@@ -78,13 +78,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "shortcuts",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.setMyShortcuts , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "GET" , "/api/account/storage" , apidoc.Op{
-		Summary: "Your storage",
-		Description: "How many bytes your files use, and your quota (files.quota_bytes_per_user, always above 0).",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 401 , 404 },
-	} , handlers.myStorage , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "POST" , "/api/account/theme" , apidoc.Op{
 		Summary: "Pick your theme",
 		Description: "Switch to another theme from your list (or the defaults), by its id.",
@@ -177,49 +170,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "closet",
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 413 },
 	} , handlers.stageClosetKey , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
-	apidoc.Mount( app , "GET" , "/api/admin/files" , apidoc.Op{
-		Summary: "List everyone's files",
-		Description: "Every account's files, a page at a time, with whose each one is (user_id, user_name). next is the offset of the following page, or null on the last one.",
-		Tag: "Files",
-		Role: apidoc.Admin,
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.listAllFiles , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireAdmin )
-	apidoc.Mount( app , "POST" , "/api/admin/files/{file_id}/delete" , apidoc.Op{
-		Summary: "Delete anyone's file",
-		Tag: "Files",
-		Access: apidoc.SessionOnly,
-		Role: apidoc.Admin,
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.deleteAnyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
-	apidoc.MountStream( app , "GET" , "/api/admin/files/{file_id}/download" , apidoc.Op{
-		Summary: "Download anyone's file",
-		Description: "Written to the activity log when the file is someone else's.",
-		Tag: "Files",
-		Access: apidoc.SessionOnly,
-		Role: apidoc.Admin,
-		Feature: "files",
-		ReplyType: "application/octet-stream",
-		ReplyDescription: "The file, always as an attachment",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.downloadAnyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
-	apidoc.Mount( app , "POST" , "/api/admin/files/{file_id}/rename" , apidoc.Op{
-		Summary: "Rename any file",
-		Tag: "Files",
-		Access: apidoc.SessionOnly,
-		Role: apidoc.Admin,
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.renameAnyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
-	apidoc.Mount( app , "POST" , "/api/admin/files/{file_id}/restore" , apidoc.Op{
-		Summary: "Put back a deleted file",
-		Tag: "Files",
-		Access: apidoc.SessionOnly,
-		Role: apidoc.Admin,
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.restoreAnyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "GET" , "/api/admin/invite-links" , apidoc.Op{
 		Summary: "List invite links",
 		Description: "Group invite links, a page at a time: label, places used and left, expiry, and whether each still works. The links themselves are never shown again after creation. next is the offset of the following page, or null on the last one.",
@@ -371,14 +321,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Role: apidoc.Admin,
 		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
 	} , handlers.syncMirror , handlers.Guard.RequireAdmin )
-	apidoc.Mount( app , "GET" , "/api/admin/storage" , apidoc.Op{
-		Summary: "Storage for everyone",
-		Description: "How many bytes everyone's files use together, and this instance's storage limit (0 for none).",
-		Tag: "Files",
-		Role: apidoc.Admin,
-		Feature: "files",
-		Errors: []int{ 401 , 403 , 404 },
-	} , handlers.allStorage , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireAdmin )
 	apidoc.Mount( app , "GET" , "/api/admin/theme-defaults" , apidoc.Op{
 		Summary: "Default themes",
 		Description: "The theme list everyone without their own list sees. themes is null while the built-in ones apply.",
@@ -681,22 +623,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		BulkOf: "POST /api/admin/users/{user_id}/sessions/{session_id}/revoke",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.revokeUserSession , handlers.Guard.RequireAdmin )
-	apidoc.MountBulk( app , "/api/bulk/files/delete" , "POST /api/files/{file_id}/delete" , apidoc.Op{
-		Summary: "Delete a file, for many at once",
-		Description: "Runs POST /api/files/{file_id}/delete once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
-		Tag: "Files",
-		Feature: "files",
-		BulkOf: "POST /api/files/{file_id}/delete",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.deleteMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.MountBulk( app , "/api/bulk/files/restore" , "POST /api/files/{file_id}/restore" , apidoc.Op{
-		Summary: "Restore a deleted file, for many at once",
-		Description: "Runs POST /api/files/{file_id}/restore once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
-		Tag: "Files",
-		Feature: "files",
-		BulkOf: "POST /api/files/{file_id}/restore",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.restoreMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
 	apidoc.MountStream( app , "GET" , "/api/changes" , apidoc.Op{
 		Summary: "Hear when what a page shows has changed",
 		Tag: "Account",
@@ -767,74 +693,6 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "closet",
 		Errors: []int{ 401 , 403 , 404 },
 	} , handlers.closetStatus , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
-	apidoc.Mount( app , "GET" , "/api/files" , apidoc.Op{
-		Summary: "List your files",
-		Description: "Your uploaded files, a page at a time: id, name, type, size, state (always ready: a file still uploading is not listed) and when. next is the offset of the following page, or null on the last one.",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 404 },
-	} , handlers.listMyFiles , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/files" , apidoc.Op{
-		Summary: "Start an upload",
-		Description: "Then send each piece in order and finish. A file over files.max_file_bytes, or one that would pass files.quota_bytes_per_user, is a 409.",
-		Tag: "Files",
-		Feature: "files",
-		Status: 201,
-		ReplyDescription: "Created",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 , 413 },
-	} , handlers.createFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "GET" , "/api/files/{file_id}" , apidoc.Op{
-		Summary: "One of your files",
-		Description: "One file: its details, and for an unfinished upload how many pieces have arrived (received), which is where to resume.",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 404 },
-	} , handlers.getMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/files/{file_id}/chunks/{index}" , apidoc.Op{
-		Summary: "Send the next piece of an upload",
-		Description: "The body is the raw bytes. Pieces go in order, from 0. A browser session sends its csrf token in the X-CSRF-Token header. A 409 carries received, the piece to send next. Counts against server.rate_limit_upload_max.",
-		Tag: "Files",
-		Feature: "files",
-		MCPHTTP: "File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key.",
-		BodyType: "application/octet-stream",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.putFileChunk , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/files/{file_id}/delete" , apidoc.Op{
-		Summary: "Delete a file",
-		Description: "Move one of your files to the bin. It can be restored for ten minutes; after that it is gone.",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 },
-	} , handlers.deleteMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.MountStream( app , "GET" , "/api/files/{file_id}/download" , apidoc.Op{
-		Summary: "Download one of your files",
-		Tag: "Files",
-		Feature: "files",
-		ReplyType: "application/octet-stream",
-		ReplyDescription: "The file, always as an attachment",
-		Errors: []int{ 400 , 401 , 404 },
-	} , handlers.downloadMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/files/{file_id}/finish" , apidoc.Op{
-		Summary: "Finish an upload",
-		Description: "Seal an upload once every piece has arrived; the file is then ready to download. Asked again, it answers the same. If pieces are missing it says how many arrived (received).",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.finishFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/files/{file_id}/rename" , apidoc.Op{
-		Summary: "Rename a file",
-		Description: "Give one of your files a new name. expect, when given, is the name you think it has now; a rename made meanwhile is refused with the current name.",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.renameMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
-	apidoc.Mount( app , "POST" , "/api/files/{file_id}/restore" , apidoc.Op{
-		Summary: "Restore a deleted file",
-		Description: "Bring back a file you deleted, while it is still in the bin and your storage quota has room.",
-		Tag: "Files",
-		Feature: "files",
-		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
-	} , handlers.restoreMyFile , handlers.featureGuards()[ "files" ] , handlers.Guard.RequireLogin )
 	apidoc.Mount( app , "GET" , "/api/health" , apidoc.Op{
 		Summary: "Is the process up",
 		Tag: "Monitoring",
@@ -1588,14 +1446,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		ReadOnly: true,
 		AdminOnly: true,
 	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/admin/files" , handlers.listAllFiles , mcp.Tool{
-		Name: "admin_list_files",
-		Title: "List everyone's files (admin)",
-		Description: "Every account's files, a page at a time, with whose each one is (user_id, user_name). next is the offset of the following page, or null on the last one.",
-		ReadOnly: true,
-		AdminOnly: true,
-		Enabled: handlers.filesOn,
-	} , nil ) )
 	server.Register( mcp.ForRoute( "GET /api/admin/invite-links" , handlers.listInviteLinks , mcp.Tool{
 		Name: "admin_list_invite_links",
 		Title: "List invite links (admin)",
@@ -1779,14 +1629,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Description: "Put one theme (the Theme schema) on another account and make it the one it uses. It starts from the list the account sees now (its own, else the defaults, else the built-in ones), replaces the theme with the same id or adds it at the end (at most 40), and saves that as the account's own list. Only the owner does this to an admin, and nobody to the owner.",
 		AdminOnly: true,
 	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/admin/storage" , handlers.allStorage , mcp.Tool{
-		Name: "admin_storage",
-		Title: "Storage for everyone (admin)",
-		Description: "How many bytes everyone's files use together, and this instance's storage limit (0 for none).",
-		ReadOnly: true,
-		AdminOnly: true,
-		Enabled: handlers.filesOn,
-	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/admin/invite-links/{link_id}/switch-on" , handlers.switchOnInviteLink , mcp.Tool{
 		Name: "admin_switch_on_invite_link",
 		Title: "Switch an invite link back on (admin)",
@@ -1818,71 +1660,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Title: "A login link for yourself",
 		Description: "A link that signs your own account in on a browser or another device. An API key may ask only if your account let it, from a browser session (POST /api/keys/{key_id}/sign-in); its link works once, for at most 15 minutes. Only works if this key was allowed to make sign-in links, on the API keys card. Answers with login_url (open it to sign in; it works once, for at most 15 minutes), expires_at and max_uses. Any older link the account could still use stops working; its signed-in devices stay signed in. Revoking or deleting this API key voids the link while it is unused, and signs out every device it signed in.",
 	} , withLoginLinkURL ) )
-	server.Register( mcp.ForRoute( "POST /api/files/{file_id}/delete" , handlers.deleteMyFile , mcp.Tool{
-		Name: "files_delete",
-		Title: "Delete a file",
-		Description: "Move one of your files to the bin. It can be restored for ten minutes; after that it is gone. files_restore brings it back.",
-		Destructive: true,
-		Enabled: handlers.filesOn,
-	} , nil ) )
-	server.Register( mcp.ForBulk( "POST /api/bulk/files/delete" , "POST /api/files/{file_id}/delete" , handlers.deleteMyFile , mcp.Tool{
-		Name: "files_delete_bulk",
-		Title: "Delete a file, for many at once",
-		Description: "Runs files_delete once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
-		Destructive: true,
-		Enabled: handlers.filesOn,
-	} ) )
-	server.Register( mcp.ForStream( "GET /api/files/{file_id}/download" , handlers.downloadMyFile , mcp.Tool{
-		Name: "files_download_url",
-		Title: "Where to download a file",
-		Description: "The address of one of your files. GET it over HTTP with the same Authorization: Bearer header this MCP connection uses; the bytes do not come through MCP.",
-		ReadOnly: true,
-		Enabled: handlers.filesOn,
-	} , handlers.downloadURLTool ) )
-	server.Register( mcp.ForRoute( "POST /api/files/{file_id}/finish" , handlers.finishFile , mcp.Tool{
-		Name: "files_finish_upload",
-		Title: "Finish an upload",
-		Description: "Seal an upload once every piece has arrived; the file is then ready to download. Asked again, it answers the same. If pieces are missing it says how many arrived (received).",
-		Enabled: handlers.filesOn,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/files/{file_id}" , handlers.getMyFile , mcp.Tool{
-		Name: "files_get",
-		Title: "One of your files",
-		Description: "One file: its details, and for an unfinished upload how many pieces have arrived (received), which is where to resume.",
-		ReadOnly: true,
-		Enabled: handlers.filesOn,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/files" , handlers.listMyFiles , mcp.Tool{
-		Name: "files_list",
-		Title: "List your files",
-		Description: "Your uploaded files, a page at a time: id, name, type, size, state (always ready: a file still uploading is not listed) and when. next is the offset of the following page, or null on the last one.",
-		ReadOnly: true,
-		Enabled: handlers.filesOn,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/files/{file_id}/rename" , handlers.renameMyFile , mcp.Tool{
-		Name: "files_rename",
-		Title: "Rename a file",
-		Description: "Give one of your files a new name. expect, when given, is the name you think it has now; a rename made meanwhile is refused with the current name.",
-		Enabled: handlers.filesOn,
-	} , nil ) )
-	server.Register( mcp.ForRoute( "POST /api/files/{file_id}/restore" , handlers.restoreMyFile , mcp.Tool{
-		Name: "files_restore",
-		Title: "Restore a deleted file",
-		Description: "Bring back a file you deleted, while it is still in the bin and your storage quota has room.",
-		Enabled: handlers.filesOn,
-	} , nil ) )
-	server.Register( mcp.ForBulk( "POST /api/bulk/files/restore" , "POST /api/files/{file_id}/restore" , handlers.restoreMyFile , mcp.Tool{
-		Name: "files_restore_bulk",
-		Title: "Restore a deleted file, for many at once",
-		Description: "Runs files_restore once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
-		Enabled: handlers.filesOn,
-	} ) )
-	server.Register( mcp.ForRoute( "POST /api/files" , handlers.createFile , mcp.Tool{
-		Name: "files_start_upload",
-		Title: "Start uploading a file",
-		Description: "Reserve room for a file and get where to send it. The bytes do not go through MCP: POST each piece of chunk_bytes bytes (the last may be shorter), in order from index 0, as the raw body (Content-Type: application/octet-stream) to chunk_url with {index} filled in and the same Authorization: Bearer header this MCP connection uses. curl is a shell recipe that does all of it. Then call files_finish_upload.",
-		Enabled: handlers.filesOn,
-	} , handlers.startUploadTool ) )
 	server.Register( mcp.ForRoute( "POST /api/account/sessions/{session_id}/label" , handlers.labelMySession , mcp.Tool{
 		Name: "label_my_session",
 		Title: "Name one of your devices",
@@ -1904,13 +1681,6 @@ func ( handlers *Handlers ) registerDeclaredTools( server *mcp.Server ) {
 		Name: "mint_api_key",
 		Title: "Make a short-lived key for an agent",
 		Description: "Makes an agent key: acts as the same account as the calling key, an hour by default (expires_in_minutes, 1-1440, never past the calling key's expiry), with the calling key's role or a lower one. Use it to call this HTTP API directly, with Authorization: Bearer <credential>, for bulk work, large data or a route that has no MCP tool. It is revoked with the calling key, cannot make agent keys itself, and a key holds at most 5 live ones. Answers the key and its credential (shown only now), the server's base_url, the API reference's address and the address that revokes it.",
-	} , nil ) )
-	server.Register( mcp.ForRoute( "GET /api/account/storage" , handlers.myStorage , mcp.Tool{
-		Name: "my_storage",
-		Title: "Your storage",
-		Description: "How many bytes your files use, and your quota (files.quota_bytes_per_user, always above 0).",
-		ReadOnly: true,
-		Enabled: handlers.filesOn,
 	} , nil ) )
 	server.Register( mcp.ForRoute( "POST /api/account/rename" , handlers.renameAccount , mcp.Tool{
 		Name: "rename_account",

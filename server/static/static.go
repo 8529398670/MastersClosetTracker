@@ -52,6 +52,11 @@ var signedOutPaths = map[string]bool{
 	"signed-out/invalid": true, "signed-out/expired": true, "signed-out/ended": true,
 }
 
+// Screens that have another path now, for old bookmarks.
+var movedScreens = map[string]string{
+	"check-ins": "/history", "check-ins/day": "/history/day",
+}
+
 // Go's built-in MIME table has no web fonts, and the OS one it consults (if
 // any) varies by machine. The vendored icon font needs these.
 func init() {
@@ -154,6 +159,10 @@ func contentType( name string ) ( result string ) {
 func ( server *Server ) Handler( c fiber.Ctx ) ( err error ) {
 	request_path := c.Params( "*" )
 	page := strings.Trim( request_path , "/" )
+	if now , moved := movedScreens[ page ]; moved {
+		err = c.Redirect().Status( fiber.StatusFound ).To( now )
+		return
+	}
 	if request_path == "" || strings.HasSuffix( request_path , "/" ) {
 		request_path = path.Join( request_path , server.indexFile )
 	}

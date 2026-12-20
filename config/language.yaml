@@ -41,21 +41,20 @@ nav:
   check_in: "Check-In"
   new_user: "New User"
   clients: "Users"
-  check_ins: "Check-Ins"
+  history: "History"
   barcodes: "Barcodes"
-  closet_settings: "Closet settings"
+  closet_settings: "Closet Settings"
   sync: "Sync"
-  closet_setup: "Closet key"
+  closet_setup: "Closet Key"
   account: "Account"
   appearance: "Appearance"
   shortcuts: "Shortcuts"
-  files: "Files"
   about: "About"
   admin_heading: "Admin"
   # Who may sign in. "Users" above are the families the closet serves.
-  users: "Staff accounts"
-  invite_links: "Invite links"
-  all_keys: "All API keys"
+  users: "Staff Accounts"
+  invite_links: "Invite Links"
+  all_keys: "All API Keys"
   logs: "Logs"
   jobs: "Jobs"
   webhooks: "Webhooks"
@@ -169,7 +168,7 @@ closet:
   remove: "Remove from this laptop"
   remove_confirm: "Delete the closet key and the families saved on this laptop? The records on the server stay."
   unsent_confirm: "Changes not sent yet: {count}. They will be lost. Continue?"
-  setup_heading: "Closet key"
+  setup_heading: "Closet Key"
   setup_ready: "The closet is set up. Its key was made on {date}."
   setup_none: "There is no closet here yet."
   create_body: "The closet key is made in this browser and locks every name and visit. The server never gets it, so nobody can recover it for you."
@@ -210,7 +209,7 @@ closet:
   pass_body: "Have them scan this with their phone. It keeps their barcode, to show at the front desk next time."
   # Over the code, when it holds their details too.
   send_body: "Have them scan this with their own phone. It holds their code and their current info, and whoever scans it can read them, so check that this is the right family. It hides after a minute."
-  pass_no_site: "There is no phone pass until an admin fills in Public Site Address on the Closet settings screen."
+  pass_no_site: "There is no phone pass until an admin fills in Public Site Address on the Closet Settings screen."
   pass_no_barcode: "This user has no barcode, so there is no phone pass."
 
   check_in_heading: "Check-In"
@@ -353,7 +352,7 @@ closet:
   last_came: "last {date}"
   registered: "registered {date}"
 
-  history_heading: "Check-In history"
+  history_heading: "History"
   total_days: "Collection Days"
   total_check_ins: "Total Check-Ins"
   total_served: "People Shopped For"
@@ -403,7 +402,7 @@ closet:
   date_unknown: "Date unknown"
   edit_named: "Edit {name}"
 
-  settings_heading: "Closet settings"
+  settings_heading: "Closet Settings"
   settings_body: "Admins change what every laptop uses. Settings under This laptop are only for this browser."
   section_allowance: "Allowance"
   section_check_in: "Check-In"
@@ -428,7 +427,7 @@ closet:
   setting_time_zone: "Time Zone"
   help_time_zone: "Decides which day a visit counts toward, like America/New_York."
   setting_ical_url: "Public Calendar URL"
-  help_ical_url: "Linked from the Check-Ins screen. Empty leaves the link out."
+  help_ical_url: "Linked from the History screen. Empty leaves the link out."
   setting_ticket_style: "Ticket Style"
   help_ticket_style: "The QR code finds the family at the front desk like the barcode does, and needs a scanner that reads QR codes. With a Public Site Address, a phone that scans it also keeps it as an offline pass."
   choice_ticket_style_qr: "QR code"
@@ -536,7 +535,7 @@ ui:
   confirm: "Yes, go ahead"
   qr_button: "QR code"
   qr_label: "QR code for the link above"
-  show_password: "Show password"
+  show_password: "Show what is typed"
 
 # The Shortcuts screen, and the list ? opens (static/js/shortcuts.js). Empty
 # heading to leave both out; the keys still work. An action's label set to ""
@@ -747,10 +746,6 @@ signed_out:
   invalid_link: "That login link is invalid, expired, cancelled, or used up. Ask for a new one."
   sign_in_expired: "That sign-in took too long and has expired. Start again."
   session_ended: "You have been signed out. Your session ended, or it was signed out from another device."
-  password_heading: "Sign in with a password"
-  username_label: "Username"
-  password_label: "Password"
-  password_button: "Sign in"
 
 login_confirm:
   heading: "Sign in"
@@ -959,21 +954,6 @@ sessions:
   # Empty this string to stop asking for confirmation.
   revoke_others_confirm: "Sign out every device but this one? They will need a new way in."
 
-# The password card on Account, shown while the owner has auth.passwords on.
-password:
-  heading: "Password"
-  description: "Sign in with a username and password as well as a login link. If you forget it, sign in with a new login link and set another. Setting one signs you out everywhere else."
-  status_set: "Password set"
-  status_none: "No password"
-  username_label: "Username"
-  username_help: "3 to 32 letters, digits, dots, dashes or underscores. Changing it means entering your password again."
-  new_label: "New password"
-  new_help: "At least 12 characters."
-  confirm_label: "Type it again"
-  save_button: "Save"
-  remove_button: "Remove password"
-  remove_confirm: "Remove your password? You will sign in with login links only."
-
 # The two-factor card on Account, and the step every sign-in shows on an account with
 # it on.
 two_factor:
@@ -1006,7 +986,7 @@ admin:
   sessions_button: "Sessions"
   view_links_button: "View links"
   mirrors_button: "Mirrors"
-  heading: "Admin"
+  heading: "Staff Accounts"
   description: "Create an account by minting a login link and send it to the person. It works once unless you choose otherwise."
   create_heading: "Add someone"
   list_heading: "People"
@@ -1041,8 +1021,6 @@ admin:
   revoke_button: "Revoke access"
   # {name} is replaced with the account's display name.
   revoke_confirm: "End every session, login link and API key that {name} has? The account stays enabled; send them a new link to let them back in."
-  block_password_button: "Block password"
-  allow_password_button: "Allow password"
   reset_two_factor_button: "Reset 2FA"
   # {name} is replaced with the account's display name.
   reset_two_factor_confirm: "Turn off two-factor sign-in for {name}? Do this only if you are sure it is them asking."
@@ -1190,35 +1168,6 @@ about:
   api_link: "api.json"
   mcp_reference: "MCP reference"
   mcp_link: "mcp.json"
-# The Files screen (static/js/files.js). {name} is the file's name, {percent} how
-# much has gone up, and {count} a number.
-files:
-  heading: "Files"
-  description: "Stored encrypted. Only you and the admins of this app can open them."
-  upload_heading: "Upload"
-  list_heading: "Stored files"
-  upload_label: "Upload files"
-  drop_hint: "Or drop files anywhere on this screen."
-  usage: "{used} of {quota} used"
-  # Under the everyone's files switch. _disk is when the system says what's left.
-  usage_all: "{used} stored across every account."
-  usage_all_quota: "{used} of {quota} stored across every account."
-  # {names} is who failed, {reason} why the last of them did.
-  failed_list: "Not uploaded: {names}. {reason}"
-  uploaded: "Files uploaded: {count}"
-  drop_busy: "An upload is still running. Drop these when it finishes."
-  uploading: "Uploading {name}: {percent}%"
-  everyone_label: "Show everyone's files"
-  search_label: "Search files"
-  table_name: "Name"
-  table_owner: "Owner"
-  table_size: "Size"
-  table_uploaded: "Uploaded"
-  table_actions: "Actions"
-  empty: "No files yet."
-  download_button: "Download"
-  delete_button: "Delete"
-
 # Only offered to non-admin accounts: an admin can never be signed in to
 # through an invite link, so a PIN would protect nothing.
 pin:
@@ -1238,7 +1187,7 @@ invite_links:
   empty: "No invite links yet."
   search_label: "Search by label or maker"
   made_by: "Made by {name}"
-  heading: "Invite links"
+  heading: "Invite Links"
   description: "One link for a group: post it in a group chat and each person who opens it joins as a new user, until the places run out. People who joined through it can sign back in on a new device with the same link."
   create_heading: "New invite link"
   list_heading: "Made so far"
@@ -1297,7 +1246,7 @@ portal:
   owner_sign_in_on: "ProjectPortal can sign you in."
   owner_sign_in_off: "ProjectPortal can no longer sign you in."
 admin_keys:
-  heading: "All API keys"
+  heading: "All API Keys"
   description: "Every key in this app and who owns it. Revoke or delete one to cut off whatever is using it, right away."
   table_owner: "Owner"
   create_heading: "Create a key for someone"
@@ -1640,12 +1589,12 @@ errors:
   printer_refused: "The print helper refused that."
   printer_invalid: "The print helper could not read that ticket."
   printer_too_many: "That is more tickets than are printed at once. Check the number of guests."
-  printer_unknown: "This laptop has no printer with the name in Closet settings."
+  printer_unknown: "This laptop has no printer with the name in Closet Settings."
   printer_failed: "The printer could not be used."
   printer_slow: "The print helper did not answer in time. Look whether the ticket printed."
   printer_page: "The print page could not be drawn."
   closet_bad_code: "That phone code could not be read. Scan it again, or type in what they tell you."
-  closet_no_website_key: "This code needs the website key. An admin makes it on the Closet settings screen."
+  closet_no_website_key: "This code needs the website key. An admin makes it on the Closet Settings screen."
   pin_format: "The PIN is 4 digits."
   admin_only: "Only an admin can delete this."
   wrong_key: "Some records were saved with a different closet key."

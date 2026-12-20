@@ -1,7 +1,7 @@
 // The check-in history: every collection day, and one day's check-ins.
 
 const ClosetHistory = ClosetScreens.add( {
-  view: "check-ins",
+  view: "history",
 
   init() {
     Dom.get( "history-order" ).addEventListener( "change" , () => this.refresh() );

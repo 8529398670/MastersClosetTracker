@@ -178,7 +178,7 @@ func Build( routes []Route ) ( spec map[string]any , problems []string ) {
 
 // TagOrder is the order tags appear in, in both files. A tag not listed here
 // comes after these, alphabetically.
-var TagOrder = []string{ "Account" , "Sign-in" , "API keys" , "Files" , "Admin" , "Invite links" , "Owner" , "Webhooks" , "Monitoring" }
+var TagOrder = []string{ "Account" , "Sign-in" , "API keys" , "Admin" , "Invite links" , "Owner" , "Webhooks" , "Monitoring" }
 
 func tagOrder( used map[string]bool ) ( result []string ) {
 	known := map[string]bool{}

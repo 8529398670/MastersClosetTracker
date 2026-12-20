@@ -69,7 +69,8 @@ const App = {
       Dom.show( Dom.get( "error-banner" ) , true );
     }
 
-    Dom.all( "input[type=password]" ).forEach( ( input ) => Dom.revealable( input ) );
+    Dom.all( "input[data-secret]" ).forEach( ( input ) => Dom.revealable( input ) );
+    Dom.keepManagersOut();
     // Not a plain #main link: a fragment would put a step in Back.
     Dom.get( "skip-link" ).addEventListener( "click" , ( event ) => {
       event.preventDefault();
@@ -169,7 +170,6 @@ const App = {
     if ( reason === "ended" ) {
       Dom.show( Dom.get( "session-ended" ) , I18n.get( "signed_out.session_ended" ) !== "" );
     }
-    Password.initLogin();
     Closet.signedOut().then( ( deleted ) => Dom.show( Dom.get( "closet-deleted" ) , deleted ) );
   },
 
@@ -353,7 +353,6 @@ const App = {
     // that knows the API keys card and screen exist.
     Track.init( me );
     Pin.init( me );
-    Password.init( me );
     TwoFactor.init( me );
     Fresh.init( me );
     Live.init( me );
@@ -369,12 +368,11 @@ const App = {
     About.init( me );
     loading.push( Instances.init( me ) );
     loading.push( Closet.init( me ) );
-    // The owner's control session holds no instance's data: no files, no
-    // MCP, no accounts but the owner's (spec INST-8).
+    // The owner's control session holds no instance's data: no MCP,
+    // no accounts but the owner's (spec INST-8).
     const inControl = me.scope === "c";
     if ( !inControl ) {
       Mcp.init( me );
-      loading.push( Files.init( me ) );
     }
 
     if ( this.isAdmin( me ) && !inControl ) {
@@ -795,21 +793,6 @@ const App = {
         on: { click: () => Mirrors.showFor( user ) },
       } );
 
-      // The per-account password switch of the owner and the instance admins.
-      // Everyone else gets a 404 from the server, so it is not offered.
-      const canBlock = ( App.currentUser.is_owner || App.currentUser.account_role === "instance_admin" ) && App.currentUser.passwords_enabled && App.mayManage( user );
-      const passwordButton = !canBlock ? null : Dom.el( "button" , {
-        class: "btn btn-sm btn-outline-secondary",
-        text: I18n.get( user.password_blocked ? "admin.allow_password_button" : "admin.block_password_button" ),
-        on: { click: async function () {
-          try {
-            await Api.setPasswordAccess( user.id , user.password_blocked );
-            await App.refreshUsers();
-          } catch ( error ) { App.showError( error.message ); }
-        } },
-      } );
-
-
       // Built with createElement + textContent, never an HTML string: a
       // display name is user-controlled input.
       // The username is what they sign in with, so it is under the name, not
@@ -833,7 +816,6 @@ const App = {
             sessionsButton,
             viewLinksButton,
             mirrorsButton,
-            passwordButton,
             resetButton,
             revokeButton,
             toggleButton,

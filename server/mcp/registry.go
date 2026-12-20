@@ -22,13 +22,11 @@ import (
 //   - One tool per route an API key may call. ForRoute ties it to its route,
 //     and mcp_parity_test.go fails until every key-callable route in the API
 //     docs has a tool, or an MCPHTTP reason in its declaration for staying
-//     HTTP only (file bytes, for one: MCP messages are JSON, and clients cap
-//     their size, so uploads and downloads go over /api/files with the same
-//     key and the tool hands back the addresses).
+//     HTTP only.
 //   - Any signed-in key, unless the route is admin only. AdminOnly hides the
 //     tool from user-scoped keys entirely.
 //   - Nothing a key cannot do over HTTP. Managing API keys, your own password,
-//     PIN and two-factor, other people's files and the owner's screens need a
+//     PIN and two-factor, and the owner's screens need a
 //     browser session (see RequireSession). A tool is a key-authenticated
 //     route; the same rule keeps those out. Accounts, login links, devices and
 //     invite links are open to keys (mcp_tools_accounts.go).

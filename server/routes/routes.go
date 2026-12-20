@@ -102,7 +102,6 @@ type Handlers struct {
 	// MCP is the /mcp server, with every tool registered, set by Register.
 	MCP *mcp.Server
 
-	uploads       models.UploadLocks
 	uiEventBudget eventBudget
 	readiness     readiness
 }
@@ -232,7 +231,6 @@ func ( handlers *Handlers ) featureGuards() ( guards map[string]fiber.Handler ) 
 		"invite_links": handlers.RequireInviteLinks,
 		"passwords":    handlers.RequirePasswords,
 		"two_factor":   handlers.RequireTwoFactor,
-		"files":        handlers.RequireFiles,
 		"closet":       handlers.RequireCloset,
 		"webhooks":     handlers.RequireWebhooks,
 		"api_keys":     handlers.RequireAPIKeys,

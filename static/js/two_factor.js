@@ -105,7 +105,6 @@ const TwoFactor = {
       Dom.text( Dom.get( "two-factor-recovery-codes" ) , confirmed.recovery_codes.join( "\n" ) );
       Dom.text( Dom.get( "two-factor-secret" ) , "" );
       this.show( "recovery" );
-      Password.render();
     } catch ( error ) {
       App.showFieldError( error.message , { two_factor_wrong: "two-factor-code" } );
     }
@@ -119,7 +118,6 @@ const TwoFactor = {
       this.me.two_factor = false;
       input.value = "";
       this.show( "status" );
-      Password.render();
       Dom.toast( I18n.get( "ui.saved" ) , "ok" );
     } catch ( error ) {
       App.showFieldError( error.message , { two_factor_wrong: "two-factor-disable-code" } );

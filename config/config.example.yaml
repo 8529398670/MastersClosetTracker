@@ -249,14 +249,14 @@ auth:
   # Other API keys are not affected. Off whenever api_keys is off. [live]
   portal: true
 
-  # Password sign-in. true lets any account set a username and password on
-  # its own screen, after signing in with a link -- there is still no signup,
-  # and a forgotten password is still "get a new login link". The owner can
+  # Password sign-in, which this app's pages no longer offer: browsers kept
+  # asking to save what was typed. true still lets the API set a username and
+  # password, and a forgotten one is still "get a new login link". The owner can
   # block one account from the Users screen. false stops every password
   # working and hides the form; the hashes stay, so switching it back on
   # restores them. Needs HTTPS (or localhost), because the browser hashes the
   # password with WebCrypto before sending it. [live]
-  passwords: true
+  passwords: false
 
   # Two-factor sign-in with an authenticator app, which each person turns on
   # for themselves. It is asked for on every browser sign-in -- password,

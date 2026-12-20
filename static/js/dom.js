@@ -613,13 +613,38 @@ const Dom = {
     return ( message && I18n.get( "errors." + message ) ) || message || I18n.get( "errors.generic" );
   },
 
-  // Adds a show/hide button to a password field. A key set to "" leaves it out.
+  // What keeps password managers and browsers from offering to fill a field or
+  // to save what is typed in it.
+  UNMANAGED: { "data-1p-ignore": "true" , "data-lpignore": "true" , "data-bwignore": "true" , "data-form-type": "other" , "data-protonpass-ignore": "true" },
+
+  // Every field of the page, and each one added later. No field is
+  // type="password", because browsers offer to save those whatever else the
+  // page says. A field with a secret has data-secret, and style.css dots it.
+  // A field that says autocomplete itself keeps that.
+  keepManagersOut() {
+    const mark = ( root ) => {
+      if ( root.nodeType !== Node.ELEMENT_NODE ) return;
+      const fields = Array.from( root.querySelectorAll( "input, textarea, select, form" ) );
+      if ( root.matches( "input, textarea, select, form" ) ) fields.push( root );
+      fields.forEach( ( field ) => {
+        Object.entries( this.UNMANAGED ).forEach( ( [ name , value ] ) => field.setAttribute( name , value ) );
+        if ( !field.hasAttribute( "autocomplete" ) ) field.setAttribute( "autocomplete" , "off" );
+      } );
+    };
+    mark( document.body );
+    new MutationObserver( ( changes ) => changes.forEach( ( change ) => change.addedNodes.forEach( mark ) ) ).observe( document.body , { childList: true , subtree: true } );
+  },
+
+  // Adds a show/hide button to a field with data-secret, which shows dots. A
+  // key set to "" leaves the button out.
   revealable( input ) {
+    [ "autocapitalize" , "autocorrect" , "autocomplete" ].forEach( ( name ) => input.setAttribute( name , "off" ) );
+    input.setAttribute( "spellcheck" , "false" );
     const label = I18n.get( "ui.show_password" );
     if ( label === "" ) return;
     const icon = this.el( "i" , { class: "bi bi-eye" , attrs: { "aria-hidden": "true" } } );
     const set = ( shown ) => {
-      input.type = shown ? "text" : "password";
+      input.setAttribute( "data-secret" , shown ? "shown" : "" );
       icon.className = "bi " + ( shown ? "bi-eye-slash" : "bi-eye" );
       button.setAttribute( "aria-pressed" , String( shown ) );
     };
@@ -627,7 +652,7 @@ const Dom = {
       class: "btn btn-outline-secondary",
       attrs: { type: "button" , "aria-label": label , title: label , "aria-pressed": "false" },
       children: [ icon ],
-      on: { click: () => set( input.type === "password" ) },
+      on: { click: () => set( input.getAttribute( "data-secret" ) !== "shown" ) },
     } );
     const group = this.el( "div" , { class: "input-group" } );
     input.replaceWith( group );

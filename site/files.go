@@ -31,6 +31,7 @@ var shared = map[string]string{
 	"/css/style.css":                      "text/css; charset=utf-8",
 	"/img/logo.png":                       "image/png",
 	"/img/verified.png":                   "image/png",
+	"/icon.png":                           "image/png",
 	"/js/dom.js":                          "text/javascript; charset=utf-8",
 	"/js/i18n.js":                         "text/javascript; charset=utf-8",
 	"/js/closet/pieces.js":                "text/javascript; charset=utf-8",
@@ -47,6 +48,7 @@ var own = map[string]string{
 	"/site/phone.js":        "text/javascript; charset=utf-8",
 	"/site/home.js":         "text/javascript; charset=utf-8",
 	"/site/join.js":         "text/javascript; charset=utf-8",
+	"/site/touch-icon.png":  "image/png",
 	"/manifest.webmanifest": "application/manifest+json",
 }
 
@@ -174,7 +176,7 @@ func ( made *site ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 			return
 		}
 	case "/favicon.ico":
-		r.URL.Path = "/img/verified.png"
+		r.URL.Path = "/icon.png"
 	}
 	found , ok := made.files[ r.URL.Path ]
 	if ok == false {

@@ -534,8 +534,9 @@ html { scrollbar-gutter: stable; overflow-anchor: auto; }
 .link-qr { display: block; max-width: 100%; margin-top: 0.75rem; border-radius: 0.375rem; }
 .modal { --bs-modal-bg: var(--app-surface); }
 
-/* A file held over the Files screen. See Files.watchDrops. */
-.file-drop-active { outline: 2px dashed var(--app-accent); outline-offset: -0.5rem; }
+/* A field with a secret shows dots until its eye button is pressed. See
+   Dom.keepManagersOut for why it is not type="password". */
+[data-secret]:not([data-secret="shown"]) { -webkit-text-security: disc; }
 
 .app-loading { display: flex; justify-content: center; padding: 4rem 0; color: var(--app-accent); }
 .sidebar-version { margin: 1rem 0 0; padding: 0 0.75rem; font-size: 0.75rem; color: var(--bs-secondary-color); }
@@ -903,7 +904,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 
 /* The closet: its screens show once it is unlocked (closet/closet.js). */
 html:not([data-closet-open]) .view[data-closet] { display: none !important; }
-.closet-gate { max-width: 30rem; }
+.closet-gate { max-width: 30rem; margin-inline: auto; }
 .closet-pin { max-width: 10rem; letter-spacing: 0.4em; }
 .closet-family { flex: 1 1 16rem; min-width: 0; }
 .closet-search { flex: 1 1 14rem; width: auto; }
