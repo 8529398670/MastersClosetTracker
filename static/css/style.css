@@ -28,48 +28,48 @@
 
 :root {
   --app-text: #212529;
-  --app-accent: #1f5fd6;
+  --app-accent: #913c67;
   --app-accent-fg: #ffffff;
-  --app-accent-text: #1f5fd6;
-  --app-second: #0b7a75;
+  --app-accent-text: #913c67;
+  --app-second: #7a4a72;
   --app-second-fg: #ffffff;
-  --app-second-text: #0b7a75;
-  --app-link: #1f5fd6;
-  --app-nav-link: #1f5fd6;
-  --app-bg: #eff4f5;
-  --app-surface: #fbfdfd;
-  --app-nested: #eaf3f3;
-  --app-chrome: #e7f2f1;
-  --app-bar: #e7f2f1;
+  --app-second-text: #7a4a72;
+  --app-link: #913c67;
+  --app-nav-link: #913c67;
+  --app-bg: #f3f2f5;
+  --app-surface: #fdfcfd;
+  --app-nested: #f3eff3;
+  --app-chrome: #f2edf1;
+  --app-bar: #f2edf1;
   --app-bar-text: #212529;
-  --app-bar-muted: #646b6d;
-  --app-row-odd: #fbfdfd;
-  --app-row-even: #edf2fb;
-  --app-info: #d9ebea;
-  --app-info-border: #8fc2c0;
-  --app-border: #cfd2d3;
+  --app-bar-muted: #68696d;
+  --app-row-odd: #fdfcfd;
+  --app-row-even: #f8eff4;
+  --app-info: #ebe3ea;
+  --app-info-border: #c2acbe;
+  --app-border: #d1d1d3;
   /* The other buttons: fill, label on it, and the outline's label (theme.js variants). */
-  --app-btn-secondary: #6c7f80;
+  --app-btn-secondary: #807a83;
   --app-btn-secondary-fg: #0b0d10;
-  --app-btn-secondary-text: #667778;
-  --app-btn-success: #1a8264;
+  --app-btn-secondary-text: #78737b;
+  --app-btn-success: #277e56;
   --app-btn-success-fg: #ffffff;
-  --app-btn-success-text: #1a8264;
-  --app-btn-danger: #c53a56;
+  --app-btn-success-text: #277e56;
+  --app-btn-danger: #d33649;
   --app-btn-danger-fg: #ffffff;
-  --app-btn-danger-text: #c53a56;
-  --app-btn-warning: #e4b520;
+  --app-btn-danger-text: #d33649;
+  --app-btn-warning: #f2b113;
   --app-btn-warning-fg: #0b0d10;
-  --app-btn-warning-text: #8d7014;
-  --app-btn-info: #0b7a75;
+  --app-btn-warning-text: #966e0c;
+  --app-btn-info: #7a4a72;
   --app-btn-info-fg: #ffffff;
-  --app-btn-info-text: #0b7a75;
-  --app-btn-light: #e0eced;
+  --app-btn-info-text: #7a4a72;
+  --app-btn-light: #ebe8ec;
   --app-btn-light-fg: #0b0d10;
-  --app-btn-light-text: #707677;
-  --app-btn-dark: #1e2f32;
+  --app-btn-light-text: #767476;
+  --app-btn-dark: #2c2932;
   --app-btn-dark-fg: #ffffff;
-  --app-btn-dark-text: #1e2f32;
+  --app-btn-dark-text: #2c2932;
   /* Every button's shape (theme.js buttonChoices). */
   --app-btn-radius: 0.75rem;
   --app-btn-weight: 400;
@@ -83,47 +83,47 @@
 
 :root[data-bs-theme="dark"] {
   --app-text: #dee2e6;
-  --app-accent: #6ea0ff;
+  --app-accent: #e59cc0;
   --app-accent-fg: #0b0d10;
-  --app-accent-text: #6ea0ff;
-  --app-second: #5fd3c4;
+  --app-accent-text: #e59cc0;
+  --app-second: #d3a6cc;
   --app-second-fg: #0b0d10;
-  --app-second-text: #5fd3c4;
-  --app-link: #6ea0ff;
-  --app-nav-link: #6ea0ff;
-  --app-bg: #13191b;
-  --app-surface: #1a1f24;
-  --app-nested: #1f2c2f;
-  --app-chrome: #202e31;
-  --app-bar: #202e31;
+  --app-second-text: #d3a6cc;
+  --app-link: #e59cc0;
+  --app-nav-link: #e59cc0;
+  --app-bg: #17171b;
+  --app-surface: #1c1e24;
+  --app-nested: #292830;
+  --app-chrome: #2c2a32;
+  --app-bar: #2c2a32;
   --app-bar-text: #dee2e6;
-  --app-bar-muted: #969ea1;
-  --app-row-odd: #1a1f24;
-  --app-row-even: #222b38;
-  --app-info: #24383a;
-  --app-info-border: #39706c;
-  --app-border: #41464b;
-  --app-btn-secondary: #859a9c;
+  --app-bar-muted: #9a9ca2;
+  --app-row-odd: #1c1e24;
+  --app-row-even: #2f2430;
+  --app-info: #36313c;
+  --app-info-border: #6e5b70;
+  --app-border: #43454b;
+  --app-btn-secondary: #98939d;
   --app-btn-secondary-fg: #0b0d10;
-  --app-btn-secondary-text: #859a9c;
-  --app-btn-success: #45bb8e;
+  --app-btn-secondary-text: #98939d;
+  --app-btn-success: #53bb87;
   --app-btn-success-fg: #0b0d10;
-  --app-btn-success-text: #45bb8e;
-  --app-btn-danger: #e07186;
+  --app-btn-success-text: #53bb87;
+  --app-btn-danger: #ee717e;
   --app-btn-danger-fg: #0b0d10;
-  --app-btn-danger-text: #e07186;
-  --app-btn-warning: #eec851;
+  --app-btn-danger-text: #ee717e;
+  --app-btn-warning: #fcc749;
   --app-btn-warning-fg: #0b0d10;
-  --app-btn-warning-text: #eec851;
-  --app-btn-info: #5fd3c4;
+  --app-btn-warning-text: #fcc749;
+  --app-btn-info: #d3a6cc;
   --app-btn-info-fg: #0b0d10;
-  --app-btn-info-text: #5fd3c4;
-  --app-btn-light: #e9f5f5;
+  --app-btn-info-text: #d3a6cc;
+  --app-btn-light: #f4f1f5;
   --app-btn-light-fg: #0b0d10;
-  --app-btn-light-text: #e9f5f5;
-  --app-btn-dark: #283a3c;
+  --app-btn-light-text: #f4f1f5;
+  --app-btn-dark: #36343d;
   --app-btn-dark-fg: #ffffff;
-  --app-btn-dark-text: #7e898a;
+  --app-btn-dark-text: #86858b;
 }
 
 /* Both selectors, because Bootstrap sets these on [data-bs-theme=dark] too. */
@@ -910,3 +910,82 @@ html:not([data-closet-open]) .view[data-closet] { display: none !important; }
 .closet-wide, .closet-widest { display: none; }
 @media (min-width: 768px) { .closet-wide { display: inline; } }
 @media (min-width: 1200px) { .closet-widest { display: inline; } }
+.closet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.closet-head .card-title { margin-bottom: 0; }
+.closet-inline { display: inline-flex; align-items: center; gap: 0.4rem; }
+.closet-inline .form-check-input { margin-top: 0; flex: none; }
+.closet-inline[hidden] { display: none; }
+.closet-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 1rem; }
+.closet-tools .form-select { width: auto; }
+.closet-count { max-width: 8rem; }
+.closet-choice:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.closet-results:empty { display: none; }
+.closet-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; }
+.closet-shared { border-left: 4px solid var(--app-btn-warning); }
+.closet-code { font-family: var(--bs-font-monospace); letter-spacing: 0.05em; overflow-wrap: anywhere; }
+.closet-fold > summary { cursor: pointer; font-weight: 600; }
+.closet-balance { max-width: 30rem; }
+.closet-balance tbody th { color: inherit; font-size: inherit; font-weight: 400; letter-spacing: normal; text-transform: none; }
+[data-closet] .list-group { --bs-list-group-bg: var(--app-surface); }
+[data-closet] .form-check-input:checked { border-color: var(--app-accent); background-color: var(--app-accent); }
+
+/* Numbers and labels about the lists. */
+.closet-pill { display: inline-block; padding: 0.15rem 0.6rem; border: 1px solid var(--app-border); border-radius: 999px; font-size: 0.85rem; }
+.closet-pill-main { border-color: var(--app-accent); background: var(--app-accent); color: var(--app-accent-fg); }
+.closet-pill-good { border-color: var(--app-btn-success); background: var(--app-btn-success); color: var(--app-btn-success-fg); }
+.closet-pill-warn { border-color: var(--app-btn-warning); background: var(--app-btn-warning); color: var(--app-btn-warning-fg); }
+.closet-pill-bad { border-color: var(--app-btn-danger); background: var(--app-btn-danger); color: var(--app-btn-danger-fg); }
+.closet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.closet-stat { padding: 0.75rem; border: 1px solid var(--app-border); border-radius: var(--bs-border-radius); background: var(--app-surface); text-align: center; }
+.closet-stat-number { color: var(--app-accent-text); font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.closet-stat-label { color: var(--bs-secondary-color); font-size: 0.85rem; }
+.closet-stat-warn { border-color: var(--app-btn-warning); }
+@media (min-width: 576px) {
+  .closet-row-first > td:first-child { box-shadow: inset 4px 0 var(--app-btn-success); }
+  .closet-row-extra > td:first-child { box-shadow: inset 4px 0 var(--app-btn-danger); }
+}
+
+/* The cross of a verified family is black on clear. */
+.closet-verified { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.15rem 0.6rem; border: 1px solid var(--app-border); border-radius: 999px; background: none; color: var(--bs-secondary-color); font-size: 0.85rem; }
+.closet-verified-on { border-color: transparent; }
+button.closet-verified:hover { border-color: var(--app-accent); }
+.closet-cross { height: 2rem; width: auto; }
+[data-bs-theme="dark"] .closet-cross { filter: invert(1); }
+
+/* The family form. */
+[data-closet] legend.form-label { font-size: 1rem; }
+[data-closet] .btn > .bi + span { margin-left: 0.35rem; }
+.closet-member, .closet-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
+.closet-code-row { flex-wrap: nowrap; }
+.closet-age { width: 5rem; }
+.closet-sex { width: auto; }
+
+/* Who is shopping. */
+.closet-shoppers { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; margin-bottom: 0.5rem; }
+.closet-people { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.5rem; border: 1px solid var(--app-border); border-radius: var(--bs-border-radius); font-size: 0.9rem; font-weight: 600; }
+.closet-people .form-control { width: 4.2rem; text-align: center; }
+.closet-people-guests { border-style: dashed; }
+
+/* Possible duplicates: one box per group, a line per family. */
+.closet-duplicates { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; padding: 0.75rem; border: 1px solid var(--app-border); border-radius: var(--bs-border-radius); }
+.closet-duplicate { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem 1rem; }
+.closet-duplicate-out .closet-family { opacity: 0.55; }
+
+/* A QR code keeps its white edge in the dark theme, or phones cannot read it. */
+.closet-pass { max-width: 100%; padding: 6px; border-radius: 8px; background: #fff; }
+.closet-pass canvas { display: block; width: 100%; height: 100%; }
+
+/* The ticket as it prints: white paper in every theme. */
+.closet-ticket { max-width: 360px; margin: 0 auto; padding: 18px 16px 22px; border: 2px dashed #9a9a9a; border-radius: 12px; background: #fff; color: #111; text-align: center; overflow: hidden; }
+.closet-ticket .form-control { display: inline-block; width: 4.2rem; padding: 0.2rem 0.3rem; border-color: #b5b5b5; background: #fff; color: #111; text-align: center; font-weight: 700; }
+.closet-ticket .form-control::placeholder { color: #767676; }
+.closet-ticket-logo { width: 150px; height: auto; margin-bottom: 12px; }
+.closet-ticket-family { font-size: 1.25rem; font-weight: 800; }
+.closet-ticket-family, #ticket-line-total, #ticket-line-guests { margin: 4px 0; white-space: pre; }
+.closet-ticket-each { display: inline-block; margin-top: 8px; text-align: start; }
+.closet-ticket-item { margin: 5px 0; white-space: pre; }
+.closet-ticket-foot { margin-top: 14px; }
+.closet-ticket .closet-ticket-name { width: 100%; max-width: 260px; margin-bottom: 6px; }
+.closet-ticket-with-pass { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.closet-ticket-with-pass .closet-ticket-pass { grid-row: 1 / span 2; max-width: 110px; font-size: 0.75rem; }
+.closet-ticket .closet-code { color: #444; }

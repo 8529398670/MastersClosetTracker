@@ -154,7 +154,7 @@ Main files: `server/routes/docs.go`, `server/docstore/docs.go`, `server/backup/b
 
 ### Phase 3: Encrypted sync
 
-**Status:** built. The offline, interrupted upload, two-browser, update, restore, encryption, PIN and access checks below pass on a development machine, with the app and a copy of E2EEDB. The sync, two-browser, PIN and encryption ones also pass on staging over https. `scripts/check_closet.js` runs the sync and PIN ones again. The Families screen is a plain stand-in until phase 5.
+**Status:** built. The offline, interrupted upload, two-browser, update, restore, encryption, PIN and access checks below pass on a development machine, with the app and a copy of E2EEDB. The sync, two-browser, PIN and encryption ones also pass on staging over https. `scripts/check_closet.js` runs the sync and PIN ones again.
 
 Server, kept thin:
 
@@ -189,6 +189,12 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 **Done when:** every test case from phase 0 gives the same result in JavaScript.
 
 ### Phase 5: Screens
+
+**Status:** built 2026-12-19. An invented family was registered, found by name and by barcode, and checked in with the server stopped, and everything was sent once it was back. Checked in Chrome as an admin, a user and a viewer, in both themes and at phone width. Left: a volunteer trying it on a real laptop with a real scanner.
+
+- The button on the check-in screen says "Check in" and prints nothing. Phase 6 makes it print, and adds reprints and the printer settings.
+- The public website's address is a closet setting now (`ticket.public_url`). Without it there is no phone pass. Phase 7 brings it over from the old settings, with the calendar link.
+- Deleting a family or a check-in is for admins only, so only they are offered Undo after adding one.
 
 1. **Check-in day first:** Check in, New user and Users, including barcode scanning and the pre-signup scan.
 2. **Then the rest:** Barcodes, History, Day, Closet settings, Possible duplicates, and the Sync panel.

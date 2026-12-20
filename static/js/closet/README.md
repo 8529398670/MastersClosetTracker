@@ -13,7 +13,13 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `export.js` | The check-in history and barcode spreadsheets |
 | `desk.js` | What the screens call: register, find, check in, merge, tally, settings, export |
 | `offline.js` | Registers the service worker (`/sw.js`) and remembers who was signed in |
-| `closet.js` | The screens |
+| `closet.js` | The key and PIN screens, unlocking, locking, the Sync screen and the setup screen |
+| `screens.js` | What the screens below share, and what each one must have |
+| `check_in.js`, `new_user.js`, `clients.js`, `history.js`, `barcodes.js`, `closet_settings.js` | One screen each; `history.js` also has the Day screen |
+| `family_form.js` | The form for one family, new or edited |
+| `languages.js` | Ticket languages: their phrases and field labels |
+| `presignup.js` | Reads the code a family makes on the public website |
+| `pass.js` | The phone pass: its link and QR code |
 | `docs_crypto.js`, `docs_client.js`, `docs_api.js`, `docs_sync.js` | E2EEDB's browser client |
 
 The four `docs_*.js` files and `vendor/sodium.js` are copied unchanged from

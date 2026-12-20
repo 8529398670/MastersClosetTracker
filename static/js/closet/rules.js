@@ -599,6 +599,7 @@ const ClosetSettings = {
     { path: "time_zone" , section: "check_in" , kind: "text" , def: "America/New_York" , problem: "closet_setting_time_zone" , check: ( text ) => ClosetDays.validZone( text ) },
     { path: "ical_url" , section: "check_in" , kind: "text" , def: "" , problem: "closet_setting_url" , check: ( text ) => text === "" || /^https?:\/\/\S+$/.test( text ) },
     { path: "ticket.handoff_qr" , section: "ticket" , kind: "bool" , def: false },
+    { path: "ticket.public_url" , section: "ticket" , kind: "text" , def: "" , problem: "closet_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
     { path: "printer.printer_name" , section: "laptop" , kind: "text" , laptop: true , def: "" },
     { path: "printer.speed" , section: "laptop" , kind: "int" , laptop: true , def: 2 , low: 1 , high: 20 },
     { path: "printer.page_width" , section: "laptop" , kind: "float" , laptop: true , def: 4 , low: 1 , high: 20 },

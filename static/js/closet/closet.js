@@ -1,5 +1,6 @@
-// The closet's screens: unlocking, the families list, syncing, and setting it
-// up. What they stand on is in this folder's other files; see README.md.
+// The closet itself: its key and PIN, unlocking, the Sync screen, and setting
+// it up. The screens people work on are files of their own, on screens.js.
+// What they all stand on is in this folder's other files; see README.md.
 //
 // state is one of:
 //   loading   not worked out yet
@@ -9,7 +10,6 @@
 //   open      unlocked: store is the offline copy, desk works on it, and the
 //             key is in memory
 //
-// The list here is a stand-in until the real check-in screens are moved over.
 // Nothing in these screens is tracked (data-no-track), and no undo label
 // names a family: both would reach the server in the clear.
 const Closet = {
@@ -20,6 +20,8 @@ const Closet = {
   kept: null,
   store: null,
   desk: null,
+  // The desk has read the offline copy, so the screens may ask it things.
+  ready: false,
   newKey: "",
   notice: "",
   setup: null,
@@ -28,7 +30,6 @@ const Closet = {
   idleMs: 30 * 60 * 1000,
   activeKey: "closet-active",
   signOutKey: "closet-sign-out",
-  screens: [ "families" , "sync" ],
 
   async init( me ) {
     if ( !me.closet_enabled || me.scope === "c" || me.viewing ) return;
@@ -36,8 +37,9 @@ const Closet = {
     this.me = me;
     this.kept = new VaultStore();
     this.vault = new ClosetVault( me.scope , this.kept );
-    Nav.fallback = "families";
-    [ "families-panel" , "sync-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , true ) );
+    Nav.fallback = "check-in";
+    Dom.show( Dom.get( "sync-panel" ) , true );
+    ClosetScreens.init();
     Dom.show( Dom.get( "closet-setup-panel" ) , App.isAdmin( me ) && this.connected() );
     this.wire();
     await DocsCrypto.load();
@@ -58,15 +60,16 @@ const Closet = {
   },
 
   wire() {
-    window.addEventListener( "nav" , () => this.paint() );
+    window.addEventListener( "nav" , () => {
+      this.paint();
+      if ( this.ready ) ClosetScreens.open();
+    } );
     Dom.onSubmit( Dom.get( "closet-unlock-form" ) , ( event ) => this.onUnlock( event ) );
     Dom.onSubmit( Dom.get( "closet-pin-form" ) , ( event ) => this.onNewPin( event ) );
     Dom.onSubmit( Dom.get( "closet-paste-form" ) , ( event ) => this.onPaste( event ) );
     Dom.onSubmit( Dom.get( "closet-setup-form" ) , ( event ) => this.onSetup( event ) );
     Dom.get( "closet-repin" ).addEventListener( "click" , () => this.become( "new_pin" ) );
     Dom.get( "closet-lock" ).addEventListener( "click" , () => this.lock( true ) );
-    Dom.get( "families-add" ).addEventListener( "click" , () => this.onEditFamily( null ) );
-    Dom.get( "families-search" ).addEventListener( "input" , () => this.paintFamilies() );
     Dom.onPress( Dom.get( "sync-now" ) , () => this.store.sync.sync() );
     Dom.onPress( Dom.get( "closet-new-pin" ) , () => this.onChangePin() );
     Dom.onPress( Dom.get( "closet-remove" ) , () => this.onRemove() );
@@ -229,6 +232,8 @@ const Closet = {
     if ( everywhere ) this.say( "lock" );
     const store = this.store;
     if ( !store ) return;
+    this.ready = false;
+    ClosetScreens.clear();
     this.store = null;
     this.desk = null;
     this.settled = null;
@@ -240,8 +245,7 @@ const Closet = {
       if ( modal ) modal.hide();
     } );
     Dom.clear( Dom.get( "form-modal-fields" ) );
-    [ "families-list" , "sync-waiting" , "sync-conflicts" ].forEach( ( id ) => Dom.clear( Dom.get( id ) ) );
-    Dom.get( "families-search" ).value = "";
+    [ "sync-waiting" , "sync-conflicts" ].forEach( ( id ) => Dom.clear( Dom.get( id ) ) );
     this.become( "locked" );
     await store.close();
   },
@@ -270,7 +274,13 @@ const Closet = {
   // has to hear who is signed in now.
   async reconnect() {
     if ( this.connected() ) return;
-    const me = await Api.me();
+    let me;
+    try {
+      me = await Api.me();
+    } catch ( error ) {
+      // Without a status it never reached the server, which is no sync problem.
+      throw Object.assign( error , { status: error.status || 0 } );
+    }
     if ( !me.authenticated ) {
       Api.sessionEnded();
       throw new Error( "signed out" );
@@ -398,7 +408,7 @@ const Closet = {
     if ( await this.vault.has() ) return;
     this.newKey = key;
     this.become( "new_pin" );
-    Nav.show( "families" );
+    Nav.show( "check-in" );
   },
 
   // ---- drawing --------------------------------------------------------------
@@ -412,7 +422,7 @@ const Closet = {
     if ( !this.on ) return;
     const open = this.state === "open";
     document.documentElement.toggleAttribute( "data-closet-open" , open );
-    Dom.show( Dom.get( "closet-gate" ) , !open && this.state !== "loading" && this.screens.includes( Nav.current() ) );
+    Dom.show( Dom.get( "closet-gate" ) , !open && this.state !== "loading" && ( Nav.current() === "sync" || ClosetScreens.has( Nav.current() ) ) );
     Dom.show( Dom.get( "closet-bar" ) , true );
     Dom.show( Dom.get( "closet-lock" ) , open );
     const missing = this.state === "no_key" && this.setup && !this.setup.ready;
@@ -488,120 +498,15 @@ const Closet = {
       if ( this.store === store ) App.showError( Dom.worded( error ) );
       return;
     }
-    this.paintFamilies();
+    if ( this.ready ) {
+      ClosetScreens.refresh();
+    } else {
+      this.ready = true;
+      ClosetScreens.open();
+    }
+    Dom.show( Dom.get( "sync-broken" ) , this.desk.broken > 0 );
+    Dom.text( Dom.get( "sync-broken" ) , I18n.get( "closet.broken" ).replace( "{count}" , this.desk.broken ) );
     await this.refreshSync();
-  },
-
-  paintFamilies() {
-    const holder = Dom.get( "families-list" );
-    if ( !this.desk ) return;
-    const { index } = this.desk;
-    const query = Dom.get( "families-search" ).value.trim();
-    const all = Array.from( index.families.values() );
-    const found = query ? Array.from( new Set( index.byBarcode( query ).concat( index.search( query ) ) ) ) : all.slice().sort( ( a , b ) => a.name.localeCompare( b.name ) );
-    const doubles = ClosetRecords.doubleVisits( Array.from( index.visits.values() ) );
-    const shared = ClosetRecords.sharedBarcodes( all );
-    Dom.swap( holder , ...found.slice( 0 , 100 ).map( ( family ) => this.familyRow( family , index.visitsOf( family.id ) , doubles , shared ) ) );
-    Dom.text( Dom.get( "families-count" ) , I18n.get( all.length ? "closet.count" : "closet.empty" ).replace( "{shown}" , Math.min( found.length , 100 ) ).replace( "{total}" , all.length ) );
-    Dom.show( Dom.get( "families-broken" ) , this.desk.broken > 0 );
-    Dom.text( Dom.get( "families-broken" ) , I18n.get( "closet.broken" ).replace( "{count}" , this.desk.broken ) );
-  },
-
-  familyRow( family , visits , doubles , shared ) {
-    const data = family.data;
-    const badges = [];
-    if ( family.pending || visits.some( ( visit ) => visit.pending ) ) badges.push( Dom.badge( I18n.get( "closet.badge_waiting" ) , "secondary" ) );
-    if ( visits.some( ( visit ) => doubles.has( visit.id ) ) ) badges.push( Dom.badge( I18n.get( "closet.badge_double" ) , "warning" ) );
-    if ( data.barcodes.some( ( code ) => shared.has( code ) ) ) badges.push( Dom.badge( I18n.get( "closet.badge_barcode" ) , "warning" ) );
-    const last = ClosetRules.lastVisit( visits );
-    const came = visits.filter( ( visit ) => ClosetRules.counts( visit ) ).length;
-    const details = [ data.phone_number , data.barcodes.join( ", " ) , last ? I18n.get( "closet.visits" ).replace( "{count}" , came ).replace( "{date}" , ClosetDays.label( last.data.day ) ) : "" ];
-    const button = ( key , tone , run ) => Dom.el( "button" , { class: "btn btn-sm btn-outline-" + tone , text: I18n.get( key ) , attrs: { type: "button" } , on: { click: run } } );
-    const actions = [];
-    if ( family.readable ) {
-      actions.push( button( "closet.check_in" , "primary" , () => this.onCheckIn( family ) ) );
-      actions.push( button( "closet.edit" , "secondary" , () => this.onEditFamily( family ) ) );
-      if ( App.isAdmin( this.me ) ) actions.push( button( "closet.delete" , "danger" , () => this.onDeleteFamily( family ) ) );
-    }
-    return Dom.el( "li" , { class: "list-group-item d-flex flex-wrap align-items-center gap-2" , children: [
-      Dom.el( "div" , { class: "closet-family" , children: [
-        Dom.el( "div" , { class: "fw-semibold d-flex flex-wrap gap-2" , children: [ Dom.el( "span" , { text: family.name } ) ].concat( badges ) } ),
-        Dom.el( "div" , { class: "small text-body-secondary text-break" , text: details.filter( Boolean ).join( " · " ) } ),
-      ] } ),
-      Dom.el( "div" , { class: "row-actions ms-auto" , attrs: { "data-write": "" , role: "group" , "aria-label": family.name } , children: actions } ),
-    ] } );
-  },
-
-  // Runs one change and puts it on the undo list.
-  async save( label , run , undo ) {
-    try {
-      await Undo.run( { label: I18n.get( label ) , toast: true , do: run , undo: undo } );
-    } catch ( error ) {
-      App.showError( Dom.worded( error ) );
-    }
-  },
-
-  fields( family ) {
-    const data = ( family && family.data ) || { identity: {} , barcodes: [] };
-    return [
-      { name: "first_name" , label: I18n.get( "closet.field_identity_first_name" ) , value: data.identity.first_name , required: true , maxLength: 80 },
-      { name: "last_name" , label: I18n.get( "closet.field_identity_last_name" ) , value: data.identity.last_name , maxLength: 80 },
-      { name: "phone_number" , label: I18n.get( "closet.field_phone_number" ) , value: data.phone_number , maxLength: 40 },
-      { name: "barcodes" , label: I18n.get( "closet.field_barcodes" ) , value: data.barcodes.join( ", " ) , maxLength: 400 },
-    ];
-  },
-
-  async onEditFamily( family ) {
-    const desk = this.desk;
-    await Dom.form( {
-      title: I18n.get( family ? "closet.edit_heading" : "closet.add_heading" ),
-      fields: this.fields( family ),
-      save: async ( values ) => {
-        const before = family ? family.data : {};
-        const entered = {
-          ...before,
-          identity: { ...before.identity , first_name: values.first_name , last_name: values.last_name },
-          phone_number: values.phone_number,
-          barcodes: values.barcodes.split( /[\s,]+/ ).filter( Boolean ),
-        };
-        if ( !family ) {
-          const id = DocsCrypto.newId();
-          await Undo.run( {
-            label: I18n.get( "closet.undo_add" ) , toast: true ,
-            do: () => desk.register( entered , id ),
-            undo: () => desk.remove( id ),
-          } );
-          return;
-        }
-        if ( DocsSync.same( entered , before ) ) return;
-        await Undo.run( { label: I18n.get( "closet.undo_edit" ) , toast: true , do: () => desk.update( family.id , before , entered ) , undo: () => desk.update( family.id , entered , before ) } );
-      },
-    } );
-  },
-
-  onDeleteFamily( family ) {
-    const desk = this.desk;
-    return this.save( "closet.undo_delete" , () => desk.remove( family.id ) , () => desk.putBack( family.id , family.data ) );
-  },
-
-  async onCheckIn( family ) {
-    const desk = this.desk;
-    const id = DocsCrypto.newId();
-    const run = ( again ) => Undo.run( {
-      label: I18n.get( "closet.undo_check_in" ) , toast: true ,
-      do: () => desk.checkIn( family.id , { ...desk.ticket( family ) , again: again } , id ),
-      undo: () => desk.removeVisit( id ),
-    } );
-    try {
-      await run( false );
-    } catch ( error ) {
-      if ( error.code !== "closet_recent_visit" ) {
-        App.showError( Dom.worded( error ) );
-        return;
-      }
-      if ( !( await Dom.confirm( I18n.get( "closet.again_confirm" ) ) ) ) return;
-      await run( true ).catch( ( failed ) => App.showError( Dom.worded( failed ) ) );
-    }
   },
 
   // ---- the Sync screen ------------------------------------------------------

@@ -82,8 +82,8 @@ const Theme = {
   // theme reaches people who already made their own list. Never reuse or
   // lower a since; moving a theme in this list does not move it in saved ones.
   builtIn: [
-    { id: "default" , mode: "light" , accent: "#1f5fd6" , second: "#0b7a75" , overrides: { rowEven: "#edf2fb" } ,
-      dark: { accent: "#6ea0ff" , second: "#5fd3c4" , overrides: { rowEven: "#222b38" } } },
+    { id: "default" , mode: "light" , accent: "#913C67" , second: "#7a4a72" , overrides: { rowEven: "#f8eff4" } ,
+      dark: { accent: "#e59cc0" , second: "#d3a6cc" , overrides: { rowEven: "#2f2430" } } },
     // Mono is the app's own color (server/brand, from app.accent in
     // config.yaml, served as /js/brand.js) in both modes, so the page matches
     // the tab icon. A page without brand.js has no Mono.

@@ -257,6 +257,12 @@ class ClosetDesk {
     const here = this.checkedIn.get( visit.data.client_id );
     if ( here && here.visit_id === id ) this.checkedIn.delete( visit.data.client_id );
     await this.refresh();
+    return visit.data;
+  }
+
+  async putBackVisit( id , record ) {
+    await this.store.create( "visits" , record , id );
+    await this.refresh();
   }
 
   // How many were served on handwritten tickets. Either may be left out, and

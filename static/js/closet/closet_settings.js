@@ -1,0 +1,90 @@
+// The closet's own settings (ClosetSettings in rules.js). An admin changes
+// what everyone shares; a laptop's own can be changed by whoever uses it.
+const ClosetSettingsScreen = ClosetScreens.add( {
+  view: "closet-settings",
+  inputs: new Map(),
+
+  init() {
+    Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
+  },
+
+  // The printer's are left out until there is something to print with.
+  fields() { return ClosetSettings.fields.filter( ( field ) => !field.path.startsWith( "printer." ) ); },
+
+  open() { if ( !this.editing() ) this.paint(); },
+  refresh() { if ( !this.editing() ) this.paint(); },
+
+  clear() {
+    this.inputs.clear();
+    Dom.clear( Dom.get( "closet-settings-fields" ) );
+  },
+
+  read( path ) {
+    const { input } = this.inputs.get( path );
+    return input.type === "checkbox" ? input.checked : input.value;
+  },
+
+  edits() {
+    return Object.fromEntries( Array.from( this.inputs ).filter( ( [ path , { input , start } ] ) => !input.disabled && this.read( path ) !== start ).map( ( [ path ] ) => [ path , this.read( path ) ] ) );
+  },
+
+  editing() { return Object.keys( this.edits() ).length > 0; },
+
+  paint() {
+    const { values , admin } = ClosetScreens;
+    this.inputs.clear();
+    const sections = new Map();
+    this.fields().forEach( ( field ) => {
+      if ( !sections.has( field.section ) ) sections.set( field.section , [] );
+      sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
+    } );
+    Dom.swap( Dom.get( "closet-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
+      Dom.el( "legend" , { class: "h5" , text: ClosetScreens.text( "section_" + section ) } ),
+      Dom.el( "div" , { class: "row g-3" , children: cells } ),
+    ] } ) ) );
+  },
+
+  field( { path , kind , laptop , low , high } , value , admin ) {
+    const name = path.replaceAll( "." , "_" );
+    const id = "closet-setting-" + name.replaceAll( "_" , "-" );
+    const help = ClosetScreens.text( "help_" + name );
+    const input = Dom.el( "input" , { class: kind === "bool" ? "form-check-input" : "form-control" , attrs: { id: id , type: kind === "bool" ? "checkbox" : kind === "text" ? "text" : "number" , autocomplete: "off" } } );
+    if ( kind === "bool" ) input.checked = value;
+    else input.value = value;
+    if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
+    input.disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
+    if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
+    this.inputs.set( path , { input: input , start: kind === "bool" ? input.checked : input.value } );
+    const label = Dom.el( "label" , { class: kind === "bool" ? "form-check-label" : "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
+    return Dom.el( "div" , { class: "col-md-6" , children: [
+      ...( kind === "bool" ? [ Dom.el( "div" , { class: "form-check" , children: [ input , label ] } ) ] : [ label , input ] ),
+      ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ) ] : [] ),
+    ] } );
+  },
+
+  async save( event ) {
+    event.preventDefault();
+    const { desk } = ClosetScreens;
+    const edits = this.edits();
+    const before = Object.fromEntries( Object.keys( edits ).map( ( path ) => [ path , ClosetScreens.values[ path ] ] ) );
+    if ( !Object.keys( edits ).length ) {
+      Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
+      return;
+    }
+    const set = async ( values ) => {
+      await desk.saveSettings( values );
+      if ( ClosetScreens.desk === desk ) this.paint();
+    };
+    try {
+      await Undo.run( { label: ClosetScreens.text( "undo_settings" ) , toast: true , do: () => set( edits ) , undo: () => set( before ) } );
+    } catch ( error ) {
+      const at = this.inputs.get( error.path );
+      const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
+      if ( !at ) return App.showError( text );
+      Dom.fieldError( at.input , text );
+      at.input.focus();
+      return;
+    }
+    Undo.saved( Dom.get( "closet-settings-form" ) );
+  },
+} );
