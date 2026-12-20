@@ -20,7 +20,6 @@ import (
 
 func limitedApp( general int , sign_in int ) ( app *fiber.App ) {
 	cfg := &config.Config{ RateLimitMax: general , RateLimitSignInMax: sign_in , RateLimitWindow: time.Minute }
-	cfg.RateLimitUploadMax = 3
 	settings := config.NewHolder( cfg )
 	app = fiber.New()
 	app.Use( RateLimit( settings , nil ) )
@@ -58,26 +57,12 @@ func TestStaticFilesNeverSpendTheBudget( t *testing.T ) {
 	if code := status( t , app , http.MethodGet , "/api/me" ); code != 429 { t.Fatalf( "past the budget: %d" , code ) }
 }
 
-func TestPiecesOfAnUploadHaveTheirOwnBudget( t *testing.T ) {
-	app := limitedApp( 2 , 2 )
-	for count := 0; count < 3; count++ {
-		if code := status( t , app , http.MethodPost , "/api/files/abc/chunks/1" ); code != 200 { t.Fatalf( "piece %d: %d" , count , code ) }
-	}
-	if code := status( t , app , http.MethodPost , "/API/Files/abc/chunks/2/" ); code != 429 { t.Fatalf( "past the budget: %d" , code ) }
-	// All of that left the page's budget alone, and only a piece is a piece.
-	for _ , target := range []string{ "/api/files/abc/finish" , "/api/files/abc/chunks" } {
-		if code := status( t , app , http.MethodPost , target ); code != 200 { t.Fatalf( "%s: %d" , target , code ) }
-	}
-	if code := status( t , app , http.MethodPost , "/api/files/abc/finish" ); code != 429 { t.Fatalf( "general budget: %d" , code ) }
-}
-
 func TestTheBudgetsAreSeparate( t *testing.T ) {
 	app := limitedApp( 3 , 2 )
 	for count := 0; count < 2; count++ {
 		if code := status( t , app , http.MethodPost , "/api/login" ); code != 200 { t.Fatalf( "sign-in %d: %d" , count , code ) }
 	}
 	if code := status( t , app , http.MethodPost , "/api/login" ); code != 429 { t.Fatalf( "past the sign-in budget: %d" , code ) }
-	if code := status( t , app , http.MethodPost , "/api/login/password" ); code != 429 { t.Fatalf( "passwords share it: %d" , code ) }
 	if code := status( t , app , http.MethodPost , "/api/join/claim" ); code != 429 { t.Fatalf( "joining shares it: %d" , code ) }
 	if code := status( t , app , http.MethodGet , "/api/me" ); code != 200 { t.Fatalf( "the general budget was spent by sign-in: %d" , code ) }
 }
@@ -156,7 +141,6 @@ func TestProxyHeadersAndRefusalsAreLogged( t *testing.T ) {
 func proxiedApp( t *testing.T , trust bool ) ( app *fiber.App ) {
 	t.Helper()
 	cfg := &config.Config{ RateLimitMax: 100 , RateLimitSignInMax: 5 , RateLimitWindow: time.Minute , TrustProxy: trust }
-	cfg.RateLimitUploadMax = 3
 	app = fiber.New( fiber.Config{
 		TrustProxy:         trust,
 		TrustProxyConfig:   fiber.TrustProxyConfig{ Proxies: []string{ "0.0.0.0" } },

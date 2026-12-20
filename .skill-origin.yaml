@@ -6,6 +6,7 @@ project_name: "Masters Closet"
 slug: masters-closet
 module_path: github.com/8529398670/MastersClosetTracker
 port: 26870
-features: [files, api_keys, mcp, webhooks, invite_links, passwords, two_factor, metrics, backups]
-pruned: []
+features: [api_keys, mcp, webhooks, invite_links, two_factor, metrics, backups]
+# Removed from this app on purpose; a template update must not bring them back.
+pruned: [instances, instance_admin, owner_seat, service_accounts, portal, account_transfer, account_move, user_data_copy, user_data_mirror, files, passwords]
 tests: false

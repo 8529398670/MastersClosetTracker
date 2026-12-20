@@ -144,10 +144,6 @@ type createdInviteLinkReply struct {
 //     mcp="admin_create_invite_link", enabled=handlers.inviteLinksOn, call=withJoinURL,
 // )
 func ( handlers *Handlers ) createInviteLink( c fiber.Ctx , in *inviteLinkRequest ) ( reply *createdInviteLinkReply , err error ) {
-	if handlers.inviteLinksOff( c ) {
-		err = overrideRefusal()
-		return
-	}
 	if models.ValidInviteLink( in.Label , in.MaxUses , in.Days ) == false {
 		err = refuse( fiber.StatusBadRequest , inviteLinkLimits )
 		return

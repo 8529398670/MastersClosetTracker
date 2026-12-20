@@ -12,8 +12,7 @@ import (
 
 // A PIN is what stops anyone holding an invite link from signing in as
 // anyone who joined through it. It is asked for only there: login links,
-// sessions and API keys never look at it, so it is not a password (password.go
-// is, and has nothing to do with it).
+// sessions and API keys never look at it, so it is not a sign-in password.
 
 var ErrBadPin = errors.New( "a PIN is 4 to 8 digits" )
 
@@ -34,10 +33,6 @@ func SetUserPin( store *db.Store , user_id uint64 , pin string ) ( err error ) {
 	err = store.UpdateValue( db.BucketUsers , encryption.Uint64ToBytes( user_id ) ,
 		func() any { return &User{} } ,
 		func( item any ) ( mutate_err error ) {
-			if item.( *User ).IsSeat() && hash != "" {
-				mutate_err = ErrOwnerSeat
-				return
-			}
 			item.( *User ).PinHash = hash
 			return
 		} )

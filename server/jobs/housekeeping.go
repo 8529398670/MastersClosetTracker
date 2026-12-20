@@ -3,24 +3,18 @@ package jobs
 import (
 	errors "errors"
 	fmt "fmt"
-	sort "sort"
 	filepath "path/filepath"
 	time "time"
 
 	backup "github.com/8529398670/MastersClosetTracker/server/backup"
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	logs "github.com/8529398670/MastersClosetTracker/server/logs"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
 
 const housekeepingInterval = time.Hour
 
-// mirrorInterval is how often every mirror is brought up to date: the
-// registry's own tick, so a change reaches the other account within about a
-// minute.
-const mirrorInterval = tick
 
 // RemoteBackupJob is the job the "Back up now" button starts.
 const RemoteBackupJob = "remote-backup"
@@ -28,61 +22,13 @@ const RemoteBackupJob = "remote-backup"
 // Housekeeping registers the jobs every app has. prune-logs is left out when
 // the activity log is off: logs.enabled needs a restart, so it cannot appear
 // later.
-//
-// purge and files run once for control.db and once per active instance
-// (PerScope, spec INST-9); instances deletes the files of instances archived
-// past instances.purge_after_days.
-func Housekeeping( registry *Registry , manager *instances.Manager , logger *logs.Logger , settings *config.Holder ) {
-	registry.Register( "purge" , housekeepingInterval , PerScope( manager , purge ) )
-	registry.Register( "instances" , housekeepingInterval , purgeInstances( manager , logger , settings ) )
+func Housekeeping( registry *Registry , store *db.Store , logger *logs.Logger , settings *config.Holder ) {
+	registry.Register( "purge" , housekeepingInterval , purge( store ) )
 	if logger.Enabled() {
 		registry.Register( "prune-logs" , housekeepingInterval , pruneLogs( logger ) )
 	}
-	registry.Register( "backup" , housekeepingInterval , scheduledBackup( manager , logger , settings ) )
-	registry.Register( RemoteBackupJob , housekeepingInterval , remoteBackup( manager , logger , settings ) )
-	registry.Register( "mirrors" , mirrorInterval , PerScope( manager , syncMirrors ) )
-	registry.Register( "files" , housekeepingInterval , PerScope( manager , func( store *db.Store ) Func { return sweepFiles( store , settings ) } ) )
-}
-
-// PerScope runs a job once for control.db and once for each active instance,
-// with that database (spec INST-9). One database failing, even by panicking,
-// is reported and the rest still run. The note says how many ran, and the
-// first database's own note when there is only one.
-func PerScope( manager *instances.Manager , job func( store *db.Store ) Func ) ( run Func ) {
-	run = func() ( note string , err error ) {
-		ran := 0
-		failures := manager.EachScope( func( scope string , store *db.Store ) ( run_err error ) {
-			store_note , run_err := job( store )()
-			ran += 1
-			if ran == 1 { note = store_note }
-			return
-		} )
-		if ran > 1 { note = fmt.Sprintf( "ran in %d databases" , ran ) }
-		scopes := make( []string , 0 , len( failures ) )
-		for scope := range failures { scopes = append( scopes , scope ) }
-		sort.Strings( scopes )
-		for _ , scope := range scopes {
-			err = errors.Join( err , fmt.Errorf( "%s: %w" , scope , failures[ scope ] ) )
-		}
-		return
-	}
-	return
-}
-
-// purgeInstances deletes, for good, instances archived longer ago than
-// instances.purge_after_days (INST-34).
-func purgeInstances( manager *instances.Manager , logger *logs.Logger , settings *config.Holder ) ( run Func ) {
-	run = func() ( note string , err error ) {
-		purged , err := manager.PurgeArchived( time.Now().UTC() , settings.Get().Instances.PurgeAfter )
-		note = fmt.Sprintf( "purged %d" , len( purged ) )
-		for _ , iid := range purged {
-			// Its log went with its directory: close what was still open.
-			logger.Drop( iid )
-			logger.System( logs.LevelWarn , "instance purged" , map[string]any{ "instance": iid } )
-		}
-		return
-	}
-	return
+	registry.Register( "backup" , housekeepingInterval , scheduledBackup( store , logger , settings ) )
+	registry.Register( RemoteBackupJob , housekeepingInterval , remoteBackup( store , logger , settings ) )
 }
 
 // purge drops expired sessions, login links and sign-in challenges, the API
@@ -124,11 +70,10 @@ func purge( store *db.Store ) ( run Func ) {
 	return
 }
 
-// pruneLogs is the activity log's retention: compress, expire, recycle, in
-// the control log and every instance's.
+// pruneLogs is the activity log's retention: compress, expire, recycle.
 func pruneLogs( logger *logs.Logger ) ( run Func ) {
 	run = func() ( note string , err error ) {
-		pruned , err := logger.PruneAll()
+		pruned , err := logger.Prune()
 		if err != nil { return }
 		note = fmt.Sprintf( "%d days deleted, %d compressed" , pruned.Deleted , pruned.Compressed )
 		if pruned.Deleted > 0 || pruned.Compressed > 0 {
@@ -142,14 +87,14 @@ func pruneLogs( logger *logs.Logger ) ( run Func ) {
 // scheduledBackup checks hourly; backups.interval_hours decides whether a
 // check makes one. The settings are read on every run, so switching backups on
 // needs no restart.
-func scheduledBackup( manager *instances.Manager , logger *logs.Logger , settings *config.Holder ) ( run Func ) {
+func scheduledBackup( store *db.Store , logger *logs.Logger , settings *config.Holder ) ( run Func ) {
 	run = func() ( note string , err error ) {
 		cfg := settings.Get()
 		if cfg.Backups.Enabled == false {
 			note = "off"
 			return
 		}
-		made , removed , err := backup.RunScheduled( manager , cfg )
+		made , removed , err := backup.RunScheduled( store , cfg )
 		if made == nil {
 			if err == nil {
 				note = "not due"
@@ -166,9 +111,9 @@ func scheduledBackup( manager *instances.Manager , logger *logs.Logger , setting
 // remoteBackup sends a copy of everything to backups.remote_url, when one is
 // due (backup.RunRemote). A failure is shown on the Jobs screen and the next
 // run tries again.
-func remoteBackup( manager *instances.Manager , logger *logs.Logger , settings *config.Holder ) ( run Func ) {
+func remoteBackup( store *db.Store , logger *logs.Logger , settings *config.Holder ) ( run Func ) {
 	run = func() ( note string , err error ) {
-		state , made , removed , err := backup.RunRemote( manager , settings.Get() )
+		state , made , removed , err := backup.RunRemote( store , settings.Get() )
 		note = string( state )
 		if state != backup.RemoteMade { return }
 		note = fmt.Sprintf( "sent %d KB, removed %d old" , made.Bytes / 1024 , removed )
@@ -178,14 +123,3 @@ func remoteBackup( manager *instances.Manager , logger *logs.Logger , settings *
 	return
 }
 
-// syncMirrors brings every mirror in one database up to date
-// (models.SyncAllMirrors). A mirror that fails keeps its error for the admin
-// screen and is tried again next time.
-func syncMirrors( store *db.Store ) ( run Func ) {
-	run = func() ( note string , err error ) {
-		synced , err := models.SyncAllMirrors( store )
-		note = fmt.Sprintf( "synced %d mirrors" , synced )
-		return
-	}
-	return
-}

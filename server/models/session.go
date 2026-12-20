@@ -66,41 +66,24 @@ var ErrSessionNotFound = errors.New( "session not found" )
 
 // SessionID is the record key inside a session credential, or "".
 func SessionID( credential string ) ( session_id string ) {
-	session_id , _ , _ = splitAnyScope( credential )
+	session_id , _ , _ = splitCredential( nil , credential )
 	return
 }
 
-// splitCredential takes a credential apart for a lookup in store, and refuses
-// one that was not issued for it (INST-12): in "<scope>.<id>.<secret>" the
-// scope must be store's own.
-//
-// This is the second wall between instances. The first is that a request only
-// ever holds its own instance's database; this one means a credential from
-// instance A presented to instance B's database fails even if the wrong
-// database were bound.
+// splitCredential reads a credential: "<id>.<secret>". ok is false for
+// anything else.
 func splitCredential( store *db.Store , raw string ) ( id string , secret string , ok bool ) {
 	parts := strings.Split( raw , "." )
-	if len( parts ) != 3 || store.Scope() == "" || parts[ 0 ] != store.Scope() { return }
-	id , secret = parts[ 1 ] , parts[ 2 ]
+	if len( parts ) != 2 { return }
+	id , secret = parts[ 0 ] , parts[ 1 ]
 	ok = id != "" && secret != ""
 	if ok == false { id , secret = "" , "" }
 	return
 }
 
-// splitAnyScope is splitCredential without the scope check, for reading the
-// id out of a credential this server already resolved (the caller's own
-// session). It never decides who someone is.
-func splitAnyScope( raw string ) ( id string , secret string , ok bool ) {
-	parts := strings.Split( raw , "." )
-	if len( parts ) != 3 { return }
-	id , secret = parts[ 1 ] , parts[ 2 ]
-	ok = id != "" && secret != ""
-	return
-}
-
 // joinCredential is the one place a credential is spelled.
 func joinCredential( store *db.Store , id string , secret string ) ( credential string ) {
-	credential = store.Scope() + "." + id + "." + secret
+	credential = id + "." + secret
 	return
 }
 
@@ -186,8 +169,8 @@ func sessionExpiry( session *Session , now time.Time , ttl time.Duration , max_a
 
 // TouchSession records use at most once per sessionTouchInterval, and moves the
 // session's end out in the same write, so someone using the app every day is
-// not signed out at a date set when they signed in. Without a password that
-// would mean asking an admin for a new link. extended says the end moved, which
+// not signed out at a date set when they signed in. That would mean
+// asking an admin for a new link. extended says the end moved, which
 // is the caller's cue to send the cookie again: it has its own expiry.
 //
 // It is called for requests a person made, not from LoadSession: a live stream

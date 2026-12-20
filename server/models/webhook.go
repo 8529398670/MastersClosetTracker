@@ -23,24 +23,11 @@ const (
 	EventUserCreated       = "user.created"
 	EventUserDisabled      = "user.disabled"
 	EventUserDeleted       = "user.deleted"
-	// EventUserDataCopied is POST /api/admin/users/{user_id}/copy-from
-	// (user_data.go), never on a dry run.
-	EventUserDataCopied    = "user.data_copied"
-	// EventUserExported and EventUserImported are the transfer routes
-	// (routes/transfer.go); an import sends its event never on a dry run.
-	EventUserExported      = "user.exported"
-	EventUserImported      = "user.imported"
-	// EventMirrorCreated and EventMirrorDeleted are the mirror routes
-	// (routes/mirrors.go). A sync sends nothing: it runs every 30 seconds.
-	EventMirrorCreated     = "mirror.created"
-	EventMirrorDeleted     = "mirror.deleted"
 	EventAPIKeyCreated     = "api_key.created"
 	EventAPIKeyRevoked     = "api_key.revoked"
 	EventInviteLinkCreated = "invite_link.created"
 	EventInviteLinkRevoked = "invite_link.revoked"
 	EventJobFailed         = "job.failed"
-	EventFileUploaded      = "file.uploaded"
-	EventFileDeleted       = "file.deleted"
 	// EventWebhookTest only ever goes to the one endpoint being tested.
 	EventWebhookTest = "webhook.test"
 
@@ -49,13 +36,10 @@ const (
 )
 
 var WebhookEvents = []string{
-	EventUserCreated , EventUserDisabled , EventUserDeleted , EventUserDataCopied ,
-	EventUserExported , EventUserImported ,
-	EventMirrorCreated , EventMirrorDeleted ,
+	EventUserCreated , EventUserDisabled , EventUserDeleted ,
 	EventAPIKeyCreated , EventAPIKeyRevoked ,
 	EventInviteLinkCreated , EventInviteLinkRevoked ,
 	EventJobFailed ,
-	EventFileUploaded , EventFileDeleted ,
 }
 
 const (
@@ -355,7 +339,7 @@ func newWebhookDelivery( webhook_id string , event string , data map[string]any 
 	now := time.Now().UTC()
 	id := encryption.GenerateURLToken( 12 )
 	payload := map[string]any{ "id": id , "event": event , "created_at": now , "data": data }
-	// Who did it (portal contract v3): actor_user_id, actor_name, and for a
+	// Who did it: actor_user_id, actor_name, and for a
 	// key actor_key_id and actor_key_name. Absent when nobody did (a job).
 	if actor != nil { payload[ "actor" ] = actor }
 	body , err := json.Marshal( payload )

@@ -37,9 +37,8 @@ const ViewLinks = {
   },
 
   async init( me ) {
-    // Someone looking through a view link, a viewer, or the owner's seat in
-    // an instance (which has no links of its own) makes none.
-    if ( me.viewing || me.role === "viewer" || App.isSeat( me ) ) return;
+    // Someone looking through a view link, or a viewer, makes none.
+    if ( me.viewing || me.role === "viewer" ) return;
     Dom.show( Dom.get( "view-links-card" ) , true );
     const calls = this.own();
     const mount = Dom.get( "view-links-body" );

@@ -1,7 +1,6 @@
 package models
 
 import (
-	fmt "fmt"
 	time "time"
 
 	db "github.com/8529398670/MastersClosetTracker/server/db"
@@ -14,22 +13,21 @@ type Revoked struct {
 	Sessions   int `json:"sessions"`
 	LoginLinks int `json:"login_links"`
 	APIKeys    int `json:"api_keys" jsonschema_extras:"x-feature=api_keys"`
-	Passwords  int `json:"passwords" jsonschema_extras:"x-feature=passwords"`
 }
 
 // APIName names it in the API docs (see server/apidoc).
 func ( Revoked ) APIName() ( name string ) { name = "Revoked"; return }
 
 // RevokeAllCredentials is the "this account may be compromised" operation:
-// every session is deleted, the live login link is deleted, the password
-// is removed, and every live API key is revoked, in one transaction.
+// every session is deleted, the live login link is deleted, and every
+// live API key is revoked, in one transaction.
 // Afterwards nothing issued before this moment can act as the account; the way
 // back in is a new login link from an admin. The login links those keys made
 // for other accounts, and the browsers those signed in, end too
 // (voidWhatKeysMadeTx).
 //
 // 2FA stays. It is not something that can be used to get in, and a person
-// whose password leaked should not lose it; if it is what went wrong (they
+// whose login link leaked should not lose it; if it is what went wrong (they
 // lost the phone, or someone enrolled their own), ResetTwoFactor is the
 // separate step.
 //
@@ -67,9 +65,6 @@ func revokeAllCredentials( store *db.Store , user_id uint64 , allow_owner bool ,
 		if revoked.LoginLinks , tx_err = deletePendingLoginTokens( tx , user_id ); tx_err != nil { return }
 		if _ , tx_err = revokeViewLinksForUserTx( tx , user_id ); tx_err != nil { return }
 		if tx_err = deleteChallengesForUser( tx , user_id ); tx_err != nil { return }
-		if user.HasPassword() { revoked.Passwords = 1 }
-		user.PasswordHash = ""
-		if tx_err = tx.Put( db.BucketUsers , user_key , user ); tx_err != nil { return }
 
 		live := []*APIKey{}
 		tx_err = tx.ForEach( db.BucketAPIKeys ,
@@ -119,19 +114,11 @@ func revokeAllCredentials( store *db.Store , user_id uint64 , allow_owner bool ,
 // add one, decide whether it should go with the account (delete it in this
 // transaction) or outlive it (render a missing user as "#<id>").
 func DeleteUser( store *db.Store , user_id uint64 , actor_id uint64 ) ( removed Revoked , err error ) {
-	removed , err = deleteUser( store , user_id , actor_id , false )
+	removed , err = deleteUser( store , user_id , actor_id )
 	return
 }
 
-// DeleteMovedUser is DeleteUser for an account that moved to another
-// instance (AUTH-89): first, in the same transaction, every part's Left
-// removes what the move carried.
-func DeleteMovedUser( store *db.Store , user_id uint64 , actor_id uint64 ) ( removed Revoked , err error ) {
-	removed , err = deleteUser( store , user_id , actor_id , true )
-	return
-}
-
-func deleteUser( store *db.Store , user_id uint64 , actor_id uint64 , moved bool ) ( removed Revoked , err error ) {
+func deleteUser( store *db.Store , user_id uint64 , actor_id uint64 ) ( removed Revoked , err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		target := &User{}
 		if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( user_id ) , target ); tx_err != nil { return }
@@ -143,22 +130,10 @@ func deleteUser( store *db.Store , user_id uint64 , actor_id uint64 , moved bool
 		// rule every account action does.
 		if tx_err = refuseOwnerTx( tx , user_id ); tx_err != nil { return }
 		if tx_err = mayActOnTx( tx , actor_id , target ); tx_err != nil { return }
-		if moved {
-			for _ , part := range userDataParts {
-				if part.Left == nil { continue }
-				if tx_err = part.Left( tx , target ); tx_err != nil {
-					tx_err = fmt.Errorf( "removing %s of an account that moved: %w" , part.Name , tx_err )
-					return
-				}
-			}
-		}
-
 		if removed.Sessions , tx_err = destroySessionsForUser( tx , user_id ); tx_err != nil { return }
 		if removed.LoginLinks , tx_err = deleteLoginTokensForUser( tx , user_id ); tx_err != nil { return }
 		if tx_err = deleteViewLinksForUserTx( tx , user_id ); tx_err != nil { return }
-		if tx_err = deleteMirrorsForUserTx( tx , user_id ); tx_err != nil { return }
 		if tx_err = deleteChallengesForUser( tx , user_id ); tx_err != nil { return }
-		if target.HasPassword() { removed.Passwords = 1 }
 		// Before the key rows go: voidWhatKeysMadeTx finds the keys by
 		// account, and what they made in other accounts ends with them (S22).
 		if tx_err = voidWhatKeysMadeTx( tx , user_id ); tx_err != nil { return }

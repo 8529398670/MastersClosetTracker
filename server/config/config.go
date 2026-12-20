@@ -57,17 +57,10 @@ const (
 	// config.yaml, config.example.yaml, language.yaml and the defaults.
 	ConfigDirName     = "config"
 	ConfigFileName    = "config.yaml"
-	// The app directory has control.db, and instances/<iid>/app.db beneath it.
+	// The app directory has the one database, app.db.
 	DatabaseFileName  = "app.db"
-	ControlFileName   = "control.db"
-	InstancesDirName  = "instances"
 	ControlSocketName = "control.sock"
 	StorageDirName    = "storage"
-	// FilesDirName is inside storage, so backups carry finished files.
-	FilesDirName      = "files"
-	// UploadsDirName is beside storage, not in it: a half-sent file is not
-	// worth a backup, and is still changing while one runs.
-	UploadsDirName    = "uploads"
 	LogsDirName       = "logs"
 	BackupsDirName    = "backups"
 	LanguageFileName  = "language.yaml"
@@ -115,12 +108,9 @@ type File struct {
 	Auth   AuthSection   `yaml:"auth"`
 	Logs   LogsSection   `yaml:"logs"`
 	Backups BackupsSection `yaml:"backups"`
-	Instances InstancesSection `yaml:"instances"`
 	Metrics MetricsSection `yaml:"metrics"`
 	Webhooks WebhooksSection `yaml:"webhooks"`
 	Closet   ClosetSection   `yaml:"closet"`
-	Files    FilesSection    `yaml:"files"`
-	Transfer TransferSection `yaml:"transfer"`
 	Docker DockerSection `yaml:"docker"`
 	Website WebsiteSection `yaml:"website"`
 	Build  BuildSection  `yaml:"build"`
@@ -153,7 +143,6 @@ type ServerSection struct {
 	RateLimitMax           int    `yaml:"rate_limit_max"`
 	RateLimitWindowSeconds int    `yaml:"rate_limit_window_seconds"`
 	RateLimitSignInMax     int    `yaml:"rate_limit_signin_max"`
-	RateLimitUploadMax     int    `yaml:"rate_limit_upload_max"`
 	ControlSocket          bool   `yaml:"control_socket"`
 	MCP                    bool   `yaml:"mcp"`
 	Maintenance            string `yaml:"maintenance"`
@@ -168,8 +157,6 @@ type AuthSection struct {
 	MultiUseLoginTokenTTLSeconds int `yaml:"multi_use_login_token_ttl_seconds"`
 	APIKeys              bool `yaml:"api_keys"`
 	APIKeyTTLSeconds     int  `yaml:"api_key_ttl_seconds"`
-	Portal               bool `yaml:"portal"`
-	Passwords            bool `yaml:"passwords"`
 	TwoFactor            bool `yaml:"two_factor"`
 	InviteLinks          bool `yaml:"invite_links"`
 }
@@ -183,18 +170,6 @@ type LogsSection struct {
 	StaticAssets      bool `yaml:"static_assets"`
 	UIClicks          bool `yaml:"ui_clicks"`
 	Echo              bool `yaml:"echo"`
-}
-
-// InstancesSection is config.yaml's instances section: the defaults every
-// instance in this server gets, and how the owner's side is guarded (spec
-// 14-instances.md).
-type InstancesSection struct {
-	OwnerTwoFactorRequired   bool  `yaml:"owner_two_factor_required"`
-	PurgeAfterDays           int   `yaml:"purge_after_days"`
-	MaxOpen                  int   `yaml:"max_open"`
-	DefaultMaxAccounts       int   `yaml:"default_max_accounts"`
-	DefaultStorageBytes      int   `yaml:"default_storage_bytes"`
-	DefaultRequestsPerMinute int   `yaml:"default_requests_per_minute"`
 }
 
 type BackupsSection struct {
@@ -218,17 +193,6 @@ type WebhooksSection struct {
 type ClosetSection struct {
 	Enabled      bool   `yaml:"enabled"`
 	RateLimitMax int    `yaml:"rate_limit_max"`
-}
-
-type FilesSection struct {
-	Enabled              bool `yaml:"enabled"`
-	MaxFileBytes         int  `yaml:"max_file_bytes"`
-	QuotaBytesPerUser    int  `yaml:"quota_bytes_per_user"`
-	AbandonedUploadHours int  `yaml:"abandoned_upload_hours"`
-}
-
-type TransferSection struct {
-	MaxBytes int64 `yaml:"max_bytes"`
 }
 
 type DockerSection struct {
@@ -313,7 +277,7 @@ type Config struct {
 
 	// AppDir is the one directory this application owns: the database, the
 	// control socket (except in the container, see layout_container.go), and
-	// any uploaded or generated files.
+	// any generated files.
 	//
 	// Defaulting to ~/.config/<slug> rather than ./data matters for the
 	// single-file build: a binary run from a Downloads folder, a USB stick,
@@ -337,9 +301,8 @@ type Config struct {
 	ControlSocketEnabled bool
 
 	// StorageDir is for application files -- exports, generated artifacts.
-	// Finished uploads are in storage/files (see Files.Dir); the rest exists
-	// so that features added later have an obvious, backed-up place to put files
-	// instead of inventing one.
+	// It exists so that features added later have an obvious, backed-up place
+	// to put files instead of inventing one.
 	StorageDir string
 
 	// StaticDir and LanguageFile are checked on disk first; if either is
@@ -372,14 +335,6 @@ type Config struct {
 	// Turning it off stops existing keys from authenticating too -- the rows
 	// stay, so switching it back on restores them.
 	APIKeysEnabled bool
-	// PortalEnabled is auth.portal as written: whether ProjectPortal's service
-	// accounts, their keys and the portal's routes are believed. Read PortalOn,
-	// which is also off while APIKeysEnabled is.
-	PortalEnabled bool
-	// PasswordsEnabled decides whether a password is believed at all, and
-	// whether an account can set one. Off keeps the hashes, so switching it
-	// back on restores them.
-	PasswordsEnabled bool
 	// TwoFactorEnabled decides whether 2FA is offered and asked for. Off keeps
 	// the secrets, the same way.
 	TwoFactorEnabled bool
@@ -432,8 +387,6 @@ type Config struct {
 
 	// RateLimitSignInMax is the separate budget for signing in and joining.
 	RateLimitSignInMax int
-	// RateLimitUploadMax is the separate budget for the chunks of an upload.
-	RateLimitUploadMax int
 	BodyLimit       int
 
 	// TrustProxy tells fiber to believe ProxyHeader -- but only on a
@@ -451,18 +404,10 @@ type Config struct {
 
 	// Backups is the scheduled backup's settings; see server/backup.
 	Backups BackupsConfig
-	// Instances is config.yaml's instances section, resolved; see
-	// server/instances.
-	Instances InstancesConfig
 	// Closet is the encrypted family records; see models/closet_records.go.
 	Closet ClosetConfig
 	// Webhooks is how outbound webhooks are sent; see server/webhooks.
 	Webhooks WebhooksConfig
-	// Files is how uploads are limited; see models/file.go.
-	Files FilesConfig
-	// Transfer is how large an account transfer bundle may be; see
-	// models/transfer.go.
-	Transfer TransferConfig
 
 	// file and raw are what this was built from, for NewHolder.
 	file *File
@@ -477,13 +422,6 @@ type Config struct {
 func ( cfg *Config ) SessionCookieName() ( name string ) {
 	name = cfg.CookieName
 	if cfg.SecureCookies { name = "__Host-" + name }
-	return
-}
-
-// PortalOn is whether ProjectPortal is let in: auth.portal, and auth.api_keys,
-// since the portal reaches the app only through a key.
-func ( cfg *Config ) PortalOn() ( result bool ) {
-	result = cfg.APIKeysEnabled && cfg.PortalEnabled
 	return
 }
 
@@ -505,30 +443,6 @@ type LogsConfig struct {
 // was left half way inside the container.
 var ErrRotationPending = errors.New( "a key rotation was cut short -- run docker/rotate-key.sh on the host to finish it" )
 
-// FileChunkBytes is the size of every piece of an upload but the last. It sits
-// under server.body_limit_bytes on purpose: a file of any size arrives as
-// ordinary small requests, so nothing has to raise a limit that also protects
-// the public routes. See models/file.go.
-const FileChunkBytes = 768 * 1024
-
-// FilesConfig is config.yaml's files section, resolved.
-type FilesConfig struct {
-	Enabled           bool
-	MaxFileBytes      int64
-	QuotaBytesPerUser int64
-	AbandonedAfter    time.Duration
-	// Dir holds finished files, and UploadsDir the ones still arriving.
-	Dir        string
-	UploadsDir string
-}
-
-// TransferConfig is config.yaml's transfer section, resolved.
-type TransferConfig struct {
-	// MaxBytes is the most an import reads of a bundle, both as sent and
-	// as unpacked.
-	MaxBytes int64
-}
-
 // ClosetConfig is config.yaml's closet section.
 type ClosetConfig struct {
 	Enabled      bool
@@ -540,17 +454,6 @@ type WebhooksConfig struct {
 	Enabled             bool
 	Timeout             time.Duration
 	AllowPrivateTargets bool
-}
-
-// InstancesConfig is config.yaml's instances section, resolved. Zero in a
-// Default* limit means no limit.
-type InstancesConfig struct {
-	OwnerTwoFactorRequired   bool
-	PurgeAfter               time.Duration
-	MaxOpen                  int
-	DefaultMaxAccounts       int
-	DefaultStorageBytes      int64
-	DefaultRequestsPerMinute int
 }
 
 // BackupsConfig is config.yaml's backups section, resolved. Dir is where every
@@ -627,18 +530,10 @@ func Locate() ( path string , exists bool ) {
 }
 
 // hasData reports whether app_dir holds data that a new secret key could not
-// read: control.db, or any entry under instances/. found names what it saw, for the error message.
+// read: app.db. found names it, for the error message.
 func hasData( app_dir string ) ( found string , result bool ) {
-	control := filepath.Join( app_dir , ControlFileName )
-	instances := filepath.Join( app_dir , InstancesDirName )
-	switch {
-	case isFile( control ):
-		found = control
-	default:
-		if entries , err := os.ReadDir( instances ); err == nil && len( entries ) > 0 {
-			found = instances
-		}
-	}
+	database := filepath.Join( app_dir , DatabaseFileName )
+	if isFile( database ) { found = database }
 	result = found != ""
 	return
 }
@@ -844,7 +739,6 @@ func ( file *File ) Validate() ( err error ) {
 	check( server.RateLimitMax > 0 , "server.rate_limit_max must be positive" )
 	check( server.RateLimitWindowSeconds > 0 , "server.rate_limit_window_seconds must be positive" )
 	check( server.RateLimitSignInMax > 0 , "server.rate_limit_signin_max must be positive" )
-	check( server.RateLimitUploadMax > 0 , "server.rate_limit_upload_max must be positive" )
 	check( server.Maintenance == MaintenanceNone || server.Maintenance == MaintenanceReadOnly || server.Maintenance == MaintenanceFull ,
 		"server.maintenance must be none, read_only or full" )
 	check( server.LiveReload == LiveReloadAuto || server.LiveReload == LiveReloadAlways || server.LiveReload == LiveReloadNever ,
@@ -866,17 +760,6 @@ func ( file *File ) Validate() ( err error ) {
 
 	check( file.Closet.RateLimitMax > 0 , "closet.rate_limit_max must be positive" )
 	check( file.Webhooks.TimeoutSeconds >= 1 && file.Webhooks.TimeoutSeconds <= 60 , "webhooks.timeout_seconds must be 1-60, got %d" , file.Webhooks.TimeoutSeconds )
-	check( file.Files.MaxFileBytes > 0 , "files.max_file_bytes must be positive" )
-	check( file.Files.QuotaBytesPerUser > 0 , "files.quota_bytes_per_user must be positive" )
-	check( file.Files.AbandonedUploadHours > 0 , "files.abandoned_upload_hours must be positive" )
-	check( file.Files.Enabled == false || server.BodyLimitBytes >= FileChunkBytes , "server.body_limit_bytes must be at least %d while files.enabled is on: that is the size of one piece of an upload" , FileChunkBytes )
-	check( file.Transfer.MaxBytes > 0 , "transfer.max_bytes must be positive" )
-	instances := file.Instances
-	check( instances.PurgeAfterDays >= 1 , "instances.purge_after_days must be at least 1, got %d" , instances.PurgeAfterDays )
-	check( instances.MaxOpen >= 1 , "instances.max_open must be at least 1, got %d" , instances.MaxOpen )
-	check( instances.DefaultMaxAccounts >= 0 , "instances.default_max_accounts must be 0 (no limit) or more" )
-	check( instances.DefaultStorageBytes >= 0 , "instances.default_storage_bytes must be 0 (no limit) or more" )
-	check( instances.DefaultRequestsPerMinute >= 0 , "instances.default_requests_per_minute must be 0 (no limit) or more" )
 	backups := file.Backups
 	check( backups.IntervalHours >= 1 , "backups.interval_hours must be at least 1, got %d" , backups.IntervalHours )
 	check( validPublicURL( backups.RemoteURL ) , "backups.remote_url %q must be empty or a bare origin like https://docs.example.com (http or https, no path)" , backups.RemoteURL )
@@ -1263,8 +1146,6 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 		MultiUseLoginTokenTTL: seconds( file.Auth.MultiUseLoginTokenTTLSeconds ),
 
 		APIKeysEnabled: file.Auth.APIKeys,
-		PortalEnabled: file.Auth.Portal,
-		PasswordsEnabled: file.Auth.Passwords,
 		TwoFactorEnabled: file.Auth.TwoFactor,
 		InviteLinksEnabled: file.Auth.InviteLinks,
 		APIKeyTTL:      seconds( file.Auth.APIKeyTTLSeconds ),
@@ -1286,7 +1167,6 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 		RateLimitMax:    file.Server.RateLimitMax,
 		RateLimitWindow: seconds( file.Server.RateLimitWindowSeconds ),
 		RateLimitSignInMax: file.Server.RateLimitSignInMax,
-		RateLimitUploadMax: file.Server.RateLimitUploadMax,
 		BodyLimit:       file.Server.BodyLimitBytes,
 
 		TrustProxy:     file.Server.TrustProxy,
@@ -1313,23 +1193,6 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 			Enabled:             file.Webhooks.Enabled,
 			Timeout:             time.Duration( file.Webhooks.TimeoutSeconds ) * time.Second,
 			AllowPrivateTargets: file.Webhooks.AllowPrivateTargets,
-		},
-		Files: FilesConfig{
-			Enabled:           file.Files.Enabled,
-			MaxFileBytes:      int64( file.Files.MaxFileBytes ),
-			QuotaBytesPerUser: int64( file.Files.QuotaBytesPerUser ),
-			AbandonedAfter:    time.Duration( file.Files.AbandonedUploadHours ) * time.Hour,
-			Dir:               filepath.Join( paths.AppDir , StorageDirName , FilesDirName ),
-			UploadsDir:        filepath.Join( paths.AppDir , UploadsDirName ),
-		},
-		Transfer: TransferConfig{ MaxBytes: file.Transfer.MaxBytes },
-		Instances: InstancesConfig{
-			OwnerTwoFactorRequired:   file.Instances.OwnerTwoFactorRequired,
-			PurgeAfter:               time.Duration( file.Instances.PurgeAfterDays ) * 24 * time.Hour,
-			MaxOpen:                  file.Instances.MaxOpen,
-			DefaultMaxAccounts:       file.Instances.DefaultMaxAccounts,
-			DefaultStorageBytes:      int64( file.Instances.DefaultStorageBytes ),
-			DefaultRequestsPerMinute: file.Instances.DefaultRequestsPerMinute,
 		},
 		Backups: BackupsConfig{
 			Enabled:  file.Backups.Enabled,
@@ -1372,7 +1235,7 @@ func ResolvePaths( file *File , config_path string ) ( paths Paths ) {
 	if absolute , err := filepath.Abs( paths.AppDir ); err == nil {
 		paths.AppDir = absolute
 	}
-	paths.DatabasePath = filepath.Join( paths.AppDir , ControlFileName )
+	paths.DatabasePath = filepath.Join( paths.AppDir , DatabaseFileName )
 	paths.ControlSocketPath = filepath.Join( paths.AppDir , ControlSocketName )
 	if pinned.ControlSocket != "" {
 		paths.ControlSocketPath = pinned.ControlSocket

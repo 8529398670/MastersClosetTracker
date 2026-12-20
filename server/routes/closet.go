@@ -15,7 +15,7 @@ import (
 	security "github.com/8529398670/MastersClosetTracker/server/security"
 )
 
-// The closet's records, kept in this instance's database
+// The closet's records, kept in the app's database
 // (models/closet_records.go) and worked on in signed-in browsers. They are
 // sealed in the browser: this server sees ids, sizes and times, and never a
 // name or the key that opens them. What it adds is who may do what:
@@ -32,9 +32,6 @@ import (
 const closetTopic = "closet"
 
 const (
-	// closetScopeHeader is the instance the page's records are for. The
-	// browser may have been signed in to another one since, in another tab.
-	closetScopeHeader = "X-Closet-Scope"
 	// closetKeyHeader is the id of the closet key the page holds. One that was
 	// replaced is told so, before it fetches records it cannot open.
 	closetKeyHeader = "X-Closet-Key"
@@ -45,7 +42,6 @@ const (
 )
 
 var (
-	errOtherInstance  = errors.New( "closet_other_instance" )
 	errClosetReplaced = errors.New( "closet_key_replaced" )
 )
 
@@ -83,19 +79,15 @@ func closetRefusal( cause error ) ( err error ) {
 		err = refuse( fiber.StatusGone , cause.Error() )
 	case errors.Is( cause , models.ErrClosetNotSetUp ) , errors.Is( cause , models.ErrClosetExists ) , errors.Is( cause , models.ErrClosetStaleKey ) ,
 		errors.Is( cause , models.ErrClosetFeedChanged ) , errors.Is( cause , models.ErrClosetNotReplacing ) ,
-		errors.Is( cause , errOtherInstance ) , errors.Is( cause , errClosetReplaced ):
+		errors.Is( cause , errClosetReplaced ):
 		err = refuse( fiber.StatusConflict , cause.Error() )
 	}
 	return
 }
 
-// closetOpen is the closet's state, once the page is known to be about this
-// instance and to hold the key in use.
+// closetOpen is the closet's state, once the page is known to hold the key
+// in use.
 func ( handlers *Handlers ) closetOpen( c fiber.Ctx ) ( state *models.ClosetState , err error ) {
-	if scope := c.Get( closetScopeHeader ); scope != "" && scope != security.ScopeFrom( c ) {
-		err = closetRefusal( errOtherInstance )
-		return
-	}
 	state , err = models.GetClosetState( handlers.store( c ) )
 	if key := c.Get( closetKeyHeader ); err == nil && key != "" && key != state.KeyID { err = errClosetReplaced }
 	if err != nil { err = closetRefusal( err ) }
@@ -402,7 +394,7 @@ func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) 
 		if rows[ index ] , err = newClosetResultRow( in.Ops[ index ] , result , applied ); err != nil { return }
 		wrote = wrote || ( applied && result.Err == nil && result.Repeated == false )
 	}
-	if wrote { handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic ) }
+	if wrote { handlers.Changes.Tell( closetTopic ) }
 	if applied == false {
 		err = refuse( fiber.StatusConflict , "batch_refused" , fiber.Map{ "results": rows } )
 		return
@@ -412,7 +404,7 @@ func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) 
 }
 
 type closetStatusReply struct {
-	Ready     bool       `json:"ready" jsonschema_description:"Whether this instance has a closet."`
+	Ready     bool       `json:"ready" jsonschema_description:"Whether the closet has been set up."`
 	KeyID     string     `json:"key_id" jsonschema_description:"Which closet key is in use. It says nothing about the key itself."`
 	KeySince  *time.Time `json:"key_since" jsonschema_description:"When that key was made, or null."`
 }
@@ -441,7 +433,7 @@ type closetKeyReply struct {
 //
 // @route("POST /api/admin/closet", summary="Create the closet",
 //     tag="Closet", role=ADMIN, access=SESSION_ONLY, feature="closet", status=201, errors=(409,),
-//     description="An instance has one closet. 409 closet_exists: it was made already.",
+//     description="There is one closet. 409 closet_exists: it was made already.",
 // )
 func ( handlers *Handlers ) createCloset( c fiber.Ctx , in *closetLocksRequest ) ( reply *closetKeyReply , err error ) {
 	state , err := models.CreateCloset( handlers.store( c ) , in.Locks )
@@ -450,7 +442,7 @@ func ( handlers *Handlers ) createCloset( c fiber.Ctx , in *closetLocksRequest )
 		return
 	}
 	handlers.audit( c , logs.KindAdmin , "closet created" , fiber.Map{ "key_id": state.KeyID } )
-	handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic )
+	handlers.Changes.Tell( closetTopic )
 	reply = &closetKeyReply{ KeyID: state.KeyID }
 	return
 }
@@ -531,7 +523,7 @@ func ( handlers *Handlers ) commitClosetKey( c fiber.Ctx , in *closetCommitReque
 	for _ , place := range missing { reply.Missing = append( reply.Missing , closetRef{ place[ 0 ] , place[ 1 ] } ) }
 	if reply.Done {
 		handlers.audit( c , logs.KindAdmin , "closet key replaced" , fiber.Map{ "key_id": in.KeyID } )
-		handlers.Changes.Tell( security.ScopeFrom( c ) , closetTopic )
+		handlers.Changes.Tell( closetTopic )
 	}
 	return
 }
@@ -567,8 +559,6 @@ type closetLaptopCheckReply struct {
 // )
 func ( handlers *Handlers ) checkClosetLaptop( c fiber.Ctx , in *closetLaptopCheckRequest ) ( reply *closetLaptopCheckReply , err error ) {
 	reply = &closetLaptopCheckReply{}
-	store , bind_err := handlers.Guard.Bind( c , in.Laptop )
-	if bind_err != nil { return }
-	reply.Clear , err = models.ClosetLaptopMustClear( store , in.Laptop )
+	reply.Clear , err = models.ClosetLaptopMustClear( handlers.store( c ) , in.Laptop )
 	return
 }

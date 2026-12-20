@@ -158,7 +158,7 @@ func TestReadyAnswersOnlyYesOrNo( t *testing.T ) {
 func TestReadySaysNoOnABrokenDatabaseAndShrugsOffAPanic( t *testing.T ) {
 	fixture := newMonitored( t , false )
 	// Readiness reads control.db, which every sign-in passes through.
-	fixture.handlers.Instances.Control().Close()
+	fixture.handlers.Store.Close()
 	if response , _ := fixture.get( t , "/api/ready" , nil ); response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf( "closed database: %d" , response.StatusCode )
 	}

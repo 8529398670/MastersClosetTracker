@@ -10,7 +10,7 @@ import (
 
 // RemoteBackup is the owner's access key for the E2EEDB folder that keeps a
 // second copy of the backups (server/backup/remote.go), and how the last copy
-// went. There is one, in control.db.
+// went. There is one, in app.db.
 type RemoteBackup struct {
 	// Token is the access key, sealed on its own beyond the record's own
 	// encryption. URL is the server it was given for: it is never sent to

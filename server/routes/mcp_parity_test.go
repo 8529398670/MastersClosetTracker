@@ -15,7 +15,6 @@ import (
 
 	apidoc "github.com/8529398670/MastersClosetTracker/server/apidoc"
 	mcp "github.com/8529398670/MastersClosetTracker/server/mcp"
-	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
 
 // The rule these hold: everything a person can do in the app, an API key can
@@ -103,19 +102,10 @@ func TestEveryKeyRouteIsAnMCPTool( t *testing.T ) {
 // What config/api.json says about each route's callers is what the guards
 // do: a route listed for API keys is not turned away for being called with
 // one, and a session-only route is. Called with the owner's admin key, so
-// only RequireSession and RequireOwner can say no to the key itself. The
-// Instances routes a key may call take only a control key (spec INST-33), so
-// they are called with ProjectPortal's, and the owner's own key must get the
-// 404 there.
+// only RequireSession and RequireOwner can say no to the key itself.
 func TestTheSpecSaysWhoMayCallEachRoute( t *testing.T ) {
 	operations := specOperations( t )
 	fixture := newParityFixture( t )
-	control_key := ""
-	control := fixture.handlers.Instances.Control()
-	control_owner , err := models.CreateUser( control , "Owner" , models.RoleAdmin )
-	if err != nil { t.Fatal( err ) }
-	if control_key , _ , _ , err = models.ConnectPortal( control , control_owner.ID , models.DefaultPortalName , time.Hour ); err != nil { t.Fatal( err ) }
-	fixture.cfg.Instances.OwnerTwoFactorRequired = false
 	parameter := regexp.MustCompile( `\{\w+\}` )
 	names := []string{}
 	for name , operation := range operations {
@@ -148,15 +138,7 @@ func TestTheSpecSaysWhoMayCallEachRoute( t *testing.T ) {
 	}
 	for _ , name := range names {
 		operation := operations[ name ]
-		key := fixture.adminKey
-		control_only := operation.KeyOK && strings.HasPrefix( operation.Path , "/api/owner/instances" )
-		if control_only {
-			if refused , status := call( operation , fixture.adminKey ); refused == false {
-				problems = append( problems , name + ": takes only a control key, but the owner's own key got " + status )
-			}
-			key = control_key
-		}
-		refused , status := call( operation , key )
+		refused , status := call( operation , fixture.adminKey )
 		if operation.KeyOK && refused {
 			problems = append( problems , name + ": config/api.json lists apiKey, but a key is turned away" )
 		}

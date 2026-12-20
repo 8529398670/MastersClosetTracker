@@ -28,7 +28,7 @@ const (
 )
 
 // LoginToken is this project's entire replacement for a signup form and a
-// password reset flow. An admin (or the first-run bootstrap) mints one for a
+// sign-in form. An admin (or the first-run bootstrap) mints one for a
 // specific user; redeeming the link is the login.
 //
 // By default a link works once. It can instead allow up to MaxUses sign-ins,
@@ -272,21 +272,7 @@ func IssueLoginLink( store *db.Store , user_id uint64 , options LoginLinkOptions
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		target := &User{}
 		if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( user_id ) , target ); tx_err != nil { return }
-		if tx_err = mayActOnTx( tx , options.ActorID , target ); tx_err != nil {
-			if errors.Is( tx_err , ErrOwnerRequired ) == false || controlPortalSignsInTx( tx , options.ActorID , target ) == false { return }
-			tx_err = nil
-		}
-		if target.IsService() {
-			tx_err = ErrServiceAccount
-			return
-		}
-		// The owner seat gets a login link only from the operator: the
-		// control screen's hand-off and the CLI (INST-21, INST-22). Not from
-		// itself, and not from anyone in the instance.
-		if target.IsSeat() && options.ActorID != 0 {
-			tx_err = ErrOwnerSeat
-			return
-		}
+		if tx_err = mayActOnTx( tx , options.ActorID , target ); tx_err != nil { return }
 		if _ , tx_err = deletePendingLoginTokens( tx , user_id ); tx_err != nil { return }
 		tx_err = tx.Put( db.BucketLoginTokens , []byte( token_id ) , token )
 		return
@@ -489,8 +475,8 @@ var (
 )
 
 // DummyCompare spends one bcrypt comparison on nothing, so a sign-in refused
-// before any hash was found -- an unknown instance, an unknown link -- costs
-// what one refused by a wrong secret costs (spec INST-15).
+// before any hash was found -- an unknown link -- costs what one refused by a
+// wrong secret costs.
 func DummyCompare() {
 	dummyCompare( "-" )
 }
@@ -502,17 +488,3 @@ func dummyCompare( value string ) {
 	encryption.BcryptCompare( dummyHash , value )
 }
 
-// controlPortalSignsInTx is the one step the ladder (mayActOnTx) allows
-// besides its own rules (portal contract instance_admin_sign_in, spec
-// INST-26): the service account a control key made inside this instance
-// (MadeByControl) may issue a login link for one of its instance admins, so
-// ProjectPortal can open the app for a group's admin more than once. Nothing
-// else: it does not change, disable, revoke or delete an instance admin, and
-// no other admin or service account gets it.
-func controlPortalSignsInTx( tx *db.Tx , actor_id uint64 , target *User ) ( allowed bool ) {
-	if actor_id == 0 || target.IsInstanceAdmin() == false { return }
-	actor := &User{}
-	if tx.Get( db.BucketUsers , encryption.Uint64ToBytes( actor_id ) , actor ) != nil { return }
-	allowed = actor.IsService() && actor.MadeByControl && actor.Disabled() == false
-	return
-}

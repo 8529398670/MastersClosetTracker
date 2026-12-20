@@ -10,11 +10,9 @@ import (
 	strings "strings"
 	sync "sync"
 	testing "testing"
-	time "time"
 
 	fiber "github.com/gofiber/fiber/v3"
 
-	config "github.com/8529398670/MastersClosetTracker/server/config"
 	apidoc "github.com/8529398670/MastersClosetTracker/server/apidoc"
 	brand "github.com/8529398670/MastersClosetTracker/server/brand"
 	routegen "github.com/8529398670/MastersClosetTracker/server/apidoc/routegen"
@@ -47,11 +45,6 @@ func newParityFixture( t *testing.T ) ( fixture *monitored ) {
 	t.Helper()
 	fixture = newMonitored( t , true )
 	fixture.cfg.MCPEnabled = true
-	directory := t.TempDir()
-	fixture.cfg.Files = config.FilesConfig{
-		Enabled: true , MaxFileBytes: 1 << 20 , QuotaBytesPerUser: 1 << 20 , AbandonedAfter: time.Hour,
-		Dir: filepath.Join( directory , "files" ) , UploadsDir: filepath.Join( directory , "uploads" ),
-	}
 	return
 }
 

@@ -61,9 +61,6 @@ nav:
   jobs: "Jobs"
   webhooks: "Webhooks"
   settings: "Settings"
-  # The owner's control session: every instance.
-  owner_heading: "Owner"
-  instances: "Instances"
 
 # The encrypted family records (static/js/closet).
 closet:
@@ -947,50 +944,6 @@ view_links:
   revoke_confirm: "Stop this view link working? Anyone viewing through it loses their view straight away."
   revoked_toast: "The view link has stopped working."
 
-# Mirrors on an admin's Users screen: one account's data kept copied into
-# another's (static/js/mirrors.js). {name} is an account's display name,
-# {time} a date and time.
-mirrors:
-  heading: "Mirrors for {name}"
-  description: "A mirror keeps one account's data copied into another account. Sync copies new and changed items across; a two-way mirror copies both ways."
-  empty: "This account is not on any mirror."
-  direction_to: "{name} to {other}"
-  direction_from: "{other} to {name}"
-  two_way_badge: "Two-way"
-  clash_suffix: "Name clash: add a suffix"
-  clash_skip: "Name clash: skip"
-  never_synced: "Never synced"
-  last_sync: "Last sync {time}"
-  unknown_account: "Account {id}"
-  # {name} is the kind of data, then what was done to it.
-  report_line: "{name}: {copied} copied, {updated} updated, {deleted} deleted, {conflicts} conflicts, {skipped} skipped"
-  not_mirrored_heading: "Not mirrored"
-  not_mirrored_line: "{name}: {reason}"
-  error_label: "Last error: {error}"
-  sync_button: "Sync now"
-  synced_toast: "Mirror synced."
-  delete_button: "Delete"
-  delete_heading: "Delete this mirror"
-  delete_submit: "Delete"
-  delete_help: "Items already copied stay where they are unless you tick the box."
-  remove_copies_label: "Also remove the copies the mirror made"
-  deleted_toast: "Mirror deleted."
-  deleted_removed_toast: "Mirror deleted. {count} copies removed."
-  create_heading: "Add a mirror"
-  create_button: "Add a mirror"
-  create_submit: "Add mirror"
-  other_label: "Other account"
-  direction_label: "Direction"
-  direction_to_option: "Copy from this account to the other"
-  direction_from_option: "Copy from the other account to this one"
-  two_way_label: "Two-way: keep both accounts in step"
-  clash_label: "When a name is already taken"
-  clash_suffix_option: "Add a suffix to the new copy"
-  clash_skip_option: "Skip it"
-  created_toast: "Mirror added."
-
-# What an invite link opens (/join/...). Nothing is created until a button
-# is pressed. {label} is the link's label, {name} the name typed or picked.
 join:
   heading: "Join {label}"
   body: "Type your name. If you have joined through this link before, type the same name to sign back in on this device."
@@ -1012,9 +965,9 @@ join:
   invalid_heading: "This link is not working"
   invalid: "This invite link is invalid, expired, or has been switched off. Ask whoever shared it for a new one."
 
-# The Account screen: a card per thing about you. Password, PIN, two-factor,
-# API keys and "where you're signed in" are cards here too, under their own
-# sections below.
+# The Account screen: a card per thing about you. PIN, two-factor, API keys
+# and "where you're signed in" are cards here too, under their own sections
+# below.
 account:
   heading: "Account"
   profile_heading: "Your name"
@@ -1076,15 +1029,12 @@ two_factor:
   step_heading: "Enter your code"
   step_body: "This account has two-factor sign-in on. Enter the code from your authenticator app, or a recovery code."
   step_button: "Sign in"
-  # Shown on Account to the owner inside an instance, which has no two-factor of its own.
-  seat_note: "You are in this instance as its owner. Your two-factor sign-in is on your own account: choose Back to Instances, then Account."
 
 admin:
   empty: "No one to show."
-  search_label: "Search by name or username"
+  search_label: "Search by name"
   sessions_button: "Sessions"
   view_links_button: "View links"
-  mirrors_button: "Mirrors"
   heading: "Staff Accounts"
   description: "Create an account by minting a login link and send it to the person. It works once unless you choose otherwise."
   create_heading: "Add someone"
@@ -1095,7 +1045,6 @@ admin:
   role_user: "user"
   role_viewer: "viewer"
   role_admin: "admin"
-  role_instance_admin: "instance admin"
   create_button: "Create login link"
   link_notice: "{summary}. Send it now: it is shown once and cannot be recovered, and any earlier link for this person has stopped working."
   copy_button: "Copy"
@@ -1110,7 +1059,6 @@ admin:
   # {date} is when the account stops working.
   expires_note: "Account expires {date}"
   two_factor_badge: "2FA"
-  service_badge: "Service"
   reissue_button: "New link"
   # The New link dialog: its heading, and the line under the choices.
   reissue_heading: "New login link for {name}"
@@ -1124,7 +1072,6 @@ admin:
   # {name} is replaced with the account's display name.
   reset_two_factor_confirm: "Turn off two-factor sign-in for {name}? Do this only if you are sure it is them asking."
   make_admin_confirm: "Make {name} an admin? They can then manage accounts. This signs them out everywhere and stops their login link, so send them a new link. They can no longer sign in through an invite link."
-  make_instance_admin_confirm: "Make {name} an instance admin? They can then manage every account here, admins included. This signs them out everywhere, so send them a new link."
   make_user_confirm: "Take admin rights from {name}? It applies at once. Their admin API keys drop to user level, and invite links they made stop working until they are an admin again."
   role_changed_toast: "{name} is now: {role}"
   # The Role column's picker, and the question before a change.
@@ -1327,23 +1274,6 @@ invite_links:
   revoke_confirm: "Switch off this link? Nobody can join or sign back in through it any more. Accounts it made keep working."
   delete_button: "Delete"
 
-portal:
-  heading: "ProjectPortal"
-  description: "Connect ProjectPortal through an account of its own, never yours. Its key may make keys for the accounts it runs. It signs nobody in, except you when you switch that on below. Only you can change that account or cut it off."
-  name_label: "Account name"
-  days_label: "Key lifetime (days)"
-  connect_button: "Connect"
-  paste_hint: "Paste it into ProjectPortal: Catalog → this app → Admin key"
-  status_heading: "Its keys"
-  none: "Not connected."
-  expires: "Expires {date}"
-  never_expires: "Never expires"
-  disconnect_button: "Disconnect"
-  disconnect_confirm: "Disconnect ProjectPortal? Its keys stop working now, and so does every key and login link they made."
-  owner_sign_in_label: "Sign me in from ProjectPortal"
-  owner_sign_in_help: "Lets ProjectPortal's account make one-time, 15-minute login links for you, the owner, so Join and Open there sign you in here as yourself. Anyone who takes over ProjectPortal gets the same way in. Two-factor sign-in still asks for your code."
-  owner_sign_in_on: "ProjectPortal can sign you in."
-  owner_sign_in_off: "ProjectPortal can no longer sign you in."
 admin_keys:
   heading: "All API Keys"
   description: "Every key in this app and who owns it. Revoke or delete one to cut off whatever is using it, right away."
@@ -1358,7 +1288,7 @@ admin_keys:
 # kind_* label both the filter buttons and each row's badge.
 logs:
   heading: "Logs"
-  description: "Everything this app has recorded: every request, every sign-in and admin action, and what people did on the page. Only the owner and the instance admins can see it. Typed values, passwords and links are never recorded."
+  description: "Everything this app has recorded: every request, every sign-in and admin action, and what people did on the page. Only the owner can see it. Typed values, PINs and links are never recorded."
   search_label: "Search"
   search_placeholder: "Search, e.g. status:5xx user:ana -kind:request"
   search_help: "Words match anywhere. Narrow with kind: user: status: path: ip: level: action: — commas mean or (kind:auth,admin), a leading minus excludes."
@@ -1381,8 +1311,6 @@ logs:
   encrypted: "Encrypted on disk."
   not_encrypted: "Not encrypted on disk."
   dropped: "{count} entries dropped under load since start."
-  # An instance admin's line under the log: its settings are the owner's.
-  used_line: "This log takes {used}."
   no_matches: "Nothing matches."
   # The calendar that picks which day shows. {date} is a day, {count} a number.
   calendar_label: "Pick a day"
@@ -1425,60 +1353,6 @@ logs:
   via_key: "(API key)"
   via_named_key: "· key {name}"
 
-# The owner's Instances screen (static/js/instances.js; spec 14-instances.md).
-# Only the owner's control session sees it. {name} is an instance's name.
-instances:
-  heading: "Instances"
-  description: "Each instance is a separate set of accounts and data. Nobody in one can see another, or learn that it exists."
-  create_heading: "New instance"
-  name_label: "Name"
-  admin_name_label: "Its first instance admin"
-  admin_name_placeholder: "Instance admin"
-  create_button: "Create instance"
-  created_notice: "{name} is ready. Send this login link to its instance admin now: it is shown once."
-  empty: "No instances yet."
-  table_name: "Instance"
-  table_status: "Status"
-  table_accounts: "Accounts"
-  table_storage: "Storage"
-  table_created: "Created"
-  table_actions: "Actions"
-  status_active: "Active"
-  status_archived: "Archived"
-  status_offline: "Being restored"
-  status_purged: "Deleted"
-  # {free} and {total} are sizes.
-  disk_line: "{free} free of {total} on this server's disk."
-  enter_button: "Open"
-  back_button: "Back to Instances"
-  admins_button: "Instance admins"
-  admins_heading: "Instance admins of {name}"
-  admins_label: "Accounts"
-  admins_help: "Ticked accounts manage everyone in this instance. Unticking one makes it an admin."
-  rename_button: "Rename"
-  rename_heading: "Rename instance"
-  limits_button: "Limits"
-  limits_heading: "Limits for {name}"
-  max_accounts_label: "Most accounts"
-  storage_mb_label: "Most file storage (MB)"
-  requests_label: "Most requests a minute"
-  default_help: "0 uses the server's default."
-  sign_in_button: "Sign-in"
-  sign_in_heading: "Sign-in for {name}"
-  passwords_off_label: "No password sign-in here"
-  invite_links_off_label: "No invite links here"
-  api_keys_off_label: "No API keys here"
-  export_button: "Download"
-  export_heading: "Download {name}"
-  include_key_label: "Include its key"
-  include_key_help: "With its key, the file opens without this server, so anyone holding it can read every account and file in it. Without, only this server can open it."
-  archive_button: "Archive"
-  archive_confirm: "Archive {name}? Everyone in it is signed out and no link or key works. You can bring it back until it is deleted for good."
-  restore_button: "Bring back"
-
-# The Jobs screen (owner only; static/js/jobs.js). A job you add can have a
-# name here, as job_<name> with dashes as underscores; one without shows its
-# own name.
 jobs:
   empty: "No background jobs."
   heading: "Jobs"
@@ -1664,7 +1538,6 @@ errors:
   remote_unreachable: "That address did not answer as an E2EEDB server."
   remote_check_failed: "The test copy did not work, so nothing was saved."
   remote_no_key: "Add an access key first."
-  closet_other_instance: "This browser is signed in to another instance now. Reload the page."
   closet_bad_key: "That is not a whole closet key."
   closet_old_key: "That closet key was replaced. Ask for a new sign-in link, or for the key in use now."
   closet_newer: "This record was saved by a newer version of the app. Reload the page to edit it."
@@ -1728,17 +1601,7 @@ errors:
   # The Logs screen's names for addresses.
   bad_ip_target: "That is not an address or a range. Try 10.0.0.5 or 10.0.0.0/24."
   bad_ip_name: "A name is 1 to 80 characters."
-  # And the ones password and two-factor sign-in answer with.
-  invalid_login: "That username or password is not right."
-  login_locked: "Too many wrong tries. Try again in 15 minutes."
-  use_password: "This account has a password. Open the home page and sign in with it."
-  username_taken: "That username is taken."
-  bad_username: "A username is 3 to 32 letters, digits, dots, dashes or underscores."
-  bad_digest: "That password could not be processed."
-  password_blocked: "The owner has blocked passwords for this account."
-  password_too_short: "A password is at least 12 characters."
-  password_mismatch: "Those two passwords are not the same."
-  insecure_context: "Password sign-in needs HTTPS. Your password was not sent."
+  # And the ones two-factor sign-in answers with.
   two_factor_wrong: "That code is not right."
   two_factor_locked: "Too many wrong codes. Try again in 15 minutes."
   two_factor_on: "Two-factor sign-in is already on."

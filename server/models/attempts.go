@@ -5,8 +5,8 @@ import (
 	time "time"
 )
 
-// AttemptGuard limits wrong guesses at anything a person types: a PIN, a
-// password, a two-factor code. Six digits is a million guesses, and four is
+// AttemptGuard limits wrong guesses at anything a person types: a PIN or a
+// two-factor code. Six digits is a million guesses, and four is
 // ten thousand, so without this those are decoration. max_failures misses
 // lock a key for AttemptLockout.
 //
@@ -22,12 +22,6 @@ import (
 // finished ones: twenty at once still get max_failures evaluated, no more.
 // Checking Locked and calling Record afterwards has exactly that race, which
 // is why the routes do not.
-// ScopedID is an account in one scope, the key guess limiters count by:
-// account ids repeat across instances (spec INST-10).
-type ScopedID struct {
-	Scope string
-	ID    uint64
-}
 
 type AttemptGuard[ K comparable ] struct {
 	mu           sync.Mutex

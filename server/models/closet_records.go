@@ -14,7 +14,7 @@ import (
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
 )
 
-// The closet's records, in this instance's own database. Every one was sealed
+// The closet's records, in the app's database. Every one was sealed
 // in a browser: what is here is ids, sizes, times and ciphertext, and never
 // the key that opens it. The format and the rules of syncing are E2EEDB's,
 // whose browser client the page uses (static/js/closet/docs_*.js).
@@ -190,14 +190,14 @@ func ( keys ClosetKeys ) holds( collection string , body string ) ( size int , e
 	return
 }
 
-// closetState is ErrClosetNotSetUp while this instance has no closet.
+// closetState is ErrClosetNotSetUp while there is no closet.
 func closetState( tx *db.Tx ) ( state *ClosetState , err error ) {
 	state = &ClosetState{}
 	if err = tx.Get( db.BucketCloset , closetStateKey , state ); errors.Is( err , db.ErrNotFound ) { err = ErrClosetNotSetUp }
 	return
 }
 
-// GetClosetState is ErrClosetNotSetUp while this instance has no closet.
+// GetClosetState is ErrClosetNotSetUp while there is no closet.
 func GetClosetState( store *db.Store ) ( state *ClosetState , err error ) {
 	err = store.Read( func( tx *db.Tx ) ( tx_err error ) {
 		state , tx_err = closetState( tx )
@@ -206,7 +206,7 @@ func GetClosetState( store *db.Store ) ( state *ClosetState , err error ) {
 	return
 }
 
-// CreateCloset starts this instance's closet, empty. There is only ever one:
+// CreateCloset starts the closet, empty. There is only ever one:
 // another would leave the records under keys nobody is given.
 func CreateCloset( store *db.Store , locks map[string]string ) ( state *ClosetState , err error ) {
 	keys , err := newClosetKeys( locks )

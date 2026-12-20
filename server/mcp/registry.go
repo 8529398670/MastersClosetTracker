@@ -25,8 +25,8 @@ import (
 //     HTTP only.
 //   - Any signed-in key, unless the route is admin only. AdminOnly hides the
 //     tool from user-scoped keys entirely.
-//   - Nothing a key cannot do over HTTP. Managing API keys, your own password,
-//     PIN and two-factor, and the owner's screens need a
+//   - Nothing a key cannot do over HTTP. Managing API keys, your own PIN and
+//     two-factor, and the owner's screens need a
 //     browser session (see RequireSession). A tool is a key-authenticated
 //     route; the same rule keeps those out. Accounts, login links, devices and
 //     invite links are open to keys (mcp_tools_accounts.go).

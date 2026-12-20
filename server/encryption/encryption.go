@@ -244,7 +244,6 @@ const (
 	PurposeLogs     = "logs"     // activity log lines (server/logs)
 	PurposeCookie   = "cookie"   // the session cookie (server/security)
 	PurposeTOTP     = "totp"     // two-factor secrets, inside the user record
-	PurposeFiles    = "files"    // each uploaded file's own key, inside its record
 	PurposeWebhooks = "webhooks" // each webhook's signing secret, inside its record
 	PurposeRemoteBackup = "remote-backup" // the remote backup's access key, inside its record
 )

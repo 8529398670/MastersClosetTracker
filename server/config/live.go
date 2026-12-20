@@ -230,7 +230,6 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.RateLimitMax = file.Server.RateLimitMax
 	next.RateLimitWindow = seconds( file.Server.RateLimitWindowSeconds )
 	next.RateLimitSignInMax = file.Server.RateLimitSignInMax
-	next.RateLimitUploadMax = file.Server.RateLimitUploadMax
 	next.MCPEnabled = file.Server.MCP
 	next.Maintenance = file.Server.Maintenance
 	next.Announcement = file.Server.Announcement
@@ -247,18 +246,9 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.LoginTokenTTL = seconds( file.Auth.LoginTokenTTLSeconds )
 	next.MultiUseLoginTokenTTL = seconds( file.Auth.MultiUseLoginTokenTTLSeconds )
 	next.APIKeysEnabled = file.Auth.APIKeys
-	next.PortalEnabled = file.Auth.Portal
-	next.PasswordsEnabled = file.Auth.Passwords
 	next.TwoFactorEnabled = file.Auth.TwoFactor
 	next.InviteLinksEnabled = file.Auth.InviteLinks
 	next.APIKeyTTL = seconds( file.Auth.APIKeyTTLSeconds )
-
-	// max_open is [restart]: the pool is sized once.
-	next.Instances.OwnerTwoFactorRequired = file.Instances.OwnerTwoFactorRequired
-	next.Instances.PurgeAfter = time.Duration( file.Instances.PurgeAfterDays ) * 24 * time.Hour
-	next.Instances.DefaultMaxAccounts = file.Instances.DefaultMaxAccounts
-	next.Instances.DefaultStorageBytes = int64( file.Instances.DefaultStorageBytes )
-	next.Instances.DefaultRequestsPerMinute = file.Instances.DefaultRequestsPerMinute
 
 	next.Logs.RetentionDays = file.Logs.RetentionDays
 	next.Logs.MaxTotalBytes = int64( file.Logs.MaxTotalMB ) * 1024 * 1024
@@ -273,11 +263,6 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.Webhooks.Enabled = file.Webhooks.Enabled
 	next.Webhooks.Timeout = seconds( file.Webhooks.TimeoutSeconds )
 	next.Webhooks.AllowPrivateTargets = file.Webhooks.AllowPrivateTargets
-	next.Files.Enabled = file.Files.Enabled
-	next.Files.MaxFileBytes = int64( file.Files.MaxFileBytes )
-	next.Files.QuotaBytesPerUser = int64( file.Files.QuotaBytesPerUser )
-	next.Files.AbandonedAfter = time.Duration( file.Files.AbandonedUploadHours ) * time.Hour
-	next.Transfer.MaxBytes = file.Transfer.MaxBytes
 	next.Backups.Enabled = file.Backups.Enabled
 	next.Backups.Interval = time.Duration( file.Backups.IntervalHours ) * time.Hour
 	next.Backups.Keep = file.Backups.Keep

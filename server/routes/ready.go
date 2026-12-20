@@ -96,10 +96,9 @@ func ( handlers *Handlers ) readyProbe() ( probe *readyProbe ) {
 	return
 }
 
-// databaseReady reads control.db, which every request's sign-in passes
-// through: readiness is the server's, not one instance's.
+// databaseReady reads the database.
 func ( handlers *Handlers ) databaseReady() ( ok bool ) {
-	control := handlers.Instances.Control()
+	control := handlers.Store
 	version , err := control.SchemaVersion()
 	if err != nil || version != db.LatestSchemaVersion() { return }
 	_ , err = models.OwnerID( control )

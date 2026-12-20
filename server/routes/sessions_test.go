@@ -476,7 +476,7 @@ func TestSessionFromBeforeTheseFieldsStillLoads( t *testing.T ) {
 
 func TestJobsAreTheOwnersAlone( t *testing.T ) {
 	fixture := newAuthFixture( t )
-	handlers_jobs := jobs.New( fixture.handlers.Instances.Control() , nil )
+	handlers_jobs := jobs.New( fixture.handlers.Store , nil )
 	release := make( chan struct{} )
 	handlers_jobs.Register( "slow" , time.Hour , func() ( note string , err error ) {
 		<-release

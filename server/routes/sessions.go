@@ -103,10 +103,8 @@ func ( handlers *Handlers ) nameSessionRows( c fiber.Ctx , rows []sessionRow ) (
 
 // sessionsTarget reads whose sessions an admin route is asking about, on the
 // ladder every account route follows (models.MayActOn): nobody reaches the
-// owner's, only the owner reaches another admin's (a service account counts as
-// one), and any admin reaches an ordinary or viewer account's, or their own.
-// shows_ip is whether the caller sees addresses: the owner, and the owner's
-// service account (ProjectPortal), which matches people across apps by them.
+// owner's, only the owner reaches another admin's, and any admin reaches an ordinary or viewer account's, or their own.
+// shows_ip is whether the caller sees addresses: the owner only.
 func ( handlers *Handlers ) sessionsTarget( c fiber.Ctx , user_id uint64 ) ( shows_ip bool , refused *refusal ) {
 	if _ , get_err := models.GetUser( handlers.store( c ) , user_id ); get_err != nil {
 		refused = refuse( fiber.StatusNotFound , "no such user" )
@@ -119,7 +117,7 @@ func ( handlers *Handlers ) sessionsTarget( c fiber.Ctx , user_id uint64 ) ( sho
 	}
 	caller := security.UserFrom( c )
 	if refused = actOnRefusal( models.MayActOn( handlers.store( c ) , caller.ID , user_id ) , "see the sessions of" ); refused != nil { return }
-	shows_ip = caller.ID == owner_id || caller.IsService()
+	shows_ip = caller.ID == owner_id
 	return
 }
 
@@ -129,16 +127,14 @@ type userSessionsRequest struct {
 }
 
 // listUserSessions shows an admin where an account is signed in, for ending one
-// device rather than everything with revoke-access, and ProjectPortal who is
-// who across apps (portal contract v3, admin_sessions). Addresses are for the
-// owner and the owner's service account only: the activity log keeps them from
-// other admins too. What the owner calls an address stays the owner's.
+// device rather than everything with revoke-access. Addresses are for the
+// owner only: the activity log keeps them from other admins too. What the owner calls an address stays the owner's.
 //
 // @route("GET /api/admin/users/{user_id}/sessions", summary="An account's signed-in devices",
 //     tag="Admin", role=ADMIN, feature="sessions", errors=(404,),
 //     description="Where an account is signed in: every session, with when it started and was last seen. "
-//         "Addresses are shown to the owner and service accounts only. Nobody sees the owner's, and only the "
-//         "owner sees another admin's.",
+//         "Addresses are shown to the owner only. Nobody sees the owner's, and only the owner sees another "
+//         "admin's.",
 //     mcp="admin_list_user_sessions", read_only=True,
 // )
 func ( handlers *Handlers ) listUserSessions( c fiber.Ctx , in *userSessionsRequest ) ( reply *sessionsReply , err error ) {

@@ -56,23 +56,19 @@ func ( handlers *Handlers ) RequireTwoFactor( c fiber.Ctx ) ( err error ) {
 //     tag="Sign-in", access=PUBLIC, feature="two_factor", no_switch=True, use=[sameOrigin( loginElsewhere )],
 // )
 func ( handlers *Handlers ) finishSignIn( c fiber.Ctx , in *finishSignInRequest ) ( reply *okReply , err error ) {
-	// The challenge names its instance, like the link or password before it.
-	user_id , ok := uint64( 0 ) , false
-	if store , bind_err := handlers.Guard.Bind( c , in.Challenge ); bind_err == nil {
-		user_id , ok = models.ChallengeUserID( store , in.Challenge )
-	}
+	user_id , ok := models.ChallengeUserID( handlers.store( c ) , in.Challenge )
 	if ok == false {
 		err = refuse( fiber.StatusBadRequest , "challenge_invalid" )
 		return
 	}
 	// Reserved before the code is checked, so guesses sent in parallel
 	// cannot all get past the lockout (see models.AttemptGuard).
-	if handlers.Codes.Reserve( security.AccountKey( c , user_id ) ) == false {
+	if handlers.Codes.Reserve( user_id ) == false {
 		err = refuse( fiber.StatusTooManyRequests , "two_factor_locked" )
 		return
 	}
 	outcome := models.AttemptVoid
-	defer func() { handlers.Codes.Settle( security.AccountKey( c , user_id ) , outcome ) }()
+	defer func() { handlers.Codes.Settle( user_id , outcome ) }()
 
 	cfg := handlers.cfg()
 	signed , method , finish_err := models.FinishChallenge( handlers.store( c ) , in.Challenge , in.Code , cfg.SessionTTL )
@@ -112,7 +108,9 @@ func ( handlers *Handlers ) startTwoFactor( c fiber.Ctx , in *apidoc.None ) ( re
 		err = refused
 		return
 	}
-	secret , start_err := models.StartTwoFactorSetup( handlers.store( c ) , security.UserFrom( c ).ID )
+	store , self := handlers.store( c ) , security.UserFrom( c )
+	if err != nil { return }
+	secret , start_err := models.StartTwoFactorSetup( store , self.ID )
 	if errors.Is( start_err , models.ErrTwoFactorOn ) {
 		err = refuse( fiber.StatusConflict , "two_factor_on" )
 		return
@@ -136,16 +134,18 @@ func ( handlers *Handlers ) confirmTwoFactor( c fiber.Ctx , in *codeRequest ) ( 
 		err = refused
 		return
 	}
-	user_id := security.UserFrom( c ).ID
-	if handlers.Codes.Reserve( security.AccountKey( c , user_id ) ) == false {
+	store , self := handlers.store( c ) , security.UserFrom( c )
+	if err != nil { return }
+	user_id := self.ID
+	if handlers.Codes.Reserve( user_id ) == false {
 		err = refuse( fiber.StatusTooManyRequests , "two_factor_locked" )
 		return
 	}
 	outcome := models.AttemptVoid
-	defer func() { handlers.Codes.Settle( security.AccountKey( c , user_id ) , outcome ) }()
+	defer func() { handlers.Codes.Settle( user_id , outcome ) }()
 	keep := ""
-	if actor := security.ActorFrom( c ); actor.Session != nil { keep = actor.Session.ID }
-	codes , confirm_err := models.ConfirmTwoFactorSetup( handlers.store( c ) , user_id , in.Code , keep )
+	if actor := security.ActorFrom( c ); actor.Session != nil && store == handlers.store( c ) { keep = actor.Session.ID }
+	codes , confirm_err := models.ConfirmTwoFactorSetup( store , user_id , in.Code , keep )
 	switch {
 	case errors.Is( confirm_err , models.ErrTwoFactorOn ):
 		err = refuse( fiber.StatusConflict , "two_factor_on" )
@@ -175,14 +175,16 @@ func ( handlers *Handlers ) disableTwoFactor( c fiber.Ctx , in *codeRequest ) ( 
 		err = refused
 		return
 	}
-	user_id := security.UserFrom( c ).ID
-	if handlers.Codes.Reserve( security.AccountKey( c , user_id ) ) == false {
+	store , self := handlers.store( c ) , security.UserFrom( c )
+	if err != nil { return }
+	user_id := self.ID
+	if handlers.Codes.Reserve( user_id ) == false {
 		err = refuse( fiber.StatusTooManyRequests , "two_factor_locked" )
 		return
 	}
 	outcome := models.AttemptVoid
-	defer func() { handlers.Codes.Settle( security.AccountKey( c , user_id ) , outcome ) }()
-	disable_err := models.DisableTwoFactor( handlers.store( c ) , user_id , in.Code )
+	defer func() { handlers.Codes.Settle( user_id , outcome ) }()
+	disable_err := models.DisableTwoFactor( store , user_id , in.Code )
 	switch {
 	case errors.Is( disable_err , models.ErrTwoFactorOff ):
 		err = refuse( fiber.StatusConflict , "two_factor_off" )

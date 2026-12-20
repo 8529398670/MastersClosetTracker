@@ -149,11 +149,6 @@ server:
   # handing an invite link to a large group in one room. [live]
   rate_limit_signin_max: 60
 
-  # One piece of an upload counts against this budget instead, out of the same
-  # window. A piece is 768 KiB, so 1200 is about 900 MB a minute per address.
-  # [live]
-  rate_limit_upload_max: 1200
-
   # Lets `manage` and other processes reach the database through the running
   # server, over a unix socket in the app directory, or on the tmpfs inside
   # the container (bolt allows only one process to open the file). Off means `manage` needs the server stopped.
@@ -219,25 +214,6 @@ auth:
   # expires has to be asked for (expires_in_days: 0, or `-days 0`). [live]
   api_key_ttl_seconds: 7776000     # 90 days
 
-  # ProjectPortal: the service account the owner connects with Connect on the
-  # Account screen, so the portal manages this app through a key of its own
-  # (see "Portal contract" in the webserver skill). false hides the Connect
-  # card, makes the portal's routes answer 404 and `manage portal-connect`
-  # refuse, drops the portal's capabilities from /api/me, and stops every
-  # service account's key from being believed. The accounts and keys stay, so
-  # switching it back on reconnects the portal with nothing to paste again.
-  # Other API keys are not affected. Off whenever api_keys is off. [live]
-  portal: true
-
-  # Password sign-in, which this app's pages no longer offer: browsers kept
-  # asking to save what was typed. true still lets the API set a username and
-  # password, and a forgotten one is still "get a new login link". The owner can
-  # block one account from the Users screen. false stops every password
-  # working and hides the form; the hashes stay, so switching it back on
-  # restores them. Needs HTTPS (or localhost), because the browser hashes the
-  # password with WebCrypto before sending it. [live]
-  passwords: false
-
   # Two-factor sign-in with an authenticator app, which each person turns on
   # for themselves. It is asked for on every browser sign-in -- password,
   # login link, and invite link -- never for an API key. false stops offering
@@ -268,18 +244,6 @@ logs:
   static_assets: false             # also log requests for /js, /css, /vendor files
   ui_clicks: true                  # log every click; screen changes, submits and errors always are
   echo: true                       # print a one-line summary of each request to stdout
-
-# Instances: one server hosting several closed worlds of the same app, each
-# with its own accounts, data and files, none aware of the others. The owner
-# manages them on the Instances screen. These are the defaults every instance
-# gets; the owner can set each one's own limits there. 0 means no limit.
-instances:
-  owner_two_factor_required: true  # [live] the owner needs 2FA before a second instance or a control key
-  purge_after_days: 30             # [live] an archived instance can be restored this long, then it is deleted
-  max_open: 64                     # [restart] instance databases held open at once
-  default_max_accounts: 0          # [live]
-  default_storage_bytes: 0         # [live]
-  default_requests_per_minute: 0   # [live]
 
 # Scheduled backups, written to <app_dir>/backups by the hourly job. They are
 # the same files `manage backup` makes: the database, config.yaml and storage/,
@@ -329,27 +293,6 @@ webhooks:
   # http. Off, nothing on the Webhooks screen can reach anything internal.
   # Only turn this on if whoever is the owner should have that reach.
   allow_private_targets: false     # [live]
-
-# The Files screen and /api/files. Files are always encrypted on disk, whatever
-# encrypt_at_rest says.
-files:
-  # false hides the screen and makes every /api/files route answer 404. Files
-  # already uploaded stay on disk.
-  enabled: true                    # [live]
-  # The largest single file, in bytes. 104857600 is 100 MiB.
-  max_file_bytes: 104857600        # [live]
-  # How much one account may keep, in bytes, counting uploads still arriving.
-  # 1073741824 is 1 GiB.
-  quota_bytes_per_user: 1073741824 # [live]
-  # An upload that has had nothing new for this long is removed.
-  abandoned_upload_hours: 24       # [live]
-
-# Moving one account to another instance of this app (ProjectPortal's "Move to
-# another instance"): the portal exports a bundle here and imports it there.
-transfer:
-  # The largest bundle an import reads, in bytes, both as sent and unpacked.
-  # It is exempt from server.body_limit_bytes. 2147483648 is 2 GiB.
-  max_bytes: 2147483648            # [live]
 
 # [scripts] Read by docker/run.sh, which applies a change the next time it
 # runs. Edit these on the host: inside the container they are read-only.

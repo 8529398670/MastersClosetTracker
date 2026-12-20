@@ -33,13 +33,11 @@ import (
 	fmt "fmt"
 	io "io"
 	os "os"
-	strings "strings"
 	filepath "path/filepath"
 
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	logs "github.com/8529398670/MastersClosetTracker/server/logs"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
@@ -133,64 +131,31 @@ func stage( cfg *config.Config , new_key string ) ( log_files int , err error ) 
 	if err = os.RemoveAll( directory ); err != nil { return }
 	if err = os.MkdirAll( directory , 0o700 ); err != nil { return }
 
-	// Every database, staged at its own path under the rotation folder
-	// (config.FinishRotationData puts each back): control.db, and each instance's app.db, which is sealed under
-	// its own root and so moves from the old key's root to the new one's.
-	type database struct {
-		live     string
-		old_root string
-		new_root string
+	// The database, staged at its path under the rotation folder
+	// (config.FinishRotationData puts it back).
+	relative := filepath.Base( cfg.DatabasePath )
+	staged := filepath.Join( directory , config.RotationDatabases , relative )
+	if err = os.MkdirAll( filepath.Dir( staged ) , 0o700 ); err != nil { return }
+	if err = copyFile( cfg.DatabasePath , staged ); err != nil { return }
+	rewrite := models.RekeyRecord( cfg.SecretKey , new_key )
+	if err = db.Rekey( staged , cfg.SecretKey , new_key , cfg.EncryptAtRest , rewrite ); err != nil {
+		err = fmt.Errorf( "nothing was changed: %s: %w" , relative , err )
+		return
 	}
-	databases := []database{
-		{ instances.ControlPath( cfg.AppDir ) , cfg.SecretKey , new_key },
-	}
-	entries , _ := os.ReadDir( filepath.Join( cfg.AppDir , instances.DirName ) )
-	for _ , entry := range entries {
-		if entry.IsDir() == false || instances.ValidIID( entry.Name() ) == false { continue }
-		iid := entry.Name()
-		databases = append( databases , database{ instances.DatabasePath( cfg.AppDir , iid ) , instances.Root( cfg.SecretKey , iid ) , instances.Root( new_key , iid ) } )
-	}
-	for _ , each := range databases {
-		if _ , stat_err := os.Stat( each.live ); stat_err != nil { continue }
-		relative , rel_err := filepath.Rel( cfg.AppDir , each.live )
-		if rel_err != nil || strings.HasPrefix( relative , ".." ) { relative = filepath.Base( each.live ) }
-		staged := filepath.Join( directory , config.RotationDatabases , relative )
-		if err = os.MkdirAll( filepath.Dir( staged ) , 0o700 ); err != nil { return }
-		if err = copyFile( each.live , staged ); err != nil { return }
-		rewrite := models.RekeyRecord( each.old_root , each.new_root )
-		if err = db.Rekey( staged , each.old_root , each.new_root , cfg.EncryptAtRest , rewrite ); err != nil {
-			err = fmt.Errorf( "nothing was changed: %s: %w" , relative , err )
-			return
-		}
-		if err = db.CheckFile( staged , each.new_root , cfg.EncryptAtRest ); err != nil {
-			err = fmt.Errorf( "the re-encrypted %s does not read back, nothing was changed: %w" , relative , err )
-			return
-		}
+	if err = db.CheckFile( staged , new_key , cfg.EncryptAtRest ); err != nil {
+		err = fmt.Errorf( "the re-encrypted %s does not read back, nothing was changed: %w" , relative , err )
+		return
 	}
 
-	// The control log, and each instance's own (sealed under its root),
-	// staged beside its database so FinishRotationData puts it back there.
+	// The activity log, staged so FinishRotationData puts it back.
 	if cfg.EncryptAtRest {
-		if log_files , err = logs.RekeyFiles( cfg.Logs.Dir , filepath.Join( directory , config.LogsDirName ) , cfg.SecretKey , new_key ); err != nil { return }
-		for _ , entry := range entries {
-			if entry.IsDir() == false || instances.ValidIID( entry.Name() ) == false { continue }
-			iid := entry.Name()
-			live := filepath.Join( instances.Dir( cfg.AppDir , iid ) , config.LogsDirName )
-			if _ , stat_err := os.Stat( live ); stat_err != nil { continue }
-			staged := filepath.Join( directory , config.RotationDatabases , instances.DirName , iid , config.LogsDirName )
-			count , rekey_err := logs.RekeyFiles( live , staged , instances.Root( cfg.SecretKey , iid ) , instances.Root( new_key , iid ) )
-			if rekey_err != nil {
-				err = rekey_err
-				return
-			}
-			log_files += count
-		}
+		log_files , err = logs.RekeyFiles( cfg.Logs.Dir , filepath.Join( directory , config.LogsDirName ) , cfg.SecretKey , new_key )
 	}
 	return
 }
 
 func ensureStopped( cfg *config.Config ) ( err error ) {
-	held := instances.ControlPath( cfg.AppDir )
+	held := cfg.DatabasePath
 	if _ , stat_err := os.Stat( held ); stat_err != nil { return }
 	release , lock_err := db.Exclusive( held )
 	if errors.Is( lock_err , db.ErrInUse ) {

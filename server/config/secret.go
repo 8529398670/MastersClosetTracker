@@ -146,8 +146,7 @@ const RotationDatabases = "databases"
 
 func FinishRotationData( app_dir string , logs_dir string ) ( err error ) {
 	directory := RotationDir( app_dir )
-	// Each staged database is at its path relative to the app dir:
-	// control.db or instances/<iid>/app.db.
+	// The staged database is at its path relative to the app dir.
 	databases := filepath.Join( directory , RotationDatabases )
 	err = filepath.WalkDir( databases , func( name string , entry fs.DirEntry , walk_err error ) ( visit_err error ) {
 		if walk_err != nil {
@@ -221,9 +220,8 @@ type secretState struct {
 // resolveSecret finds the key for the server to run on.
 //
 //   - secret.key exists: that is the key.
-//   - it does not: a fresh install gets a new key. One with data (control.db
-//     or instances/) does not -- a new key cannot read it, so the old one has
-//     to come back.
+//   - it does not: a fresh install gets a new key. One with data (app.db)
+//     does not -- a new key cannot read it, so the old one has to come back.
 //
 // Inside the container nothing is written: config/ belongs to the host, and
 // docker/run.sh makes the key there before it starts anything.

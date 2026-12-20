@@ -55,7 +55,7 @@ type KeySchema struct {
 	// the end of its line, for EditYAML when it adds the key to a file.
 	commentAbove  []string
 	commentInline string
-	// wide is an int key held in an int64 (transfer.max_bytes): its values
+	// wide is an int key held in an int64: its values
 	// may pass the 32-bit range, which an int on a 32-bit build target
 	// cannot hold.
 	wide bool

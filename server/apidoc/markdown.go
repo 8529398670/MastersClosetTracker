@@ -424,8 +424,6 @@ func who( op map[string]any ) ( text string ) {
 	switch str( op[ "x-required-role" ] ) {
 	case "admin":
 		text += ", admins"
-	case "instance_admin":
-		text += ", instance admins and the owner"
 	case "owner":
 		text += ", the owner"
 	default:

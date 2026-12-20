@@ -4,7 +4,6 @@ import (
 	fiber "github.com/gofiber/fiber/v3"
 
 	changes "github.com/8529398670/MastersClosetTracker/server/changes"
-	security "github.com/8529398670/MastersClosetTracker/server/security"
 )
 
 type changesRequest struct {
@@ -31,7 +30,7 @@ func ( handlers *Handlers ) streamChanges( c fiber.Ctx , in *changesRequest ) ( 
 	}
 	// Copied now: the check runs after this request has ended.
 	raw := c.Cookies( handlers.cfg().SessionCookieName() )
-	err = handlers.Changes.Serve( c , security.ScopeFrom( c ) , topics , func() bool {
+	err = handlers.Changes.Serve( c , topics , func() bool {
 		return handlers.Guard.StillSignedIn( raw )
 	} )
 	return

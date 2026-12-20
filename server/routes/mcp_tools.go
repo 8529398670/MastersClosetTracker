@@ -19,8 +19,8 @@ import (
 // The rule: every route an API key may call has a tool, or an mcp_http
 // reason in its declaration for staying HTTP only. mcp_parity_test.go fails
 // until that holds. What a key may not call -- managing API keys, setting
-// your own password, PIN or two-factor, and the owner's screens -- needs a browser session (access=SessionOnly), so it has
-// no tool either.
+// your own PIN or two-factor, and the owner's screens -- needs a browser
+// session (access=SessionOnly), so it has no tool either.
 //
 // After adding or changing a tool, run scripts/api_docs.sh to rewrite the
 // route table, config/mcp.json and config/api.md; the tests fail until they

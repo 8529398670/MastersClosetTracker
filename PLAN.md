@@ -164,8 +164,9 @@ The records were first kept in E2EEDB. They are now in this server's own databas
 
 Server, kept thin:
 
-- `server/routes/closet.go`: pull, push, delete, creating the closet and replacing its key. Viewers read, users write, and only admins delete families or visits. It is bound to one instance and refuses any other.
+- `server/routes/closet.go`: pull, push, delete, creating the closet and replacing its key. Viewers read, users write, and only admins delete families or visits.
 - After a write, `Changes.Tell` prompts other open browsers to pull.
+- The app is standalone: one database (`app.db`, sealed with `secret.key`), one closet, one activity log. There are no instances, no ProjectPortal, no account moves or mirrors, no file uploads and no passwords. The owner is the first admin, an ordinary account with its own login links and two-factor. Nothing reads an older data layout: data comes back in through the Import page.
 - `server/routes/service_worker.go`: serves `/sw.js` with a file list built from the embedded files.
 - The closet's request size and rate limits allow a full offline queue to upload.
 

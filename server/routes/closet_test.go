@@ -176,8 +176,7 @@ func TestClosetCreate( t *testing.T ) {
 	if status , reply := send( t , owner , "/api/admin/closet" , fiber.Map{ "locks": other.locks } ); status != 409 || reply[ "error" ] != "closet_exists" { t.Errorf( "a second one: %d %v" , status , reply ) }
 	if _ , reply := owner.do( t , http.MethodGet , "/api/closet/status" , nil ); reply[ "ready" ] != true || reply[ "key_id" ] != made[ "key_id" ] { t.Errorf( "status after: %v" , reply ) }
 
-	// A page about another instance, or holding another closet key.
-	if status , text := closetGet( t , owner , "/api/closet/changes" , map[string]string{ closetScopeHeader: "AnotherOne12" } ); status != 409 || strings.Contains( text , "closet_other_instance" ) == false { t.Errorf( "another instance's page: %d %s" , status , text ) }
+	// A page holding another closet key.
 	if status , text := closetGet( t , owner , "/api/closet/changes" , map[string]string{ closetKeyHeader: "another" } ); status != 409 || strings.Contains( text , "closet_key_replaced" ) == false { t.Errorf( "another key: %d %s" , status , text ) }
 	if status , _ := closetGet( t , owner , "/api/closet/changes" , map[string]string{ closetKeyHeader: made[ "key_id" ].( string ) } ); status != 200 { t.Errorf( "the right key: %d" , status ) }
 }

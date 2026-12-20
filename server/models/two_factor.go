@@ -130,14 +130,6 @@ func StartTwoFactorSetup( store *db.Store , user_id uint64 ) ( secret string , e
 		func() any { return &User{} } ,
 		func( item any ) ( mutate_err error ) {
 			user := item.( *User )
-			if user.IsService() {
-				mutate_err = ErrServiceAccount
-				return
-			}
-			if user.IsSeat() {
-				mutate_err = ErrOwnerSeat
-				return
-			}
 			if user.TwoFactorOn() {
 				mutate_err = ErrTwoFactorOn
 				return

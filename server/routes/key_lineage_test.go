@@ -35,7 +35,7 @@ func keyBornSession( t *testing.T , fixture *authFixture , key string ) ( client
 // and its once-and-15-minutes cap.
 func TestAKeyCannotReissueItsOwnLoginLink( t *testing.T ) {
 	fixture := newAuthFixture( t )
-	// An admin of the instance: its seat gets login links only from control.
+	// An admin other than the owner.
 	pia , _ := models.CreateUser( fixture.store , "Pia" , models.RoleAdmin )
 	key , stored , err := models.IssueAPIKey( fixture.store , pia.ID , "script" , models.RoleAdmin , 0 )
 	if err != nil { t.Fatal( err ) }
@@ -82,7 +82,6 @@ func TestAKeyBornSessionLeavesNothingBehind( t *testing.T ) {
 	if status , reply = send( t , borrowed , "/api/keys/" + other.ID + "/rotate" , fiber.Map{} ); status != fiber.StatusForbidden || reply[ "code" ] != "session_only" {
 		t.Fatalf( "rotating another key from a key's session: %d %v" , status , reply )
 	}
-	if status , reply = borrowed.setPassword( t , "owner" , "correct horse battery staple" , "" ); status != fiber.StatusForbidden { t.Fatalf( "password from a key's session: %d %v" , status , reply ) }
 	if status , reply = send( t , borrowed , "/api/account/two-factor/start" , fiber.Map{} ); status != fiber.StatusForbidden { t.Fatalf( "two-factor from a key's session: %d %v" , status , reply ) }
 	if status , reply = send( t , borrowed , "/api/account/pin" , fiber.Map{ "pin": "482913" } ); status != fiber.StatusForbidden { t.Fatalf( "pin from a key's session: %d %v" , status , reply ) }
 

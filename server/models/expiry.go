@@ -9,7 +9,7 @@ import (
 )
 
 // Account expiry: an account that works until a set time, for a guest, a
-// contractor, a trial. Portal contract v2 (capability account_expiry).
+// contractor, a trial.
 //
 // Once ExpiresAt passes the account counts as disabled (User.Disabled), so
 // sign-in, its sessions and its keys stop at that moment, read on every
@@ -79,7 +79,7 @@ func SetUserExpiry( store *db.Store , user_id uint64 , actor_id uint64 , expires
 
 // ExpireAccounts is the housekeeping half of expiry: every account whose
 // expiry has passed and that is not yet disabled is disabled, and its access
-// revoked (RevokeAllCredentials): sessions, login links, password, API keys,
+// revoked (RevokeAllCredentials): sessions, login links, API keys,
 // and what those keys made. It answers how many it expired. One account
 // failing does not stop the others.
 func ExpireAccounts( store *db.Store ) ( expired int , err error ) {

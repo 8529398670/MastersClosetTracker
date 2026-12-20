@@ -5,13 +5,13 @@
 // nudges on the app's live updates (changes.js), not on a stream of their own.
 
 class ClosetApi extends DocsApi {
-  // scope: the instance the key belongs to, and key: which closet key this
-  // page holds (ClosetKeys.idOf). The server refuses any other of either.
+  // key: which closet key this page holds (ClosetKeys.idOf). The server
+  // refuses any other.
   // before(): called ahead of a request when there is no csrf token yet, as
   // after a start without the server. onSignedOut(): the session is over.
-  constructor( { scope , key , before , onSignedOut , send } ) {
+  constructor( { key , before , onSignedOut , send } ) {
     super( {
-      headers: { "X-Closet-Scope": scope , "X-Closet-Key": key },
+      headers: { "X-Closet-Key": key },
       body: () => ( { csrf_token: Api.csrfToken } ),
       fetch: ( url , options ) => this.toCloset( url , options ),
       retries: 1,

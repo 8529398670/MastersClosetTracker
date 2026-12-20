@@ -104,7 +104,6 @@ type rateBudget int
 const (
 	budgetGeneral rateBudget = iota
 	budgetSignIn
-	budgetUpload
 	budgetCloset
 	budgetNone
 )
@@ -115,20 +114,10 @@ var signInPaths = map[string]bool{
 	"/api/login":            true,
 	"/api/view":             true,
 	"/api/login/two-factor": true,
-	"/api/login/password":   true,
 	"/api/join/info":        true,
 	"/api/join/match":       true,
 	"/api/join/claim":       true,
 	"/api/join/create":      true,
-}
-
-// uploadChunk is exactly POST /api/files/<id>/chunks/<index>. A file arrives as
-// many of these, so they have a budget of their own: on the general one a big
-// upload would use up what the page needs and still crawl.
-func uploadChunk( method string , normalised string ) ( result bool ) {
-	parts := strings.Split( normalised , "/" )
-	result = method == fiber.MethodPost && len( parts ) == 6 && parts[ 1 ] == "api" && parts[ 2 ] == "files" && parts[ 4 ] == "chunks"
-	return
 }
 
 // staticAsset is a file the page loads (/js/app.js, /vendor/...), as opposed
@@ -162,8 +151,6 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 	// Replacing the closet key sends every record again.
 	case strings.HasPrefix( normalised , "/api/closet/" ) || strings.HasPrefix( normalised , "/api/admin/closet/" ):
 		budget = budgetCloset
-	case uploadChunk( method , normalised ):
-		budget = budgetUpload
 	case staticAsset( method , normalised ):
 		budget = budgetNone
 	}
@@ -188,14 +175,13 @@ func normalisedPath( request_path string ) ( normalised string ) {
 // move to a shared store (limiter.Config.Storage) at that point rather than
 // assuming the limit still holds.
 //
-// Each address has four budgets over the same window: one for signing in, one
-// for the chunks of an upload, one for the closet's records, and one for
-// everything else. Keeping them apart
+// Each address has three budgets over the same window: one for signing in, one
+// for the closet's records, and one for everything else. Keeping them apart
 // means a page full of API calls cannot lock someone out of signing in, and
 // guessing at sign-in does not get the budget the rest of the app has.
 //
 // The budgets and the window are read per request, so an edit to any of
-// server.rate_limit_max, rate_limit_signin_max, rate_limit_upload_max or
+// server.rate_limit_max, rate_limit_signin_max, closet.rate_limit_max or
 // rate_limit_window_seconds applies at once.
 //
 // A budget belongs to an address, or for IPv6 to its /64 (rateKey): one home
@@ -235,7 +221,6 @@ func RateLimit( settings *config.Holder , logger *logs.Logger ) ( handler fiber.
 	}
 	general := limited( "general:" , func( cfg *config.Config ) int { return cfg.RateLimitMax } )
 	sign_in := limited( "sign-in:" , func( cfg *config.Config ) int { return cfg.RateLimitSignInMax } )
-	upload := limited( "upload:" , func( cfg *config.Config ) int { return cfg.RateLimitUploadMax } )
 
 	closet := limited( "closet:" , func( cfg *config.Config ) int { return cfg.Closet.RateLimitMax } )
 
@@ -247,8 +232,6 @@ func RateLimit( settings *config.Holder , logger *logs.Logger ) ( handler fiber.
 			err = c.Next()
 		case budgetSignIn:
 			err = sign_in( c )
-		case budgetUpload:
-			err = upload( c )
 		case budgetCloset:
 			err = closet( c )
 		default:

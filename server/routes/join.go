@@ -5,7 +5,6 @@ import (
 
 	fiber "github.com/gofiber/fiber/v3"
 
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	logs "github.com/8529398670/MastersClosetTracker/server/logs"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 	security "github.com/8529398670/MastersClosetTracker/server/security"
@@ -99,17 +98,8 @@ func ( handlers *Handlers ) ShowJoinPage( c fiber.Ctx ) ( err error ) {
 
 // joinLink is the link a request names, or the refusal every bad, expired,
 // switched-off or orphaned one gets.
-//
-// The link names its instance (spec INST-14), and the request is bound there
-// before anything is read; one naming no live instance is refused like any
-// other bad link.
 func ( handlers *Handlers ) joinLink( c fiber.Ctx , credential string ) ( link *models.InviteLink , refused *refusal ) {
-	load_err := error( instances.ErrUnknown )
-	// An instance whose owner switched invite links off answers like a bad
-	// link, so the link says nothing about it.
-	if store , bind_err := handlers.Guard.Bind( c , credential ); bind_err == nil && handlers.inviteLinksOff( c ) == false {
-		link , load_err = models.LoadInviteLink( store , credential )
-	}
+	link , load_err := models.LoadInviteLink( handlers.store( c ) , credential )
 	if load_err != nil {
 		link = nil
 		refused = refuse( fiber.StatusNotFound , "invite_link_invalid" )
@@ -163,10 +153,8 @@ func ( handlers *Handlers ) joinMatch( c fiber.Ctx , in *joinRequest ) ( reply *
 // joinClaim signs in as an account this link created -- the same person on
 // another device -- asking for the PIN if that person set one.
 //
-// An account with a password and no PIN is refused: anyone holding the link
-// can pick any name on it, and that must not walk around the password. The
-// person signs in with it instead. An account with two-factor on still has to
-// give its code after this, PIN or not.
+// An account with two-factor on still has to give its code after this, PIN or
+// not.
 //
 // @route("POST /api/join/claim", summary="Sign in as an existing account",
 //     tag="Invite links", access=PUBLIC, feature="invite_links", use=[sameOrigin( joinElsewhere )],
@@ -183,14 +171,14 @@ func ( handlers *Handlers ) joinClaim( c fiber.Ctx , in *joinRequest ) ( reply *
 		return
 	}
 	if user.HasPin() {
-		if handlers.Pins.Reserve( security.AccountKey( c , user.ID ) ) == false {
+		if handlers.Pins.Reserve( user.ID ) == false {
 			err = refuse( fiber.StatusTooManyRequests , "pin_locked" )
 			return
 		}
 		ok := user.CheckPin( in.Pin )
 		outcome := models.AttemptFailed
 		if ok { outcome = models.AttemptPassed }
-		handlers.Pins.Settle( security.AccountKey( c , user.ID ) , outcome )
+		handlers.Pins.Settle( user.ID , outcome )
 		if ok == false {
 			handlers.auditAs( c , handlers.logUser( c , user.ID , "anon" ) , logs.KindAuth , logs.LevelWarn , "wrong pin on an invite link" , fiber.Map{ "link_id": link.ID } )
 			code := "pin_wrong"
@@ -198,9 +186,6 @@ func ( handlers *Handlers ) joinClaim( c fiber.Ctx , in *joinRequest ) ( reply *
 			err = refuse( fiber.StatusForbidden , code )
 			return
 		}
-	} else if user.PasswordUsable( handlers.cfg().PasswordsEnabled ) {
-		err = refuse( fiber.StatusForbidden , "use_password" )
-		return
 	}
 
 	signed , _ , claim_err := models.ClaimInviteAccount( handlers.store( c ) , in.Credential , user.ID , handlers.signInRules() )
@@ -241,8 +226,6 @@ func ( handlers *Handlers ) joinCreate( c fiber.Ctx , in *joinRequest ) ( reply 
 		err = refuse( fiber.StatusBadRequest , "display name must be 1-80 characters" )
 		return
 	}
-	if err = handlers.accountRoom( c ); err != nil { return }
-
 	session_credential , user , join_err := models.JoinInviteLink( handlers.store( c ) , in.Credential , in.DisplayName , handlers.cfg().SessionTTL )
 	switch {
 	case errors.Is( join_err , models.ErrInviteLinkInvalid ):

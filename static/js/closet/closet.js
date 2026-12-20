@@ -34,11 +34,11 @@ const Closet = {
   signOutKey: "closet-sign-out",
 
   async init( me ) {
-    if ( !me.closet_enabled || me.scope === "c" || me.viewing ) return;
+    if ( !me.closet_enabled || me.viewing ) return;
     this.on = true;
     this.me = me;
     this.kept = new VaultStore();
-    this.vault = new ClosetVault( me.scope , this.kept );
+    this.vault = new ClosetVault( this.kept );
     Nav.fallback = "check-in";
     Dom.show( Dom.get( "sync-panel" ) , true );
     ClosetScreens.init();
@@ -83,7 +83,7 @@ const Closet = {
     Dom.onPress( Dom.get( "closet-remove" ) , () => this.onRemove() );
 
     if ( typeof BroadcastChannel !== "undefined" ) {
-      this.channel = new BroadcastChannel( "closet-" + this.me.scope );
+      this.channel = new BroadcastChannel( "closet" );
       this.channel.onmessage = ( event ) => {
         if ( event.data === "lock" ) this.lock( false );
         if ( event.data === "gone" ) window.location.reload();
@@ -104,8 +104,8 @@ const Closet = {
 
   // ---- the key and the PIN --------------------------------------------------
 
-  copyName() { return "copy:" + this.me.scope; },
-  laptopName() { return "laptop:" + this.me.scope; },
+  copyName() { return "copy"; },
+  laptopName() { return "laptop"; },
 
   // A key that came in a link, or none.
   async takeLink() {
@@ -230,7 +230,6 @@ const Closet = {
 
   async openWith( token ) {
     const api = new ClosetApi( {
-      scope: this.me.scope,
       key: ClosetKeys.idOf( token ),
       before: () => this.reconnect(),
       onSignedOut: () => Api.sessionEnded(),
@@ -314,7 +313,7 @@ const Closet = {
       Api.sessionEnded();
       throw new Error( "signed out" );
     }
-    if ( me.scope !== this.me.scope || me.id !== this.me.id ) {
+    if ( me.id !== this.me.id ) {
       window.location.reload();
       throw new Error( "another account" );
     }
@@ -341,9 +340,9 @@ const Closet = {
     const me = Offline.remembered();
     if ( !me ) return false;
     try {
-      const had = await new VaultStore().get( "laptop:" + me.scope );
+      const had = await new VaultStore().get( "laptop" );
       if ( !had || !( await Api.checkClosetLaptop( had.laptop ) ).clear ) return false;
-      await this.wipe( me.scope );
+      await this.wipe();
       return true;
     } catch ( error ) {
       return false;
@@ -351,10 +350,10 @@ const Closet = {
   },
 
   // The key, the offline copy and who was here, whatever state it is in.
-  async wipe( scope ) {
+  async wipe() {
     const kept = new VaultStore();
-    const name = await kept.get( "copy:" + scope );
-    await new ClosetVault( scope , kept ).erase();
+    const name = await kept.get( "copy" );
+    await new ClosetVault( kept ).erase();
     if ( this.store ) {
       const store = this.store;
       this.store = null;
@@ -363,7 +362,7 @@ const Closet = {
       await store.wipe();
     }
     if ( name ) await ClosetStore.wipeCopy( name );
-    for ( const each of [ "copy:" , "laptop:" ] ) await kept.update( each + scope , () => null );
+    for ( const each of [ "copy" , "laptop" ] ) await kept.update( each , () => null );
     Offline.forget();
     this.say( "gone" );
   },
@@ -382,13 +381,13 @@ const Closet = {
   async leave() {
     if ( !this.on ) return true;
     if ( !( await this.confirmWipe( "" ) ) ) return false;
-    await this.wipe( this.me.scope );
+    await this.wipe();
     return true;
   },
 
   async onRemove() {
     if ( !( await this.confirmWipe( "closet.remove_confirm" ) ) ) return;
-    await this.wipe( this.me.scope );
+    await this.wipe();
     window.location.reload();
   },
 

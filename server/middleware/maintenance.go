@@ -19,9 +19,7 @@ var maintenanceAlways = map[string]bool{
 	"/api/me":               true,
 	"/api/logout":           true,
 	"/api/login":            true,
-	"/api/login/options":    true,
 	"/api/login/two-factor": true,
-	"/api/login/password":   true,
 }
 
 // MaintenanceAllows says whether a request gets through while server.maintenance

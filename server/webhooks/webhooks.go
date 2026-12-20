@@ -32,7 +32,6 @@ import (
 
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
@@ -126,18 +125,15 @@ func Sign( secret string , timestamp int64 , body string ) ( header string ) {
 // Dispatcher is the outbox's two ends. A nil *Dispatcher drops events, so code
 // that emits needs no check and a test app needs no sender.
 type Dispatcher struct {
-	// Instances is every database that may hold webhooks: control.db for the
-	// container's own events (a job failing), and each instance for its own.
-	// An event goes only to the endpoints of the database it happened in.
-	instances *instances.Manager
-	settings  *config.Holder
+	store    *db.Store
+	settings *config.Holder
 	// Nudge asks for a run now rather than at the next interval. main.go sets
 	// it; the job may already be running, in which case the next run gets it.
 	Nudge func()
 }
 
-func New( manager *instances.Manager , settings *config.Holder ) ( dispatcher *Dispatcher ) {
-	dispatcher = &Dispatcher{ instances: manager , settings: settings }
+func New( store *db.Store , settings *config.Holder ) ( dispatcher *Dispatcher ) {
+	dispatcher = &Dispatcher{ store: store , settings: settings }
 	return
 }
 
@@ -148,7 +144,7 @@ func ( dispatcher *Dispatcher ) Emit( store *db.Store , event string , data map[
 	dispatcher.EmitAs( store , nil , event , data )
 }
 
-// EmitAs is Emit saying who did it (portal contract v3): actor is
+// EmitAs is Emit saying who did it: actor is
 // logs.Actor.Fields, and goes in the payload as "actor".
 func ( dispatcher *Dispatcher ) EmitAs( store *db.Store , actor map[string]any , event string , data map[string]any ) {
 	if dispatcher == nil { return }
@@ -254,9 +250,6 @@ func send( http_client *http.Client , hook *models.Webhook , secret string , del
 // Run is the job: send what is due and write down how each went. Only trouble
 // with the database fails the run. A receiver being down is what the retries
 // are for, and shows on the delivery.
-//
-// It runs once for control.db and once per active instance (spec INST-9): one
-// database's trouble is reported and the others still send.
 func ( dispatcher *Dispatcher ) Run() ( note string , err error ) {
 	cfg := dispatcher.settings.Get()
 	if cfg.Webhooks.Enabled == false {
@@ -264,15 +257,7 @@ func ( dispatcher *Dispatcher ) Run() ( note string , err error ) {
 		return
 	}
 	http_client := client( cfg.Webhooks )
-	sent , failed := 0 , 0
-	failures := dispatcher.instances.EachScope( func( scope string , store *db.Store ) ( run_err error ) {
-		store_sent , store_failed , run_err := sendDue( store , http_client , cfg )
-		sent , failed = sent + store_sent , failed + store_failed
-		return
-	} )
-	for scope , failure := range failures {
-		err = errors.Join( err , fmt.Errorf( "%s: %w" , scope , failure ) )
-	}
+	sent , failed , err := sendDue( dispatcher.store , http_client , cfg )
 	if sent == 0 && failed == 0 && err == nil {
 		note = "nothing to send"
 		return
@@ -281,7 +266,7 @@ func ( dispatcher *Dispatcher ) Run() ( note string , err error ) {
 	return
 }
 
-// sendDue sends one database's due deliveries.
+// sendDue sends the due deliveries.
 func sendDue( store *db.Store , http_client *http.Client , cfg *config.Config ) ( sent int , failed int , err error ) {
 	due , err := models.DueWebhookDeliveries( store , time.Now().UTC() , sendsPerRun )
 	if err != nil || len( due ) == 0 { return }

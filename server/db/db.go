@@ -38,20 +38,10 @@ const (
 	BucketWebhooks    = "webhooks"
 	// BucketWebhookDeliveries is the outbox: see server/webhooks.
 	BucketWebhookDeliveries = "webhook_deliveries"
-	// BucketFiles describes uploads; the bytes are on disk. See models/file.go.
-	BucketFiles       = "files"
 	// BucketIPNames is what the owner calls an address. See models/ip_name.go.
 	BucketIPNames     = "ip_names"
 	// BucketViewLinks holds read-only links to one account. See models/view_link.go.
 	BucketViewLinks   = "view_links"
-	// BucketMirrors and BucketMirrorLinks keep copies of one account's data
-	// in another. See models/mirror.go.
-	BucketMirrors     = "mirrors"
-	BucketMirrorLinks = "mirror_links"
-	// BucketInstances is the instance registry. Only control.db writes it;
-	// it exists, empty, in every database so all of them have one shape.
-	// See server/instances.
-	BucketInstances   = "instances"
 	// The closet's records, sealed in browsers: see models/closet_records.go.
 	// BucketCloset holds its one state record (which keys, the feed),
 	// BucketClosetDocs the records, BucketClosetTombs the deleted ones,
@@ -66,14 +56,14 @@ const (
 	// models/closet.go.
 	BucketClosetLaptops = "closet_laptops"
 	// BucketRemoteBackup is the owner's access key for the remote backup,
-	// sealed on its own. Only control.db uses it. See models/remote_backup.go.
+	// sealed on its own. See models/remote_backup.go.
 	BucketRemoteBackup = "remote_backup"
 	BucketMeta        = "meta"
 	// BucketSchema holds the schema version, unencrypted. See migrate.go.
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketFiles , BucketIPNames , BucketViewLinks , BucketMirrors , BucketMirrorLinks , BucketInstances , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketRemoteBackup , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketRemoteBackup , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB
@@ -83,34 +73,17 @@ type Store struct {
 	encryptAtRest bool
 	// path is the database file.
 	path string
-	// root is the key everything this database seals derives from: secret.key
-	// for control.db, the instance's own root key for an instance database
-	// (encryption.InstanceRoot). Models that seal a field of their own (2FA
-	// secrets, file keys, webhook secrets) take it from here, never from
-	// config, so a field sealed in one instance never opens in another.
+	// root is the key everything this database seals derives from:
+	// secret.key. Models that seal a field of their own (2FA secrets,
+	// webhook secrets) take it from here, never from config.
 	root string
-	// scope is what every credential stored here is issued for and checked
-	// against: "c" for control.db, the instance id for an instance.
-	scope string
-	// dir is the directory the database file sits in. The scope's file
-	// storage and uploads in flight live beside it (StorageDir, UploadsDir).
+	// dir is the directory the database file sits in, with its storage
+	// beside it (StorageDir).
 	dir string
 }
 
 func newStore( handle *bolt.DB , root string , encrypt_at_rest bool ) ( store *Store ) {
 	store = &Store{ bolt: handle , recordKey: encryption.SubKey( root , encryption.PurposeDB ) , encryptAtRest: encrypt_at_rest , root: root }
-	return
-}
-
-// SetScope names the scope this database belongs to, once, right after it is
-// opened and before anything reads it.
-func ( store *Store ) SetScope( scope string ) {
-	store.scope = scope
-}
-
-// Scope is "c" for control.db, the instance id for an instance, or "".
-func ( store *Store ) Scope() ( result string ) {
-	result = store.scope
 	return
 }
 
@@ -133,27 +106,19 @@ func ( store *Store ) Dir() ( result string ) {
 	return
 }
 
-// StorageDir is this scope's application files, carried by backups.
+// StorageDir is the application files, carried by backups.
 func ( store *Store ) StorageDir() ( result string ) {
 	result = filepath.Join( store.dir , config.StorageDirName )
 	return
 }
 
-// FilesDir holds this scope's finished uploads, inside StorageDir.
-func ( store *Store ) FilesDir() ( result string ) {
-	result = filepath.Join( store.StorageDir() , config.FilesDirName )
+// Open opens the app's database, sealed under secret.key.
+func Open( cfg *config.Config ) ( store *Store , err error ) {
+	store , err = OpenPath( cfg.DatabasePath , cfg.SecretKey , cfg.EncryptAtRest )
 	return
 }
 
-// UploadsDir holds this scope's uploads still arriving, beside StorageDir so
-// backups skip them.
-func ( store *Store ) UploadsDir() ( result string ) {
-	result = filepath.Join( store.dir , config.UploadsDirName )
-	return
-}
-
-// OpenPath opens one database file sealed under root: control.db with
-// secret.key, an instance's app.db with that instance's root key. Its
+// OpenPath opens the database file sealed under root (secret.key). Its
 // storage lives beside it.
 func OpenPath( path string , root string , encrypt_at_rest bool ) ( store *Store , err error ) {
 	store , err = openWith( path , root , encrypt_at_rest , migrations )

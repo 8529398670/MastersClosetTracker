@@ -16,7 +16,6 @@ import (
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 	security "github.com/8529398670/MastersClosetTracker/server/security"
 	static "github.com/8529398670/MastersClosetTracker/server/static"
@@ -43,23 +42,15 @@ type authFixture struct {
 	handlers *Handlers
 }
 
-// testInstance opens a server for a test the way main.go does: control.db and
-// one instance, whose database is store and whose owner seat is owner.
-// AppDir is the test's own folder when cfg does not name one.
-func testInstance( t *testing.T , cfg *config.Config ) ( manager *instances.Manager , store *db.Store , owner *models.User ) {
+// testStore opens a server's database for a test the way main.go does, with
+// its owner. AppDir is the test's own folder when cfg does not name one.
+func testStore( t *testing.T , cfg *config.Config ) ( store *db.Store , owner *models.User ) {
 	t.Helper()
 	if cfg.AppDir == "" { cfg.AppDir = filepath.Dir( cfg.DatabasePath ) }
-	manager , err := instances.Open( cfg )
+	store , err := db.Open( cfg )
 	if err != nil { t.Fatal( err ) }
-	t.Cleanup( func() { manager.Close() } )
-	instance , err := manager.Create( "Test" )
-	if err != nil { t.Fatal( err ) }
-	store , release , err := manager.Acquire( instance.IID )
-	if err != nil { t.Fatal( err ) }
-	t.Cleanup( release )
-	owner_id , err := models.OwnerID( store )
-	if err != nil { t.Fatal( err ) }
-	if owner , err = models.GetUser( store , owner_id ); err != nil { t.Fatal( err ) }
+	t.Cleanup( func() { store.Close() } )
+	if owner , err = models.CreateUser( store , "Owner" , models.RoleAdmin ); err != nil { t.Fatal( err ) }
 	return
 }
 
@@ -77,20 +68,18 @@ func newAuthFixture( t *testing.T ) ( fixture *authFixture ) {
 		SecretKey:        strings.Repeat( "ab" , 32 ),
 		CookieName:       "session",
 		APIKeysEnabled:   true,
-		PortalEnabled:    true,
-		PasswordsEnabled: true,
 		TwoFactorEnabled: true,
 		InviteLinksEnabled: true,
 		Webhooks:         config.WebhooksConfig{ Enabled: true },
 		Closet:           config.ClosetConfig{ Enabled: true },
 		SessionTTL:       time.Hour,
 	}
-	manager , store , owner := testInstance( t , cfg )
+	store , owner := testStore( t , cfg )
 	alice , _ := models.CreateUser( store , "Alice" , models.RoleUser )
 
 	static_server , _ := static.New( fstest.MapFS{ "index.html": { Data: []byte( "index" ) } } )
 	settings := config.NewStaticHolder( cfg )
-	handlers := New( manager , settings , security.New( manager , settings ) , nil , static_server , "test" )
+	handlers := New( store , settings , security.New( store , settings ) , nil , static_server , "test" )
 	app := fiber.New()
 	app.Use( checkReplies( t ) )
 	handlers.Register( app )
@@ -199,26 +188,6 @@ func sessionCookie( t *testing.T , store *db.Store , cfg *config.Config , user_i
 	if err != nil { t.Fatal( err ) }
 	sealed , _ := encryption.ChaChaEncryptString( encryption.SubKey( cfg.SecretKey , encryption.PurposeCookie ) , signed.SessionCredential )
 	cookie = cfg.SessionCookieName() + "=" + sealed
-	return
-}
-
-// digest stands in for what password.js derives: 43 base64url characters.
-func digest( text string ) ( result string ) {
-	result = encryption.Sha256Hex( text )[ :43 ]
-	return
-}
-
-func ( client *browser ) setPassword( t *testing.T , username string , text string , code string ) ( status int , reply map[ string ]any ) {
-	t.Helper()
-	status , reply = client.post( t , "/api/account/password" , fiber.Map{
-		"username": username , "password_digest": digest( text ) , "code": code , "csrf_token": client.csrf( t ) ,
-	} )
-	return
-}
-
-func ( client *browser ) login( t *testing.T , username string , text string ) ( status int , reply map[ string ]any ) {
-	t.Helper()
-	status , reply = client.post( t , "/api/login/password" , fiber.Map{ "username": username , "password_digest": digest( text ) } )
 	return
 }
 

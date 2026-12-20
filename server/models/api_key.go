@@ -58,7 +58,7 @@ type APIKey struct {
 	MaySignIn bool `json:"may_sign_in,omitempty"`
 	// MayMintKeys lets this key make keys for other accounts
 	// (POST /api/admin/users/{user_id}/keys), the way an outside admin hub
-	// such as ProjectPortal hands its people keys. Only the owner turns it
+	// hands its people keys. Only the owner turns it
 	// on, from a browser session, on one of the owner's own admin-role keys
 	// (SetAPIKeyMinting). A minted key never gets it.
 	MayMintKeys bool `json:"may_mint_keys,omitempty"`
@@ -232,8 +232,7 @@ func IssueAPIKeyFor( store *db.Store , actor_id uint64 , lineage_key string , us
 	return
 }
 
-// MintAPIKey is a key making a key for an account (portal contract v2,
-// capability key_minting). minted_by_key is the calling key, which must have
+// MintAPIKey is a key making a key for an account minted_by_key is the calling key, which must have
 // MayMintKeys (the route checks it), or empty for an admin's browser session
 // on the same route; actor_id is its account. On top of
 // IssueAPIKeyFor's ladder:
@@ -653,10 +652,6 @@ func SetAPIKeySignIn( store *db.Store , key_id string , user_id uint64 , on bool
 		}
 		account := &User{}
 		if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( stored.UserID ) , account ); tx_err != nil { return }
-		if on && account.IsService() {
-			tx_err = ErrServiceAccount
-			return
-		}
 		if on && stored.Live() == false {
 			tx_err = ErrAPIKeyDead
 			return
@@ -692,20 +687,14 @@ func SetAPIKeyMinting( store *db.Store , key_id string , actor_id uint64 , on bo
 			tx_err = db.ErrNotFound
 			return
 		}
-		// The owner's own keys, or a service account's (ProjectPortal's,
-		// whose keys only the owner runs).
-		account := &User{}
-		if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( stored.UserID ) , account ); tx_err != nil { return }
-		if stored.UserID != actor_id && account.IsService() == false {
+		// The owner's own keys only.
+		if stored.UserID != actor_id {
 			tx_err = ErrAPIKeyNotYours
 			return
 		}
 		owner_id , tx_err := ownerIDTx( tx )
 		if tx_err != nil { return }
-		// Inside an instance, an instance admin may do it to their own keys
-		// too (spec INST-29); a service account's stay the owner's.
-		own_instance_admin := stored.UserID == actor_id && account.IsInstanceAdmin() && account.Disabled() == false
-		if actor_id != owner_id && own_instance_admin == false {
+		if actor_id != owner_id {
 			tx_err = ErrOwnerRequired
 			return
 		}

@@ -3,7 +3,7 @@
 //
 //   Changes.watch( "jobs" , { screen: "jobs" , refresh: () => Jobs.refresh() } );
 //
-// and on the server, wherever jobs change: handlers.Changes.Tell( scope , "jobs" ).
+// and on the server, wherever jobs change: handlers.Changes.Tell( "jobs" ).
 //
 // The server sends a nudge, never the data: the topic's name only. The screen
 // reads its list through the route it always uses, so access checks, paging

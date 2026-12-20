@@ -317,8 +317,7 @@ func SetUserThemeID( store *db.Store , user_id uint64 , theme_id string ) ( err 
 	return
 }
 
-// SetUserThemeAs is an admin (ProjectPortal's shared theme, portal contract
-// capability user_theme) putting one theme on someone's account and making it
+// SetUserThemeAs is an admin putting one theme on someone's account and making it
 // their pick. It starts from the list they see today -- their own, else the
 // admin's defaults, else the built-in themes -- replaces the theme with the
 // same id or adds it at the end, and saves that as their own list. The

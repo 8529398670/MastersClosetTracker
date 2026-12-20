@@ -30,7 +30,7 @@ func ( handlers *Handlers ) RequireMetrics( c fiber.Ctx ) ( err error ) {
 func ( handlers *Handlers ) getMetrics( c fiber.Ctx , in *apidoc.None ) ( err error ) {
 	extra := metrics.Extra{}
 	if handlers.Logs.Enabled() {
-		extra.LogsDropped = handlers.Logs.DroppedAll()
+		extra.LogsDropped = handlers.Logs.Dropped()
 	}
 	if handlers.Jobs != nil {
 		for _ , job := range handlers.Jobs.Status() {

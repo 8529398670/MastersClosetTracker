@@ -25,8 +25,8 @@
 // order, each once:
 //
 //   - apidoc.Op's fields: summary, description, tag, access (SIGNED, the
-//     default, PUBLIC, SESSION_ONLY or KEY_ONLY), role (ADMIN, INSTANCE_ADMIN
-//     or OWNER: the last two from a browser session, so SESSION_ONLY too), feature, mcp_http,
+//     default, PUBLIC, SESSION_ONLY or KEY_ONLY), role (ADMIN
+//     or OWNER: OWNER from a browser session, so SESSION_ONLY too), feature, mcp_http,
 //     status, errors, reply_description, body_type, reply_type, no_csrf and
 //     raw_body (a Go type); and no_switch=True, for a route that answers even
 //     while its feature is switched off.
@@ -107,7 +107,6 @@ const (
 	requireLogin   = "handlers.Guard.RequireLogin"
 	requireAdmin   = "handlers.Guard.RequireAdmin"
 	requireOwner   = "handlers.Guard.RequireOwner"
-	requireInstanceAdmin = "handlers.Guard.RequireInstanceAdmin"
 	requireSession = "handlers.Guard.RequireSession"
 	requireAPIKey  = "handlers.Guard.RequireAPIKey"
 )
@@ -116,11 +115,8 @@ var guardStatuses = map[string][]int{
 	requireLogin:   { 401 },
 	requireAdmin:   { 401 , 403 },
 	requireOwner:   { 404 },
-	requireInstanceAdmin: { 404 },
 	requireSession: { 401 , 403 },
 	requireAPIKey:  { 401 , 403 },
-	// RequirePortal answers 404 while auth.portal is off.
-	"handlers.RequirePortal": { 404 },
 	// sameOrigin( message ) refuses what is not JSON from this site's pages.
 	"sameOrigin": { 403 },
 }
@@ -549,12 +545,11 @@ var toolKeys = map[string]keyKind{
 
 // The names Python spells them with, and the apidoc constants they are.
 var accessValues = map[string]string{ "SIGNED": "Signed" , "PUBLIC": "Public" , "SESSION_ONLY": "SessionOnly" , "KEY_ONLY": "KeyOnly" }
-var roleValues = map[string]string{ "ADMIN": "Admin" , "INSTANCE_ADMIN": "InstanceAdmin" , "OWNER": "Owner" }
+var roleValues = map[string]string{ "ADMIN": "Admin" , "OWNER": "Owner" }
 
-// sessionRole is a role only a browser session holds: OWNER and
-// INSTANCE_ADMIN.
+// sessionRole is a role only a browser session holds: OWNER.
 func sessionRole( role string ) ( result bool ) {
-	result = role == "Owner" || role == "InstanceAdmin"
+	result = role == "Owner"
 	return
 }
 
@@ -797,7 +792,7 @@ func ( declared *route ) readValue( key string , key_at int , src *source ) {
 	case accessKey , roleKey:
 		name := src.readName()
 		allowed , listed := accessValues , "SIGNED, PUBLIC, SESSION_ONLY or KEY_ONLY"
-		if kind == roleKey { allowed , listed = roleValues , "ADMIN, INSTANCE_ADMIN or OWNER" }
+		if kind == roleKey { allowed , listed = roleValues , "ADMIN or OWNER" }
 		value , known := allowed[ name ]
 		if known == false {
 			src.fail( value_at , "%s=%s (%s)" , key , src.text[ value_at : src.at ] + src.wordAfter() , listed )
@@ -1355,8 +1350,6 @@ func ( declared *route ) guards( switches map[string]bool ) ( guards []string , 
 		who = requireAdmin
 	case role == "Owner":
 		who = requireOwner
-	case role == "InstanceAdmin":
-		who = requireInstanceAdmin
 	default:
 		who = requireLogin
 	}

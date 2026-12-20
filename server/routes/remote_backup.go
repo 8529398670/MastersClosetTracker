@@ -20,7 +20,7 @@ import (
 
 // The second copy of the backups, in an E2EEDB folder (server/backup/remote.go):
 // the panel on the owner's Jobs screen. The address is backups.remote_url in
-// config.yaml. The access key is sealed in control.db and never shown again.
+// config.yaml. The access key is sealed in app.db and never shown again.
 
 // remoteCheckTimeout is how long the owner waits for a new key to be tried.
 const remoteCheckTimeout = 25 * time.Second
@@ -42,7 +42,7 @@ func ( remoteBackupReply ) APIName() ( name string ) { name = "RemoteBackup"; re
 //     tag="Owner", role=OWNER, feature="jobs",
 // )
 func ( handlers *Handlers ) getRemoteBackup( c fiber.Ctx , in *apidoc.None ) ( reply *remoteBackupReply , err error ) {
-	record , err := models.GetRemoteBackup( handlers.Instances.Control() )
+	record , err := models.GetRemoteBackup( handlers.Store )
 	if err != nil { return }
 	reply = &remoteBackupReply{ URL: handlers.cfg().Backups.RemoteURL }
 	if record == nil { return }
@@ -110,7 +110,7 @@ func ( handlers *Handlers ) saveRemoteBackup( c fiber.Ctx , in *saveRemoteBackup
 	record.URL = address
 	// The first copy is made at the next run, whatever is there already.
 	record.Asked = true
-	if err = models.SaveRemoteBackup( handlers.Instances.Control() , record , strings.TrimSpace( in.Token ) ); err != nil { return }
+	if err = models.SaveRemoteBackup( handlers.Store , record , strings.TrimSpace( in.Token ) ); err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "remote backup set" , fiber.Map{ "url": address , "folder": record.Folder } )
 	reply , err = handlers.getRemoteBackup( c , nil )
 	return
@@ -121,7 +121,7 @@ func ( handlers *Handlers ) saveRemoteBackup( c fiber.Ctx , in *saveRemoteBackup
 //     description="Forgets the access key. The copies already there stay.",
 // )
 func ( handlers *Handlers ) deleteRemoteBackup( c fiber.Ctx , in *apidoc.None ) ( reply *okReply , err error ) {
-	if err = models.DeleteRemoteBackup( handlers.Instances.Control() ); err != nil { return }
+	if err = models.DeleteRemoteBackup( handlers.Store ); err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "remote backup removed" , nil )
 	reply = &okReply{ Ok: true }
 	return
@@ -132,7 +132,7 @@ func ( handlers *Handlers ) deleteRemoteBackup( c fiber.Ctx , in *apidoc.None ) 
 //     description="Starts the remote-backup job whether or not a copy is due. GET /api/owner/jobs says how it went.",
 // )
 func ( handlers *Handlers ) runRemoteBackup( c fiber.Ctx , in *apidoc.None ) ( reply *okReply , err error ) {
-	found , err := models.AskForRemoteBackup( handlers.Instances.Control() )
+	found , err := models.AskForRemoteBackup( handlers.Store )
 	if err != nil { return }
 	if found == false {
 		err = refuse( fiber.StatusConflict , "remote_no_key" )

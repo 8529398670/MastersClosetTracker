@@ -98,8 +98,8 @@ class DocsClient {
     // The new keys of collections whose keys are being rotated (next_lock),
     // opened so far: what they are written with until it is done.
     this.folderNextKeys = new Map();
-    // Who this is: /api/me when signed in. Its scope and id name this
-    // device's epoch memory (epochs) for the account.
+    // Who this is: /api/me when signed in. Its id names this device's
+    // epoch memory (epochs) for the account.
     this.me = null;
     // The highest lockbox epochs this device has seen, by collection:
     // { lock , next }. Kept in IndexedDB (epochStore) so a reload remembers;
@@ -215,13 +215,10 @@ class DocsClient {
   // again once this device has seen the rotation. A device that never saw it
   // (new, or its storage cleared) cannot tell.
 
-  // Account ids are only unique inside an instance, so an account is named
-  // with its instance too: two instances served from one origin never share
-  // what this device remembers.
   epochAccount() {
     if ( this.scope ) return "token:" + DocsCrypto.b64( this.scope.key.id );
-    if ( !this.me || this.me.id === undefined || !this.me.scope ) return null;
-    return "user:" + this.me.scope + ":" + this.me.id;
+    if ( !this.me || this.me.id === undefined ) return null;
+    return "user:" + this.me.id;
   }
 
   epochKey( collection ) {

@@ -14,46 +14,32 @@
 const App = {
   currentUser: null,
 
-  // admin and instance_admin both have an admin's powers (spec INST-25).
   isAdminRole( role ) {
-    return role === "admin" || role === "instance_admin";
+    return role === "admin";
   },
 
   isAdmin( me ) {
     return this.isAdminRole( me.role );
   },
 
-  // The owner inside an instance (spec INST-21): signed in from the Instances
-  // screen, with no password, PIN, two-factor or login link of its own.
-  isSeat( me ) {
-    return me.kind === "owner";
+  // Whether this page shows the admin screens.
+  showsAdmin() {
+    return Boolean( this.currentUser ) && this.isAdmin( this.currentUser );
   },
 
-  // Whether this page shows the instance's own admin screens: an admin,
-  // inside an instance (control has none).
-  inInstanceAdmin() {
-    return Boolean( this.currentUser ) && this.isAdmin( this.currentUser ) && this.currentUser.scope !== "c";
-  },
-
-  // The ladder, as the server keeps it (spec INST-26): nobody acts on the
-  // owner; only the owner on an instance admin; an instance admin or the
+  // The ladder, as the server keeps it: nobody acts on the owner; only the
   // owner on an admin; any admin on a user or a viewer. The server checks
   // again; this only decides which buttons to offer.
   mayManage( user ) {
     const me = this.currentUser;
     if ( user.owner ) return false;
     if ( me.is_owner ) return true;
-    if ( user.role === "instance_admin" ) return false;
-    if ( user.role === "admin" ) return me.account_role === "instance_admin";
-    return true;
+    return user.role !== "admin";
   },
 
-  // The roles the Users screen's picker offers: instance_admin is the
-  // owner's to give.
+  // The roles the Users screen's picker offers.
   rolesOffered() {
-    const roles = [ "user" , "viewer" , "admin" ];
-    if ( this.currentUser.is_owner ) roles.push( "instance_admin" );
-    return roles;
+    return [ "user" , "viewer" , "admin" ];
   },
 
   async init() {
@@ -342,7 +328,7 @@ const App = {
 
     Dom.onSubmit( Dom.get( "rename-form" ) , this.onRename.bind( this ) );
     Dom.get( "logout-button" ).addEventListener( "click" , this.onLogout.bind( this ) );
-    Dom.show( Dom.get( "my-link-panel" ) , !this.isSeat( me ) );
+    Dom.show( Dom.get( "my-link-panel" ) , true );
     Dom.onPress( Dom.get( "my-link-button" ) , this.onMyLoginLink.bind( this ) );
     Dom.get( "my-link-cancel-button" ).addEventListener( "click" , this.onCancelMyLoginLink.bind( this ) );
     this.showMyLiveLink( me.login_link );
@@ -362,20 +348,13 @@ const App = {
     const loading = [];
     // Looking through a view link, the server refuses all three (403).
     if ( !me.viewing ) loading.push( Keys.init( me ) );
-    if ( !me.viewing ) loading.push( Portal.init( me ) );
     if ( !me.viewing ) loading.push( Sessions.init() );
     loading.push( ViewLinks.init( me ) );
     About.init( me );
-    loading.push( Instances.init( me ) );
     loading.push( Closet.init( me ) );
-    // The owner's control session holds no instance's data: no MCP,
-    // no accounts but the owner's (spec INST-8).
-    const inControl = me.scope === "c";
-    if ( !inControl ) {
-      Mcp.init( me );
-    }
+    Mcp.init( me );
 
-    if ( this.isAdmin( me ) && !inControl ) {
+    if ( this.isAdmin( me ) ) {
       Dom.show( Dom.get( "admin-panel" ) , true );
       LoginLinks.fill( Dom.get( "new-uses" ) , Dom.get( "new-expires" ) );
       Dom.onSubmit( Dom.get( "create-user-form" ) , this.onCreateUser.bind( this ) );
@@ -384,14 +363,13 @@ const App = {
       Pager.search( "users-table" , "users-search" , () => this.refreshUsers() );
       Dom.get( "user-sessions-close" ).addEventListener( "click" , () => Sessions.closeFor() );
       Dom.get( "user-view-links-close" ).addEventListener( "click" , () => ViewLinks.closeFor() );
-      Mirrors.init();
       Pager.sortable( "users-table" , () => this.refreshUsers() );
       loading.push( this.refreshUsers() );
       loading.push( Invites.init( me ) );
     }
     if ( this.isAdmin( me ) ) {
-      // Only the owner gets the Jobs, Webhooks and Settings screens, and the
-      // owner and instance admins the Logs; each init checks.
+      // Only the owner gets the Jobs, Webhooks, Settings and Logs screens;
+      // each init checks.
       loading.push( Logs.init( me ) );
       loading.push( Jobs.init( me ) );
       loading.push( Webhooks.init( me ) );
@@ -480,7 +458,7 @@ const App = {
     Qr.hide( Dom.get( "my-link-qr" ) );
     Dom.show( Dom.get( "my-link-box" ) , true );
     await this.refreshMyLiveLink();
-    if ( this.inInstanceAdmin() ) await this.refreshUsers();
+    if ( this.showsAdmin() ) await this.refreshUsers();
   },
 
   // The link this account could still sign in with, above the button.
@@ -502,7 +480,7 @@ const App = {
       await Api.cancelMyLoginLink();
       this.showMyLiveLink( null );
       Dom.show( Dom.get( "my-link-box" ) , false );
-      if ( this.inInstanceAdmin() ) await this.refreshUsers();
+      if ( this.showsAdmin() ) await this.refreshUsers();
       Dom.toast( I18n.get( "login_links.my_cancelled_toast" ) , "ok" );
     } catch ( error ) {
       this.showError( error.message );
@@ -699,7 +677,7 @@ const App = {
         children: App.rolesOffered().map( ( role ) => Dom.el( "option" , { attrs: { value: role } , text: roleLabel( role ) } ) ),
         on: { change: async function ( event ) {
           const picked = event.target.value;
-          const confirmKey = picked === "instance_admin" ? "admin.make_instance_admin_confirm" : picked === "admin" ? "admin.make_admin_confirm" : App.isAdminRole( user.role ) ? "admin.make_user_confirm" : picked === "viewer" ? "admin.make_viewer_confirm" : "";
+          const confirmKey = picked === "admin" ? "admin.make_admin_confirm" : App.isAdminRole( user.role ) ? "admin.make_user_confirm" : picked === "viewer" ? "admin.make_viewer_confirm" : "";
           if ( confirmKey !== "" && !( await Dom.confirm( I18n.get( confirmKey ).replace( "{name}" , () => user.display_name ) ) ) ) {
             event.target.value = user.role;
             return;
@@ -777,35 +755,23 @@ const App = {
         on: { click: () => Sessions.showFor( user ) },
       } );
 
-      // View links and mirrors for this account, as cards under the table.
-      // Only a person's account has either: an owner seat and a service
-      // account have no view links, and mirrors leave out the owner too.
-      const person = user.kind === "person";
-      const seesLinks = person && ( user.id === App.currentUser.id || App.mayManage( user ) );
+      // View links for this account, as a card under the table.
+      const seesLinks = user.id === App.currentUser.id || App.mayManage( user );
       const viewLinksButton = !seesLinks ? null : Dom.el( "button" , {
         class: "btn btn-sm btn-outline-secondary",
         text: I18n.get( "admin.view_links_button" ),
         on: { click: () => ViewLinks.showFor( user ) },
       } );
-      const mirrorsButton = !( person && !user.owner && App.mayManage( user ) ) ? null : Dom.el( "button" , {
-        class: "btn btn-sm btn-outline-secondary",
-        text: I18n.get( "admin.mirrors_button" ),
-        on: { click: () => Mirrors.showFor( user ) },
-      } );
 
       // Built with createElement + textContent, never an HTML string: a
       // display name is user-controlled input.
-      // The username is what they sign in with, so it is under the name, not
-      // instead of it. An account with no password has none.
-      const username = user.username ? Dom.el( "div" , { class: "small text-body-secondary" , text: user.username } ) : null;
       const status = [ Dom.badge( I18n.get( statusKey ) , statusTone ) ];
       if ( user.two_factor ) status.push( Dom.el( "span" , { class: "ms-1" , children: [ Dom.badge( I18n.get( "admin.two_factor_badge" ) , "secondary" ) ] } ) );
-      if ( user.kind === "service" ) status.push( Dom.el( "span" , { class: "ms-1" , children: [ Dom.badge( I18n.get( "admin.service_badge" ) , "info" ) ] } ) );
       if ( user.expires_at && !user.expired ) status.push( Dom.el( "div" , { class: "small text-body-secondary" , text: I18n.get( "admin.expires_note" ).replace( "{date}" , () => new Date( user.expires_at ).toLocaleString() ) } ) );
       if ( user.login_link ) status.push( Dom.el( "div" , { class: "small text-body-secondary" , text: LoginLinks.live( user.login_link , "live" ) } ) );
 
       body.appendChild( Dom.el( "tr" , { children: [
-        Dom.el( "td" , { children: [ nameCell , username ].filter( Boolean ) } ),
+        Dom.el( "td" , { children: [ nameCell ] } ),
         Dom.el( "td" , { children: [ roleCell ] } ),
         Dom.el( "td" , { children: status } ),
         Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( user.created_at ) ] } ),
@@ -815,7 +781,6 @@ const App = {
             cancelLinkButton,
             sessionsButton,
             viewLinksButton,
-            mirrorsButton,
             resetButton,
             revokeButton,
             toggleButton,

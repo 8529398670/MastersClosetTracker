@@ -15,7 +15,7 @@ import (
 	client "github.com/8529398670/E2EEDB/client"
 
 	config "github.com/8529398670/MastersClosetTracker/server/config"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
+	db "github.com/8529398670/MastersClosetTracker/server/db"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
 
@@ -249,9 +249,8 @@ const (
 
 // RunRemote makes a backup and sends it, if one is due, then deletes the old
 // copies there. Nothing there is deleted before a new one has arrived.
-func RunRemote( manager *instances.Manager , cfg *config.Config ) ( state RemoteState , made Result , removed int , err error ) {
+func RunRemote( store *db.Store , cfg *config.Config ) ( state RemoteState , made Result , removed int , err error ) {
 	if state = RemoteOff; cfg.Backups.RemoteURL == "" { return }
-	store := manager.Control()
 	record , err := models.GetRemoteBackup( store )
 	if err != nil { return }
 	if state = RemoteNoKey; record == nil { return }
@@ -273,7 +272,7 @@ func RunRemote( manager *instances.Manager , cfg *config.Config ) ( state Remote
 	folder , err := os.MkdirTemp( cfg.Backups.Dir , remoteFolderPattern )
 	if err != nil { return }
 	defer os.RemoveAll( folder )
-	if made , err = Create( manager , cfg , Options{ Out: folder , IncludeKey: true , Auto: true } ); err != nil { return }
+	if made , err = Create( store , cfg , Options{ Out: folder , IncludeKey: true , Auto: true } ); err != nil { return }
 
 	ctx , cancel := context.WithTimeout( context.Background() , remoteTimeout )
 	defer cancel()

@@ -37,9 +37,8 @@ const Logs = {
   days: new Map(),
 
   async init( me ) {
-    // The owner reads the log of where they are; an instance admin their
-    // instance's own (spec INST-29). Deleting from it is the owner's.
-    const reader = me.is_owner || ( me.account_role === "instance_admin" && me.scope !== "c" );
+    // Only the owner reads the log.
+    const reader = me.is_owner;
     if ( !reader || !me.logs_enabled ) return;
     this.owner = me.is_owner;
     Dom.show( Dom.get( "logs-panel" ) , true );
@@ -315,11 +314,7 @@ const Logs = {
   },
 
   renderSettings( listing ) {
-    // An instance admin has no settings to see: they are config.yaml's.
-    if ( !listing.settings ) {
-      Dom.text( Dom.get( "logs-settings" ) , I18n.get( "logs.used_line" ).replace( "{used}" , this.size( listing.total_bytes ) ) );
-      return;
-    }
+    if ( !listing.settings ) return;
     const settings = listing.settings;
     let line = I18n.get( "logs.settings_line" )
       .replace( "{days}" , String( settings.retention_days ) )

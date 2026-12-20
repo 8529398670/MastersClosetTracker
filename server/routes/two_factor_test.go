@@ -47,19 +47,6 @@ func TestLoginLinkAsksForTheCode( t *testing.T ) {
 	if fresh.signedIn( t ) == false { t.Errorf( "not signed in" ) }
 }
 
-func TestPasswordAsksForTheCode( t *testing.T ) {
-	fixture := newAuthFixture( t )
-	alice := fixture.signIn( t , fixture.alice.ID )
-	alice.setPassword( t , "alice" , "correct horse" , "" )
-	secret , _ := alice.enrol( t )
-	fresh := fixture.browser()
-	_ , reply := fresh.login( t , "alice" , "correct horse" )
-	if reply[ "two_factor" ] != true { t.Fatalf( "%v" , reply ) }
-	if fresh.signedIn( t ) { t.Errorf( "signed in before the code" ) }
-	fresh.post( t , "/api/login/two-factor" , fiber.Map{ "challenge": reply[ "challenge" ] , "code": codeFor( t , secret , 1 ) } )
-	if fresh.signedIn( t ) == false { t.Errorf( "not signed in" ) }
-}
-
 func TestCodesAndChallengesWorkOnce( t *testing.T ) {
 	fixture := newAuthFixture( t )
 	secret , recovery := fixture.signIn( t , fixture.alice.ID ).enrol( t )
@@ -138,18 +125,6 @@ func TestTurningTwoFactorOffNeedsACode( t *testing.T ) {
 		t.Errorf( "right code: %d" , status )
 	}
 	fixture.signIn( t , fixture.alice.ID )
-}
-
-func TestChangingAPasswordNeedsACode( t *testing.T ) {
-	fixture := newAuthFixture( t )
-	alice := fixture.signIn( t , fixture.alice.ID )
-	secret , _ := alice.enrol( t )
-	if _ , reply := alice.setPassword( t , "alice" , "correct horse" , "" ); reply[ "error" ] != "two_factor_wrong" {
-		t.Errorf( "%v" , reply )
-	}
-	if status , _ := alice.setPassword( t , "alice" , "correct horse" , codeFor( t , secret , 1 ) ); status != 200 {
-		t.Errorf( "with a code: %d" , status )
-	}
 }
 
 func TestTwoFactorToggleStopsAskingAndRestores( t *testing.T ) {

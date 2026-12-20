@@ -159,7 +159,7 @@ func ( handlers *Handlers ) setThemeDefaults( c fiber.Ctx , in *setThemeDefaults
 }
 
 // setUserTheme puts one theme on someone else's account and makes it their
-// pick: ProjectPortal's shared theme (portal contract capability user_theme).
+// pick.
 // The list rules live in models.SetUserThemeAs, the ladder in mayActOnTx.
 //
 // @route("POST /api/admin/users/{user_id}/theme", summary="Give an account a theme",

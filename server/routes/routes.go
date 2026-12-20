@@ -20,7 +20,6 @@ import (
 	changes "github.com/8529398670/MastersClosetTracker/server/changes"
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	livereload "github.com/8529398670/MastersClosetTracker/server/livereload"
 	errorpage "github.com/8529398670/MastersClosetTracker/server/errorpage"
 	jobs "github.com/8529398670/MastersClosetTracker/server/jobs"
@@ -40,26 +39,19 @@ import (
 // rather than reaching for package-level globals is what makes the handlers
 // testable and keeps the wiring visible in main.go.
 type Handlers struct {
-	// Instances is control.db and every instance's database. A handler
-	// never reaches for one itself: it reads the one its request is bound
-	// to, handlers.store( c ) (spec INST-7). Only the owner's Instances
-	// screen works on the registry.
-	Instances *instances.Manager
+	// Store is the app's database.
+	Store *db.Store
 	// Settings is the running configuration: read it through cfg(), once per
 	// request, since config.yaml can change while the server runs.
 	Settings *config.Holder
 	Guard    *security.Guard
 	Language *language.Language
 	Static   *static.Server
-	Pins     *models.AttemptGuard[ models.ScopedID ]
+	Pins     *models.AttemptGuard[ uint64 ]
 	// Codes counts wrong two-factor codes per account, wherever they are
 	// typed. Six digits with a window of three steps would otherwise fall to
 	// a patient guesser.
-	Codes *models.AttemptGuard[ models.ScopedID ]
-	// Per name typed, not per account, so a lockout does not say which names
-	// are real; and per address, across names.
-	PasswordNames     *models.AttemptGuard[ string ]
-	PasswordAddresses *models.AttemptGuard[ string ]
+	Codes *models.AttemptGuard[ uint64 ]
 	// Version is reported to MCP clients as serverInfo.version, and to the
 	// page on every API reply (X-App-Version) so it can notice an upgrade.
 	Version string
@@ -85,9 +77,9 @@ type Handlers struct {
 	Webhooks *webhooks.Dispatcher
 	// Metrics counts requests for /metrics, set by main.go.
 	Metrics *metrics.Recorder
-	// LogStreams is who has the Logs screen open with Live on, one hub per
-	// scope, set by main.go.
-	LogStreams *stream.Hubs
+	// LogStreams is who has the Logs screen open with Live on, set by
+	// main.go.
+	LogStreams *stream.Hub
 	// ErrorPages is what a browser gets while the app is in maintenance mode,
 	// set by main.go. Nil is fine: everyone gets the JSON answer.
 	ErrorPages *errorpage.Pages
@@ -106,17 +98,15 @@ type Handlers struct {
 	readiness     readiness
 }
 
-func New( manager *instances.Manager , settings *config.Holder , guard *security.Guard , lang *language.Language , static_server *static.Server , version string ) ( handlers *Handlers ) {
+func New( store *db.Store , settings *config.Holder , guard *security.Guard , lang *language.Language , static_server *static.Server , version string ) ( handlers *Handlers ) {
 	handlers = &Handlers{
-		Instances: manager,
+		Store:    store,
 		Settings: settings,
 		Guard:    guard,
 		Language: lang,
 		Static:   static_server,
-		Pins:     models.NewAttemptGuard[ models.ScopedID ]( models.AttemptMaxFailures ),
-		Codes:    models.NewAttemptGuard[ models.ScopedID ]( models.AttemptMaxFailures ),
-		PasswordNames:     models.NewAttemptGuard[ string ]( models.AttemptMaxFailures ),
-		PasswordAddresses: models.NewAttemptGuard[ string ]( passwordAddressMaxFailures ),
+		Pins:     models.NewAttemptGuard[ uint64 ]( models.AttemptMaxFailures ),
+		Codes:    models.NewAttemptGuard[ uint64 ]( models.AttemptMaxFailures ),
 		Version:  version,
 	}
 	return
@@ -133,9 +123,9 @@ func New( manager *instances.Manager , settings *config.Holder , guard *security
 //     role=Admin is the admins, and role=Owner the owner from a browser
 //     session; everyone else gets the 404 an unknown route gets.
 //   - access=SessionOnly turns an API key away. It guards what a key must
-//     not reach: minting and managing API keys, your own password, PIN and
-//     two-factor, other people's files. A key that could do those could
-//     turn itself into a session or carry off every account's files.
+//     not reach: minting and managing API keys, your own PIN and
+//     two-factor. A key that could do those could turn itself into a
+//     session.
 //   - An admin-scoped key may manage accounts and hand out login and invite
 //     links. Every link records the key that made it, and revoking or
 //     deleting that key voids the links it made that can still be used
@@ -174,7 +164,6 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 	// a page; the link is spent by the POST that page sends when the person
 	// confirms. See auth.go and join.go.
 	app.Get( "/login/*" , handlers.ShowLoginPage )
-	app.Get( "/i/:scope" , handlers.ShowInstanceSignIn )
 	app.Get( "/view/*" , handlers.ShowViewPage )
 	app.Get( "/join/*" , handlers.ShowJoinPage )
 	// The readable API and MCP references, for an app with no app.repo to
@@ -229,7 +218,6 @@ func ( handlers *Handlers ) Register( app *fiber.App ) {
 func ( handlers *Handlers ) featureGuards() ( guards map[string]fiber.Handler ) {
 	guards = map[string]fiber.Handler{
 		"invite_links": handlers.RequireInviteLinks,
-		"passwords":    handlers.RequirePasswords,
 		"two_factor":   handlers.RequireTwoFactor,
 		"closet":       handlers.RequireCloset,
 		"webhooks":     handlers.RequireWebhooks,
@@ -323,8 +311,7 @@ func jsonObjects[ T any ]( rows []T ) ( objects []map[string]any , err error ) {
 	return
 }
 
-// store is the one database this request may read: its own instance's, or
-// control.db on the owner's own screens (security.StoreFrom).
+// store is the one database, app.db (security.StoreFrom).
 func ( handlers *Handlers ) store( c fiber.Ctx ) ( store *db.Store ) {
 	store = security.StoreFrom( c )
 	return

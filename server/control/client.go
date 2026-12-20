@@ -13,7 +13,6 @@ import (
 
 	backup "github.com/8529398670/MastersClosetTracker/server/backup"
 	config "github.com/8529398670/MastersClosetTracker/server/config"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
 
@@ -36,16 +35,13 @@ type Client struct {
 	// call that takes as long as the data is big.
 	long *http.Client
 	path string
-	// Scope is sent as X-Instance on every request when set: an instance
-	// id, or "c" for the owner's own account.
-	Scope string
 }
 
 // Dial connects to the control socket, returning ErrNoServer if no server
 // holds it. It performs a real request rather than only opening the socket,
 // so a socket file left behind by a killed process is reported as absent
 // instead of appearing live and then hanging on first use.
-func Dial( cfg *config.Config , scope string ) ( client *Client , err error ) {
+func Dial( cfg *config.Config ) ( client *Client , err error ) {
 	if cfg.ControlSocketEnabled == false {
 		err = ErrNoServer
 		return
@@ -59,8 +55,7 @@ func Dial( cfg *config.Config , scope string ) ( client *Client , err error ) {
 		return
 	}
 	candidate := &Client{
-		path:  socket_path,
-		Scope: scope,
+		path: socket_path,
 		http: &http.Client{
 			Timeout: 10 * time.Second,
 			Transport: &http.Transport{
@@ -129,9 +124,6 @@ func ( client *Client ) send( caller *http.Client , method string , path string 
 	if body != nil {
 		request.Header.Set( "Content-Type" , "application/json" )
 	}
-	if client.Scope != "" {
-		request.Header.Set( ScopeHeader , client.Scope )
-	}
 
 	response , err := caller.Do( request )
 	if err != nil { return }
@@ -163,23 +155,8 @@ func ( client *Client ) Backup( options backup.Options ) ( result backup.Result 
 	return
 }
 
-// RestoreInstance asks the server to put one instance's export back, and
-// waits for it.
-func ( client *Client ) RestoreInstance( options backup.InstanceRestoreOptions ) ( result backup.InstanceRestoreResult , err error ) {
-	request := RestoreInstanceRequest{ From: options.From , IID: options.IID , KeyFile: options.KeyFile }
-	err = client.send( client.long , http.MethodPost , "/v1/instances/restore" , request , &result )
-	return
-}
-
 func ( client *Client ) Health() ( health HealthResponse , err error ) {
 	err = client.do( http.MethodGet , "/v1/health" , nil , &health )
-	return
-}
-
-// ListInstances is `manage list-instances` over the socket.
-func ( client *Client ) ListInstances() ( list []instances.Instance , err error ) {
-	list = []instances.Instance{}
-	err = client.do( http.MethodGet , "/v1/instances" , nil , &list )
 	return
 }
 
@@ -232,12 +209,6 @@ func ( client *Client ) ListAPIKeys( user_id uint64 ) ( keys []APIKeyResponse , 
 func ( client *Client ) CreateAPIKey( user_id uint64 , name string , role string , expires_in_days *int ) ( key APIKeyResponse , err error ) {
 	err = client.do( http.MethodPost , "/v1/api-keys" ,
 		CreateAPIKeyRequest{ UserID: user_id , Name: name , Role: role , ExpiresInDays: expires_in_days } , &key )
-	return
-}
-
-// PortalConnect is `manage portal-connect` over the socket.
-func ( client *Client ) PortalConnect( name string , days int ) ( key APIKeyResponse , err error ) {
-	err = client.do( http.MethodPost , "/v1/portal-connect" , PortalConnectRequest{ Name: name , Days: days } , &key )
 	return
 }
 

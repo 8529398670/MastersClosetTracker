@@ -27,23 +27,13 @@ type meReply struct {
 	Authenticated      bool                  `json:"authenticated"`
 	ID                 uint64                `json:"id"`
 	DisplayName        string                `json:"display_name"`
-	Role               string                `json:"role" jsonschema:"enum=instance_admin,enum=admin,enum=user,enum=viewer" jsonschema_description:"The effective role: never higher than an API key's own. A viewer may read, and change nothing."`
-	AccountRole        string                `json:"account_role" jsonschema:"enum=instance_admin,enum=admin,enum=user,enum=viewer"`
-	Scope              string                `json:"scope" jsonschema_description:"c for the owner's control session, else the id of the instance this credential belongs to."`
-	Instance           *meInstance           `json:"instance,omitempty" jsonschema_description:"The instance this credential belongs to. Absent in control."`
-	Contract           int                   `json:"contract" jsonschema_description:"Which version of the portal contract this app speaks: the Portal contract section of the webserver skills' SKILL.md."`
-	Capabilities       []string              `json:"capabilities" jsonschema_description:"The optional parts of that contract this app has on now: viewer_role, account_expiry, key_minting, invite_links, key_sign_in, service_accounts, key_grants, error_codes, key_rotation, admin_sessions, owner_sign_in, user_theme, instances, instance_admin_sign_in, user_data_copy, view_links, user_data_mirror, account_transfer, account_move."`
+	Role               string                `json:"role" jsonschema:"enum=admin,enum=user,enum=viewer" jsonschema_description:"The effective role: never higher than an API key's own. A viewer may read, and change nothing."`
+	AccountRole        string                `json:"account_role" jsonschema:"enum=admin,enum=user,enum=viewer"`
 	MayMintKeys        bool                  `json:"may_mint_keys,omitempty" jsonschema_description:"API keys only: whether this key may make keys for other accounts." jsonschema_extras:"x-feature=api_keys"`
 	IsOwner            bool                  `json:"is_owner"`
-	Owner              bool                  `json:"owner" jsonschema_description:"Whether this is the owner's account: the same as is_owner, under portal contract v3's name."`
-	Kind               string                `json:"kind" jsonschema:"enum=person,enum=service,enum=owner" jsonschema_description:"person, or service for an account that only has API keys and is never signed into (ProjectPortal's own)."`
 	Maintenance        string                `json:"maintenance" jsonschema:"enum=none,enum=read_only,enum=full" jsonschema_extras:"x-feature=maintenance"`
 	HasPIN             bool                  `json:"has_pin" jsonschema_extras:"x-feature=invite_links"`
-	Username           string                `json:"username" jsonschema_extras:"x-feature=passwords"`
-	HasPassword        bool                  `json:"has_password" jsonschema_extras:"x-feature=passwords"`
-	PasswordBlocked    bool                  `json:"password_blocked" jsonschema_extras:"x-feature=passwords"`
 	TwoFactor          bool                  `json:"two_factor" jsonschema_extras:"x-feature=two_factor"`
-	PasswordsEnabled   bool                  `json:"passwords_enabled" jsonschema_extras:"x-feature=passwords"`
 	TwoFactorEnabled   bool                  `json:"two_factor_enabled" jsonschema_extras:"x-feature=two_factor"`
 	Auth               string                `json:"auth"`
 	APIKeysEnabled     bool                  `json:"api_keys_enabled" jsonschema_extras:"x-feature=api_keys"`
@@ -78,12 +68,6 @@ type meReply struct {
 }
 
 func ( meReply ) APIName() ( name string ) { name = "Me"; return }
-
-// meInstance is the instance a credential belongs to.
-type meInstance struct {
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty" jsonschema_description:"The owner's name for it: for the owner only."`
-}
 
 // meKey is what /api/me says about the calling key, so an outside tool knows
 // before it clicks whether the key can make keys, and when it stops working.
@@ -136,11 +120,7 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 		DisplayName:        user.DisplayName,
 		Role:               actor.Role,
 		AccountRole:        user.Role,
-		Contract:           portalContract,
-		Capabilities:       handlers.capabilities(),
 		IsOwner:            user.ID == owner_id,
-		Owner:              user.ID == owner_id,
-		Kind:               user.KindOrPerson(),
 		LoginLink:          login_link,
 		Maintenance:        cfg.MaintenanceMode(),
 		Version:            handlers.Version,
@@ -160,11 +140,7 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 		ThemesBuiltIns:     themes_builtins,
 		ThemeID:            user.ThemeID,
 		HasPIN:             user.HasPin(),
-		Username:           user.Username,
-		HasPassword:        user.HasPassword(),
-		PasswordBlocked:    user.PasswordBlocked,
 		TwoFactor:          user.TwoFactorOn(),
-		PasswordsEnabled:   cfg.PasswordsEnabled,
 		TwoFactorEnabled:   cfg.TwoFactorEnabled,
 		Auth:               actor.Method(),
 		APIKeysEnabled:     cfg.APIKeysEnabled,
@@ -175,7 +151,6 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 		// Whether track.js sends anything, and whether it sends clicks.
 		LogsEnabled:        handlers.Logs.Enabled(),
 		LogsUIClicks:       handlers.Logs.Enabled() && cfg.Logs.UIClicks,
-		Scope:              security.ScopeFrom( c ),
 	}
 	// A view shows what the person sees, not how they sign in.
 	if actor.Viewing() {
@@ -185,12 +160,6 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 			reply.Viewing.ShowBanner = true
 			reply.Viewing.Label = link.Label
 		}
-	}
-	// The instance's name is the owner's label for it: only the owner sees
-	// it (spec INST-31).
-	if instance , ok := handlers.Guard.Instance( c ); ok {
-		reply.Instance = &meInstance{ ID: instance.IID }
-		if user.ID == owner_id { reply.Instance.Name = instance.Name }
 	}
 	// Only a session has a CSRF token. A key-authenticated request has no
 	// ambient credential to protect, so there is nothing to hand back -- see
@@ -205,42 +174,6 @@ func ( handlers *Handlers ) getMe( c fiber.Ctx , in *apidoc.None ) ( reply *meRe
 		reply.Key = meKey{ ID: actor.APIKey.ID , Name: actor.APIKey.Name , Role: actor.APIKey.Role , MayMintKeys: actor.APIKey.MayMintKeys , MaySignIn: actor.APIKey.MaySignIn }
 		if actor.APIKey.ExpiresAt != nil { reply.Key.ExpiresAt = actor.APIKey.ExpiresAt.UTC() }
 	}
-	return
-}
-
-// portalContract is the version of ProjectPortal's contract this app
-// speaks: what it may call from outside, field for field (the "Portal
-// contract" section of the go-webserver skill's SKILL.md, which ProjectPortal's
-// CROSS_PROJECT.md points at). The webserver-upgrade skill's status reads it.
-const portalContract = 4
-
-// capabilities are the optional parts of that contract this app has on right
-// now. The portal turns each one on only when it is listed here.
-func ( handlers *Handlers ) capabilities() ( result []string ) {
-	// One line per capability, in the contract's order, so an app that left
-	// one of them out drops its line and nothing else.
-	result = []string{}
-	keys := false
-	keys = handlers.cfg().APIKeysEnabled
-	result = append( result , "viewer_role" )
-	result = append( result , "account_expiry" )
-	if keys { result = append( result , "key_minting" ) }
-	if handlers.inviteLinksOn() { result = append( result , "invite_links" ) }
-	if keys { result = append( result , "key_sign_in" ) }
-	if keys && handlers.cfg().PortalEnabled { result = append( result , "service_accounts" ) }
-	if keys { result = append( result , "key_grants" ) }
-	result = append( result , "error_codes" )
-	if keys { result = append( result , "key_rotation" ) }
-	result = append( result , "admin_sessions" )
-	if handlers.cfg().PortalOn() { result = append( result , "owner_sign_in" ) }
-	result = append( result , "user_theme" )
-	result = append( result , "instances" )
-	if handlers.cfg().PortalOn() { result = append( result , "instance_admin_sign_in" ) }
-	result = append( result , "user_data_copy" )
-	result = append( result , "view_links" )
-	result = append( result , "user_data_mirror" )
-	result = append( result , "account_transfer" )
-	result = append( result , "account_move" )
 	return
 }
 
@@ -363,7 +296,9 @@ func ( handlers *Handlers ) createMyLoginLink( c fiber.Ctx , in *models.LoginLin
 		options.MaxUses , options.Unlimited = 1 , false
 		if options.TTL <= 0 || options.TTL > models.KeyLoginLinkTTL { options.TTL = models.KeyLoginLinkTTL }
 	}
-	credential , info , err := models.IssueLoginLink( handlers.store( c ) , actor.User.ID , options )
+	store , self := handlers.store( c ) , security.UserFrom( c )
+	if err != nil { return }
+	credential , info , err := models.IssueLoginLink( store , self.ID , options )
 	if err != nil { return }
 	handlers.audit( c , logs.KindAuth , "own login link created" , fiber.Map{ "max_uses": info.MaxUses , "expires_at": info.ExpiresAt } )
 	made := newLoginLinkReply( credential , info )
@@ -380,8 +315,9 @@ func ( handlers *Handlers ) createMyLoginLink( c fiber.Ctx , in *models.LoginLin
 //     mcp="cancel_my_login_link", destructive=True,
 // )
 func ( handlers *Handlers ) cancelMyLoginLink( c fiber.Ctx , in *apidoc.None ) ( reply *cancelLoginLinkReply , err error ) {
-	user_id := security.UserFrom( c ).ID
-	removed , err := models.CancelLoginLink( handlers.store( c ) , user_id , user_id )
+	store , self := handlers.store( c ) , security.UserFrom( c )
+	if err != nil { return }
+	removed , err := models.CancelLoginLink( store , self.ID , self.ID )
 	if err != nil { return }
 	handlers.audit( c , logs.KindAuth , "own login link cancelled" , fiber.Map{ "removed": removed } )
 	reply = &cancelLoginLinkReply{ Ok: true , Removed: removed }
@@ -431,3 +367,4 @@ func ( handlers *Handlers ) mcpURL() ( result string ) {
 	}
 	return
 }
+

@@ -2,11 +2,11 @@
 // screen stays up to date with what other people (and background jobs) do,
 // without polling.
 //
-// It sends a nudge, never the data: Tell( scope , "jobs" ) puts the one word
+// It sends a nudge, never the data: Tell( "jobs" ) puts the one word
 // "jobs" on the wire, and every page watching jobs reads its list again through
 // the route it always uses. That keeps access checks, paging and decryption in
 // one place, makes a missed nudge cost nothing, and means a nudge can go to
-// everyone in a scope: it says no more than "look again".
+// everyone: it says no more than "look again".
 //
 // One stream per browser tab carries every topic that tab watches
 // (GET /api/changes?topics=jobs,files), so a page costs one connection however
@@ -31,7 +31,7 @@ const Event = "change"
 const MaxTopics = 32
 
 // A topic is a fixed word chosen in code, like "jobs" or "files". Never an id
-// or a name: it goes to everyone in the scope who asks for it.
+// or a name: it goes to everyone who asks for it.
 var topicPattern = regexp.MustCompile( `^[a-z][a-z0-9_]{0,39}$` )
 
 // Valid is whether topic can be told and watched.
@@ -56,51 +56,38 @@ func Parse( list string ) ( topics []string , ok bool ) {
 	return
 }
 
-// Notifier is one stream hub per scope. What a page hears never crosses
-// instances: a page joins its own scope's hub, and a change is told in the
-// scope it happened in. A hub lives in this process, so it reaches nobody
-// connected to another one.
+// Notifier is one stream hub. A hub lives in this process, so it reaches
+// nobody connected to another one.
 type Notifier struct {
-	hubs *stream.Hubs
+	hub *stream.Hub
 }
 
-// New makes a notifier for at most limit open pages per scope.
+// New makes a notifier for at most limit open pages.
 func New( limit int ) ( notifier *Notifier ) {
-	notifier = &Notifier{ hubs: stream.NewHubs( limit ) }
+	notifier = &Notifier{ hub: stream.NewHub( limit ) }
 	return
 }
 
-// Tell nudges every page in scope that watches topic. It never blocks, and a
-// nil Notifier (a test, a tool) tells nobody.
-func ( notifier *Notifier ) Tell( scope string , topic string ) {
+// Tell nudges every page that watches topic. It never blocks, and a nil
+// Notifier (a test, a tool) tells nobody. The route behind the topic still
+// decides who may read it.
+func ( notifier *Notifier ) Tell( topic string ) {
 	if notifier == nil { return }
 	if Valid( topic ) == false {
 		log.Printf( "[changes] not a topic: %q" , topic )
 		return
 	}
-	notifier.hubs.Publish( scope , Event , topic )
+	notifier.hub.Publish( Event , topic )
 }
 
-// TellEveryone nudges every page in every scope that watches topic: for what
-// belongs to the whole server, like its background jobs. The route behind the
-// topic still decides who may read it.
-func ( notifier *Notifier ) TellEveryone( topic string ) {
-	if notifier == nil { return }
-	if Valid( topic ) == false {
-		log.Printf( "[changes] not a topic: %q" , topic )
-		return
-	}
-	notifier.hubs.PublishAll( Event , topic )
-}
-
-// Serve turns this request into scope's stream of the given topics. still is
+// Serve turns this request into a stream of the given topics. still is
 // stream.Serve's: asked on every heartbeat, after the request has ended, so it
 // must not touch c.
-func ( notifier *Notifier ) Serve( c fiber.Ctx , scope string , topics []string , still func() bool ) ( err error ) {
+func ( notifier *Notifier ) Serve( c fiber.Ctx , topics []string , still func() bool ) ( err error ) {
 	wanted := map[string]bool{}
 	for _ , topic := range topics { wanted[ topic ] = true }
 	accept := func( event string , data string ) bool { return event != Event || wanted[ data ] }
-	err = stream.ServeOnly( c , notifier.hubs.For( scope ) , accept , still )
+	err = stream.ServeOnly( c , notifier.hub , accept , still )
 	return
 }
 
@@ -108,5 +95,5 @@ func ( notifier *Notifier ) Serve( c fiber.Ctx , scope string , topics []string 
 // because a stream never finishes by itself.
 func ( notifier *Notifier ) Close() {
 	if notifier == nil { return }
-	notifier.hubs.Close()
+	notifier.hub.Close()
 }

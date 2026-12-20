@@ -160,15 +160,6 @@ const Api = {
   revokeUserViewLink( userId , linkId ) {
     return this.post( "/api/admin/users/" + userId + "/view-links/" + encodeURIComponent( linkId ) + "/revoke" );
   },
-  // Mirrors (admin only): one account's data kept copied into another's.
-  mirrors( userId )            { return this.request( "/api/admin/mirrors" + this.query( { user_id: userId } ) ); },
-  createMirror( fromUserId , toUserId , twoWay , onNameClash ) {
-    return this.post( "/api/admin/mirrors" , { from_user_id: fromUserId , to_user_id: toUserId , two_way: twoWay , on_name_clash: onNameClash } );
-  },
-  syncMirror( mirrorId )       { return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/sync" ); },
-  deleteMirror( mirrorId , removeCopies ) {
-    return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/delete" , { remove_copies: removeCopies } );
-  },
   listTeam( offset )           { return this.request( "/api/team" + this.query( { offset: offset } ) ); },
   // params is what Pager.params answers: the table's sort and search, or nothing.
   listUsers( offset , params ) { return this.request( "/api/admin/users" + this.query( { offset: offset , ...params } ) ); },
@@ -221,7 +212,7 @@ const Api = {
     return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/sign-in" , { may_sign_in: on } );
   },
   // Whether one of the owner's own admin keys may mint keys for other
-  // accounts (an outside admin tool such as ProjectPortal). Owner only.
+  // accounts (an outside admin tool). Owner only.
   setKeyMintKeys( keyId , on ) {
     return this.post( "/api/keys/" + encodeURIComponent( keyId ) + "/mint-keys" , { may_mint_keys: on } );
   },
@@ -242,42 +233,8 @@ const Api = {
   deleteAnyKey( keyId )        { return this.post( "/api/admin/keys/" + encodeURIComponent( keyId ) + "/delete" ); },
   restoreAnyKey( keyId )       { return this.post( "/api/admin/keys/" + encodeURIComponent( keyId ) + "/restore" ); },
 
-  // The owner's Instances screen (spec 14-instances.md): the control
-  // session's alone, a 404 to anyone else.
-  instances()                  { return this.request( "/api/owner/instances" ); },
-  ownerStorage()               { return this.request( "/api/owner/storage" ); },
-  createInstance( name , adminName ) {
-    return this.post( "/api/owner/instances" , adminName ? { name: name , admin_name: adminName } : { name: name } );
-  },
-  instancePath( iid , verb )   { return "/api/owner/instances/" + encodeURIComponent( iid ) + "/" + verb; },
-  renameInstance( iid , name ) { return this.post( this.instancePath( iid , "rename" ) , { name: name } ); },
-  setInstanceLimits( iid , limits ) { return this.post( this.instancePath( iid , "limits" ) , limits ); },
-  setInstanceOverrides( iid , overrides ) { return this.post( this.instancePath( iid , "auth-overrides" ) , overrides ); },
-  instanceAccounts( iid )      { return this.request( this.instancePath( iid , "accounts" ) ); },
-  setInstanceAdmin( iid , userId , on ) { return this.post( this.instancePath( iid , "admins" ) , { user_id: userId , on: on } ); },
-  archiveInstance( iid )       { return this.post( this.instancePath( iid , "archive" ) ); },
-  restoreInstance( iid )       { return this.post( this.instancePath( iid , "restore" ) ); },
-  enterInstance( iid )         { return this.post( this.instancePath( iid , "enter" ) ); },
-  backToControl()              { return this.post( "/api/owner/control" ); },
-  // The export is a file, not JSON: a refusal still is.
-  async exportInstance( iid , includeKey ) {
-    const response = await fetch( this.instancePath( iid , "export" ) , {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify( { include_key: includeKey , csrf_token: this.csrfToken } ),
-    } );
-    if ( !response.ok ) {
-      let payload = {};
-      try {
-        payload = await response.json();
-      } catch ( parseError ) { /* no body to read */ }
-      const error = new Error( this.failureText( payload , response ) );
-      error.status = response.status;
-      throw error;
-    }
-    return response.blob();
-  },
+  // The owner's session from before the closet opened at sign-in: into
+  // the closet with it.
 
   // The one stream a page keeps open to hear what changed (changes.js).
   changesPath( topics )        { return "/api/changes" + this.query( { topics: topics } ); },

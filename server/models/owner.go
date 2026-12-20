@@ -2,7 +2,6 @@ package models
 
 import (
 	errors "errors"
-	time "time"
 
 	db "github.com/8529398670/MastersClosetTracker/server/db"
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
@@ -45,17 +44,8 @@ var (
 	// ErrNotAdmin is the refusal for making a non-admin, or a disabled
 	// admin, the owner.
 	ErrNotAdmin = errors.New( "the owner must be an enabled admin" )
-	// ErrServiceAccount refuses a way in, or the owner's seat, to a service
-	// account (KindService): it has API keys only, and is never signed into.
-	ErrServiceAccount = errors.New( "a service account has API keys only, and is never signed into" )
 
-	// ErrOwnerSeat refuses a password, PIN, two-factor or a login link of its
-	// own to the owner seat. The owner signs in on the control side and is
-	// handed into an instance from there (spec INST-21).
-	ErrOwnerSeat error = &Refusal{ Status: 409 , Code: "owner_seat" , Message: "the owner's account in an instance has no password, PIN, two-factor or login link of its own; the owner signs in on the Instances screen" }
 
-	// ErrNoInstanceAdminHere refuses instance_admin outside an instance.
-	ErrNoInstanceAdminHere = errors.New( "instance_admin exists only inside an instance" )
 
 	// ErrDeleteSelf is the refusal for deleting your own account, which
 	// would sign you out with no record left to sign back in to.
@@ -116,80 +106,21 @@ func refuseOwnerTx( tx *db.Tx , user_id uint64 ) ( err error ) {
 // role, 2FA reset, login links, disabling, revoking, ending sessions, and
 // minting, revoking, deleting or restoring an API key for someone else -- so
 // the rule cannot be forgotten on one door and kept on the others.
-//
-// Inside an instance (spec INST-26) the owner is the seat, and an instance
-// admin sits between it and the admins:
-//
-//   - only the owner acts on an instance admin (ErrOwnerRequired), so one
-//     instance admin never acts on another;
-//   - an instance admin, or the owner, acts on an admin (ErrOwnerRequired
-//     otherwise: inside an instance "the owner" in that error's code means
-//     the seat or an instance admin).
 func mayActOnTx( tx *db.Tx , actor_id uint64 , target *User ) ( err error ) {
 	if actor_id == 0 || actor_id == target.ID { return }
 	owner_id , err := ownerIDTx( tx )
 	if err != nil { return }
-	if target.ID == owner_id || target.IsSeat() {
+	if target.ID == owner_id {
 		err = ErrOwnerProtected
 		return
 	}
 	if actor_id == owner_id { return }
-	if target.IsInstanceAdmin() {
-		err = ErrOwnerRequired
-		return
-	}
-	if target.IsAdmin() == false { return }
-	actor := &User{}
-	if get_err := tx.Get( db.BucketUsers , encryption.Uint64ToBytes( actor_id ) , actor ); get_err != nil || actor.IsInstanceAdmin() == false || actor.Disabled() {
+	if target.IsAdmin() {
 		err = ErrOwnerRequired
 	}
 	return
 }
 
-// ControlScope is control.db's scope: the owner's own database, above every
-// instance (spec INST-3).
-const ControlScope = "c"
-
-// ownerAdoptable says whether a database may take an admin as its owner by
-// itself (the first admin created). control.db may; an instance never does,
-// because its owner is the seat it was created with, and an admin adopted
-// there would hold the owner's powers in that instance.
-func ownerAdoptable( store *db.Store ) ( result bool ) {
-	result = store.Scope() == ControlScope
-	return
-}
-
-// EnsureSeat gives an instance database its owner seat, once: a KindOwner
-// admin named "Owner", marked as the owner. It answers the seat's id, new or
-// existing. A database whose owner marker names someone who is not a seat is
-// refused.
-func EnsureSeat( store *db.Store ) ( seat_id uint64 , err error ) {
-	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
-		if seat_id , tx_err = ownerIDTx( tx ); tx_err != nil { return }
-		if seat_id != 0 {
-			seat := &User{}
-			if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( seat_id ) , seat ); tx_err != nil { return }
-			if seat.IsSeat() == false { tx_err = ErrNotASeat }
-			return
-		}
-		next_id , seq_err := tx.NextSequence( db.BucketUsers )
-		if seq_err != nil {
-			tx_err = seq_err
-			return
-		}
-		seat := &User{ ID: next_id , DisplayName: "Owner" , Role: RoleAdmin , Kind: KindOwner , CreatedAt: time.Now().UTC() }
-		if tx_err = tx.Put( db.BucketUsers , encryption.Uint64ToBytes( seat.ID ) , seat ); tx_err != nil { return }
-		tx_err = setOwnerTx( tx , seat.ID )
-		seat_id = seat.ID
-		return
-	} )
-	if err != nil { seat_id = 0 }
-	return
-}
-
-// ErrNotASeat is a database whose owner is an ordinary account, where an
-// instance's owner seat was expected.
-var ErrNotASeat = errors.New( "this database's owner is not an owner seat" )
 
 // mayActOnIDTx is mayActOnTx for a caller holding only the target's id. A
 // missing account is db.ErrNotFound.
@@ -228,10 +159,6 @@ func TransferOwner( store *db.Store , user_id uint64 ) ( err error ) {
 	err = store.Write( func( tx *db.Tx ) ( tx_err error ) {
 		target := &User{}
 		if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( user_id ) , target ); tx_err != nil { return }
-		if target.IsService() {
-			tx_err = ErrServiceAccount
-			return
-		}
 		if target.IsAdmin() == false || target.Disabled() {
 			tx_err = ErrNotAdmin
 			return

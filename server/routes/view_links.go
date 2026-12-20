@@ -14,7 +14,7 @@ import (
 	security "github.com/8529398670/MastersClosetTracker/server/security"
 )
 
-// View links (portal contract capability view_links, spec AUTH-62..68): a
+// View links: a
 // link that opens one account read-only, with no sign-in. See
 // models/view_link.go.
 
@@ -82,11 +82,7 @@ func ( handlers *Handlers ) ShowViewPage( c fiber.Ctx ) ( err error ) {
 // )
 func ( handlers *Handlers ) redeemViewLink( c fiber.Ctx , in *viewRequest ) ( reply *okReply , err error ) {
 	credential := strings.Trim( strings.TrimSpace( in.Credential ) , "/" )
-	var signed *models.SignIn
-	redeem_err := models.ErrViewLinkInvalid
-	if store , bind_err := handlers.Guard.Bind( c , credential ); bind_err == nil {
-		signed , redeem_err = models.RedeemViewLink( store , credential , handlers.cfg().SessionTTL , in.Auto )
-	}
+	signed , redeem_err := models.RedeemViewLink( handlers.store( c ) , credential , handlers.cfg().SessionTTL , in.Auto )
 	if redeem_err != nil {
 		if errors.Is( redeem_err , models.ErrViewLinkNeedsConfirm ) {
 			err = refuse( fiber.StatusConflict , redeem_err.Error() )
@@ -168,7 +164,7 @@ func ( handlers *Handlers ) listUserViewLinks( c fiber.Ctx , in *userIDPath ) ( 
 //     tag="Admin", role=ADMIN, errors=(404,409),
 //     description="A link that shows the account to whoever opens it, read-only, with no sign-in: what "
 //         "the person sees, minus their sign-in settings. It lasts 7 days and any number of visits unless "
-//         "you say otherwise. The owner rule applies; an owner seat and a service account have none. The "
+//         "you say otherwise. The owner rule applies; the owner has none. The "
 //         "path is shown only now.",
 //     mcp="admin_create_view_link", call=withViewURL,
 // )

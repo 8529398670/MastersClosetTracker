@@ -143,8 +143,9 @@ which it creates on first run along with the rest of its state:
     config.yaml     every setting; the owner can change most of them from
                     the Settings screen while it runs (mode 0600)
     secret.key      the key that encrypts the database (mode 0600)
-    control.db      the control database
-    instances/      one directory per instance: its app.db, storage/ and logs/
+    app.db          the database
+    storage/        its files
+    logs/           the activity log
 
 server.app_dir in that config.yaml moves the state somewhere else. Ask a
 built binary where it is looking with:
@@ -153,7 +154,7 @@ built binary where it is looking with:
 
 Two things to pass on with any binary you hand someone:
 
-  * Back up secret.key together with the databases (control.db and instances/).
+  * Back up secret.key together with the database (app.db).
     It is the key that encrypts them, so they are unreadable without it -- and either one alone is
     useless. config.yaml holds no secret.
   * server.secure_cookies must be true anywhere real, behind an HTTPS proxy.

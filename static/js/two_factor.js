@@ -44,11 +44,7 @@ const TwoFactor = {
 
   init( me ) {
     this.me = me;
-    if ( me.two_factor_enabled && me.auth === "session" && App.isSeat( me ) ) {
-      Dom.show( Dom.get( "two-factor-seat-panel" ) , true );
-      return;
-    }
-    if ( !me.two_factor_enabled || me.auth !== "session" || App.isSeat( me ) ) return;
+    if ( !me.two_factor_enabled || me.auth !== "session" ) return;
     Dom.show( Dom.get( "two-factor-panel" ) , true );
     Dom.onPress( Dom.get( "two-factor-start-button" ) , this.onStart.bind( this ) );
     Dom.onSubmit( Dom.get( "two-factor-confirm-form" ) , this.onConfirm.bind( this ) );
@@ -91,7 +87,7 @@ const TwoFactor = {
   // server, because the app's name is in language.yaml.
   otpauthUri( secret ) {
     const issuer = I18n.get( "app.title" );
-    const account = this.me.username || this.me.display_name;
+    const account = this.me.display_name;
     const label = encodeURIComponent( issuer ) + ":" + encodeURIComponent( account );
     return "otpauth://totp/" + label + "?secret=" + secret + "&issuer=" + encodeURIComponent( issuer )
       + "&algorithm=SHA1&digits=6&period=30";

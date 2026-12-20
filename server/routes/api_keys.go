@@ -33,7 +33,7 @@ import (
 // A key may hand out login links and invite links, but revoking or deleting
 // it voids the ones still usable -- see Guard.RequireSession.
 //
-// The one exception is key minting (portal contract v2): an admin key the
+// The one exception is key minting: an admin key the
 // owner allowed to (MayMintKeys) may make, list and revoke other accounts'
 // keys through /api/admin/users/{user_id}/keys and /api/admin/keys/{key_id}/revoke.
 // Each key it makes records it, and dies with it.
@@ -161,7 +161,7 @@ type apiKeyRow struct {
 	CreatedBy     uint64    `json:"created_by,omitempty" jsonschema_description:"The admin who made this key for its owner. Absent if the owner made it."`
 	CreatedByName string    `json:"created_by_name,omitempty"`
 	MaySignIn     bool      `json:"may_sign_in" jsonschema_description:"Whether this key may make a login link for its own account."`
-	MayMintKeys   bool      `json:"may_mint_keys" jsonschema_description:"Whether this key may make keys for other accounts. Only the owner, or an instance admin on their own key, switches it on."`
+	MayMintKeys   bool      `json:"may_mint_keys" jsonschema_description:"Whether this key may make keys for other accounts. Only the owner switches it on."`
 	MintedByKey   string    `json:"minted_by_key" jsonschema_description:"The key that made this one, or empty. Revoking that key revokes this one."`
 	AgentKey      bool      `json:"agent_key" jsonschema_description:"A short-lived key another key made for itself (POST /api/keys/self/mint), usually an agent on MCP."`
 }
@@ -527,9 +527,6 @@ func ( handlers *Handlers ) setMyAPIKeySignIn( c fiber.Ctx , in *apiKeySignInReq
 	case errors.Is( set_err , models.ErrAPIKeyMinted ):
 		err = refuse( fiber.StatusBadRequest , set_err.Error() )
 		return
-	case errors.Is( set_err , models.ErrServiceAccount ):
-		err = serviceAccountRefusal()
-		return
 	case set_err != nil:
 		err = set_err
 		return
@@ -542,12 +539,12 @@ func ( handlers *Handlers ) setMyAPIKeySignIn( c fiber.Ctx , in *apiKeySignInReq
 
 // setMyAPIKeyMinting lets one of the owner's own admin-role keys make keys
 // for other accounts, or stops it. Session-only and owner-only: it is what an
-// outside admin hub such as ProjectPortal needs to hand its people keys, and
-// nobody else's to give.
+// outside admin hub needs to hand its people keys, and nobody else's to
+// give.
 //
 // @route("POST /api/keys/{key_id}/mint-keys", summary="Let one of your keys make keys",
 //     tag="API keys", access=SESSION_ONLY, feature="api_keys",
-//     description="The owner or an instance admin, on one of your own admin-role keys. When on, the key may make keys for "
+//     description="The owner, on one of their own admin-role keys. When on, the key may make keys for "
 //         "other accounts (never the owner's) through POST /api/admin/users/{user_id}/keys, list them, and "
 //         "revoke them. Each key it makes records it, and revoking or deleting this key revokes them all.",
 // )
@@ -583,8 +580,7 @@ func keyMintingOff( c fiber.Ctx ) ( refused *refusal ) {
 	return
 }
 
-// mintKeyForUser is a key making a key for an account: portal contract v2's
-// key minting. Rules in models.MintAPIKey; the expiry is required.
+// mintKeyForUser is a key making a key for an account. Rules in models.MintAPIKey; the expiry is required.
 //
 // @route("POST /api/admin/users/{user_id}/keys", summary="Make a key for an account",
 //     tag="API keys", role=ADMIN, feature="api_keys", status=201, errors=(404,),
@@ -870,7 +866,7 @@ type rotatedKeyReply struct {
 
 func ( rotatedKeyReply ) APIName() ( name string ) { name = "RotatedKey"; return }
 
-// rotateSelf is a key giving itself a new secret (portal contract v3): an
+// rotateSelf is a key giving itself a new secret: an
 // outside tool rotates its own key on a schedule, with nobody involved.
 //
 // @route("POST /api/keys/self/rotate", summary="Rotate the calling key",

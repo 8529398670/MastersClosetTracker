@@ -21,7 +21,6 @@ func testStore( t *testing.T ) ( store *db.Store ) {
 	t.Helper()
 	store , err := db.OpenPath( filepath.Join( t.TempDir() , "test.db" ) , strings.Repeat( "ab" , 32 ) , false )
 	if err != nil { t.Fatal( err ) }
-	store.SetScope( "c" )
 	t.Cleanup( func() { store.Close() } )
 	return
 }

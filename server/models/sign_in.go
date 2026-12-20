@@ -10,7 +10,7 @@ import (
 
 // The one place a proven first factor turns into a signed-in browser.
 //
-// A login link, an invite link and a password all end here, inside the
+// A login link and an invite link both end here, inside the
 // transaction that spent them. An account with two-factor on gets a
 // short-lived challenge instead of a session, so a way of signing in cannot
 // forget to ask for the code: there is no other path to a session for an
@@ -69,12 +69,6 @@ func ( challenge *signInChallenge ) live( secret string ) ( result bool ) {
 // startSignInTx stores a session, or a challenge if this account has to give
 // a code.
 func startSignInTx( tx *db.Tx , user *User , rules SignInRules ) ( signed *SignIn , err error ) {
-	// Every way in comes through here, so a service account is refused once
-	// for all of them.
-	if user.IsService() {
-		err = ErrServiceAccount
-		return
-	}
 	if rules.TwoFactor && user.TwoFactorOn() {
 		challenge_id := encryption.GenerateURLToken( 12 )
 		secret := encryption.GenerateURLToken( 24 )

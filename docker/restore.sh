@@ -10,7 +10,7 @@
 # mounted, and starts it again. Everything that can fail happens before the
 # data is touched (see restore in server/backup/backup.go): a backup the current key cannot
 # read is refused, and what is replaced stays in the data directory as
-# control.db.before-restore-<time>.
+# app.db.before-restore-<time>.
 #
 # The backup goes in over stdin rather than as a mount. The file is usually
 # 0600 and owned by you, or by the container's uid if it came from the data

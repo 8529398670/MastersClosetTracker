@@ -11,15 +11,14 @@ import (
 	encryption "github.com/8529398670/MastersClosetTracker/server/encryption"
 )
 
-// A view link opens one account, read-only, for whoever holds it (portal
-// contract capability view_links, spec AUTH-62..68): "look at what Alice
+// A view link opens one account, read-only, for whoever holds it: "look at what Alice
 // sees", with no account and no sign-in of the visitor's own.
 //
 // Redeeming one makes an ordinary browser session for the account, marked
 // with the link (Session.ViewLinkID). Loading that session caps its role at
 // viewer (security.resolveSession), so the one view-only guard that already
 // refuses every viewer write covers it, and it keeps the account's sign-in
-// settings (sessions, keys, links, password, PIN, two-factor) out of sight.
+// settings (sessions, keys, links, PIN, two-factor) out of sight.
 // Revoking the link, or its expiry, ends every session it made: LoadSession
 // asks the link each time (viewLinkSessionDead).
 //
@@ -151,8 +150,8 @@ func ( link *ViewLink ) Info() ( info ViewLinkInfo ) {
 
 // IssueViewLink makes a link to user_id's account and returns its credential,
 // shown once. actor_id is who asks: the account itself, an admin held to
-// mayActOnTx, or 0 for the operator. The owner seat and service accounts get
-// none: there is nothing a person would look at in either.
+// mayActOnTx, or 0 for the operator. The owner gets
+// none: there is nothing a person would look at in it.
 func IssueViewLink( store *db.Store , user_id uint64 , actor_id uint64 , request ViewLinkRequest ) ( credential string , info ViewLinkInfo , err error ) {
 	label := strings.TrimSpace( request.Label )
 	ttl := ViewLinkDefaultTTL
@@ -186,14 +185,6 @@ func IssueViewLink( store *db.Store , user_id uint64 , actor_id uint64 , request
 		target := &User{}
 		if tx_err = tx.Get( db.BucketUsers , encryption.Uint64ToBytes( user_id ) , target ); tx_err != nil { return }
 		if tx_err = mayActOnTx( tx , actor_id , target ); tx_err != nil { return }
-		if target.IsService() {
-			tx_err = ErrServiceAccount
-			return
-		}
-		if target.IsSeat() {
-			tx_err = ErrOwnerSeat
-			return
-		}
 		tx_err = tx.Put( db.BucketViewLinks , []byte( link.ID ) , link )
 		return
 	} )
@@ -224,10 +215,6 @@ func RedeemViewLink( store *db.Store , credential string , session_ttl time.Dura
 			return
 		}
 		owner := &User{}
-		if tx.Get( db.BucketUsers , encryption.Uint64ToBytes( link.UserID ) , owner ) != nil || owner.Disabled() || owner.IsService() {
-			tx_err = ErrViewLinkInvalid
-			return
-		}
 		if auto && link.AutoOpen == false {
 			tx_err = ErrViewLinkNeedsConfirm
 			return

@@ -56,11 +56,9 @@ class ClosetVault {
   static OPS = 2;
   static MEM = 8 * 1024 * 1024;
 
-  // scope: the instance. Two instances on one address each have their own key.
-  constructor( scope , store ) {
-    this.scope = scope;
+  constructor( store ) {
     this.store = store || new VaultStore();
-    this.name = "key:" + scope;
+    this.name = "key";
   }
 
   static validPin( pin ) {
@@ -76,7 +74,7 @@ class ClosetVault {
   }
 
   bound() {
-    return DocsCrypto.utf8( "closet-vault/1/" + this.scope );
+    return DocsCrypto.utf8( "closet-vault/2" );
   }
 
   // Keeps token behind pin, replacing any key and count from before.

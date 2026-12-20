@@ -17,11 +17,8 @@ import (
 	stream "github.com/8529398670/MastersClosetTracker/server/stream"
 )
 
-// The activity log's endpoints (see server/logs). Each reads the log of the
-// request's own scope (scopeLog): the control log in control, an instance's
-// own inside it (spec INST-29). Reading it is the owner's and, for their
-// instance, its instance admins' (Guard.RequireInstanceAdmin); deleting from
-// it and the settings are the owner's alone. Writing to it from the page --
+// The activity log's endpoints (see server/logs). Reading it, deleting from
+// it and its settings are the owner's alone. Writing to it from the page --
 // what track.js sends -- is any signed-in user's, at /api/logs/events, since
 // what they do is what gets logged.
 
@@ -65,14 +62,6 @@ func ( handlers *Handlers ) logSettings() ( settings fiber.Map ) {
 	return
 }
 
-// scopeLog is the log of the request's own scope. An instance with no log
-// any more (archived as the request ran) answers 404.
-func ( handlers *Handlers ) scopeLog( c fiber.Ctx ) ( logger *logs.Logger , err error ) {
-	logger = handlers.Logs.For( security.ScopeFrom( c ) )
-	if logger == nil { err = refuse( fiber.StatusNotFound , "not found" ).coded( apidoc.CodeNotFound ) }
-	return
-}
-
 // logQuery is a search that knows what the owner calls each address, which
 // reading a day, searching and downloading all need.
 func ( handlers *Handlers ) logQuery( c fiber.Ctx , text string ) ( query logs.Query , err error ) {
@@ -92,15 +81,14 @@ type logDaysReply struct {
 	Days       []map[string]any `json:"days"`
 	TotalBytes int64            `json:"total_bytes"`
 	Dropped    int64            `json:"dropped"`
-	Settings   map[string]any   `json:"settings" jsonschema:"nullable" jsonschema_description:"config.yaml's logs settings, for the owner only; null for an instance admin."`
+	Settings   map[string]any   `json:"settings" jsonschema:"nullable" jsonschema_description:"config.yaml's logs settings, for the owner."`
 }
 
 func ( logDaysReply ) APIName() ( name string ) { name = "LogDays"; return }
 
-// @route("GET /api/owner/logs/days", summary="The days on record", tag="Owner", role=INSTANCE_ADMIN, feature="logs", errors=(404,))
+// @route("GET /api/owner/logs/days", summary="The days on record", tag="Owner", role=OWNER, feature="logs", errors=(404,))
 func ( handlers *Handlers ) listLogDays( c fiber.Ctx , in *logSearch ) ( reply *logDaysReply , err error ) {
-	logger , err := handlers.scopeLog( c )
-	if err != nil { return }
+	logger := handlers.Logs
 	query , err := handlers.logQuery( c , in.Q )
 	if err != nil { return }
 	days , total , err := logger.Days( query )
@@ -132,7 +120,7 @@ type logDayReply struct {
 func ( logDayReply ) APIName() ( name string ) { name = "LogDay"; return }
 
 // @route("GET /api/owner/logs/days/{date}", summary="One day's entries",
-//     tag="Owner", role=INSTANCE_ADMIN, feature="logs", errors=(404,),
+//     tag="Owner", role=OWNER, feature="logs", errors=(404,),
 // )
 func ( handlers *Handlers ) getLogDay( c fiber.Ctx , in *logDayRequest ) ( reply *logDayReply , err error ) {
 	if logs.ValidDay( in.Date ) == false {
@@ -144,8 +132,7 @@ func ( handlers *Handlers ) getLogDay( c fiber.Ctx , in *logDayRequest ) ( reply
 	if in.Limit != 0 { limit = in.Limit }
 	query , err := handlers.logQuery( c , in.Q )
 	if err != nil { return }
-	logger , err := handlers.scopeLog( c )
-	if err != nil { return }
+	logger := handlers.Logs
 	records , next , err := logger.ReadDay( in.Date , query , before , limit )
 	if err != nil { return }
 	reply = &logDayReply{ Date: in.Date , Next: next }
@@ -158,7 +145,7 @@ func ( handlers *Handlers ) getLogDay( c fiber.Ctx , in *logDayRequest ) ( reply
 // the address, as named when this was asked for.
 //
 // @route("GET /api/owner/logs/days/{date}/download", summary="One day's entries as a file",
-//     tag="Owner", role=INSTANCE_ADMIN, feature="logs", reply_type="application/x-ndjson", errors=(404,),
+//     tag="Owner", role=OWNER, feature="logs", reply_type="application/x-ndjson", errors=(404,),
 // )
 func ( handlers *Handlers ) downloadLogDay( c fiber.Ctx , in *logDayPath ) ( err error ) {
 	day := in.Date
@@ -166,8 +153,7 @@ func ( handlers *Handlers ) downloadLogDay( c fiber.Ctx , in *logDayPath ) ( err
 		err = refuse( fiber.StatusBadRequest , "bad_day" )
 		return
 	}
-	logger , err := handlers.scopeLog( c )
-	if err != nil { return }
+	logger := handlers.Logs
 	query , err := handlers.logQuery( c , "" )
 	if err != nil { return }
 	c.Set( fiber.HeaderContentType , "application/x-ndjson" )
@@ -187,17 +173,15 @@ func ( handlers *Handlers ) downloadLogDay( c fiber.Ctx , in *logDayPath ) ( err
 // log.
 //
 // @route("GET /api/owner/logs/stream", summary="New log entries as they happen",
-//     tag="Owner", role=INSTANCE_ADMIN, feature="logs", reply_type="text/event-stream", errors=(404,),
+//     tag="Owner", role=OWNER, feature="logs", reply_type="text/event-stream", errors=(404,),
 // )
 func ( handlers *Handlers ) streamLogs( c fiber.Ctx , in *logSearch ) ( err error ) {
-	logger , err := handlers.scopeLog( c )
-	if err != nil { return }
 	credential , cookie_err := handlers.Guard.DecryptCookie( c.Cookies( handlers.cfg().SessionCookieName() ) )
 	if cookie_err != nil {
 		err = refuse( fiber.StatusNotFound , "not found" )
 		return
 	}
-	err = stream.Serve( c , handlers.LogStreams.For( logger.Scope() ) , func() bool {
+	err = stream.Serve( c , handlers.LogStreams , func() bool {
 		return handlers.Guard.StillReadsLogs( credential )
 	} )
 	return
@@ -211,8 +195,7 @@ type logDayDeletedReply struct {
 //     tag="Owner", role=OWNER, feature="logs", errors=(404,409),
 // )
 func ( handlers *Handlers ) deleteLogDay( c fiber.Ctx , in *logDayPath ) ( reply *logDayDeletedReply , err error ) {
-	logger , err := handlers.scopeLog( c )
-	if err != nil { return }
+	logger := handlers.Logs
 	delete_err := logger.DeleteDay( in.Date )
 	switch {
 	case errors.Is( delete_err , logs.ErrBadDay ):
@@ -237,8 +220,7 @@ func ( pruneResult ) APIName() ( name string ) { name = "PruneResult"; return }
 //     tag="Owner", role=OWNER, feature="logs", errors=(404,),
 // )
 func ( handlers *Handlers ) pruneLogs( c fiber.Ctx , in *apidoc.None ) ( reply *pruneResult , err error ) {
-	logger , err := handlers.scopeLog( c )
-	if err != nil { return }
+	logger := handlers.Logs
 	result , err := logger.Prune()
 	if err != nil { return }
 	handlers.audit( c , logs.KindAdmin , "logs pruned" , fiber.Map{ "compressed": result.Compressed , "deleted": result.Deleted } )
@@ -257,7 +239,7 @@ func ( ipNamesReply ) APIName() ( name string ) { name = "IPNames"; return }
 // unlike the lists people's activity grows, it comes whole.
 //
 // @route("GET /api/owner/logs/ip-names", summary="What the owner calls addresses",
-//     tag="Owner", role=INSTANCE_ADMIN, feature="logs", errors=(403,),
+//     tag="Owner", role=OWNER, feature="logs", errors=(403,),
 // )
 func ( handlers *Handlers ) listIPNames( c fiber.Ctx , in *apidoc.None ) ( reply *ipNamesReply , err error ) {
 	names , err := models.ListIPNames( handlers.store( c ) )
@@ -286,7 +268,7 @@ type ipNameReply struct {
 // target as stored, which may not be how it was typed.
 //
 // @route("POST /api/owner/logs/ip-names", summary="Name an address or a range, or rename one",
-//     tag="Owner", role=INSTANCE_ADMIN, feature="logs",
+//     tag="Owner", role=OWNER, feature="logs",
 // )
 func ( handlers *Handlers ) setIPName( c fiber.Ctx , in *ipNameRequest ) ( reply *ipNameReply , err error ) {
 	target , ok := models.CleanIPTarget( in.Target )
@@ -311,7 +293,7 @@ type ipNameDeletedReply struct {
 // deleteIPName takes a name away.
 //
 // @route("POST /api/owner/logs/ip-names/delete", summary="Take a name off an address or a range",
-//     tag="Owner", role=INSTANCE_ADMIN, feature="logs",
+//     tag="Owner", role=OWNER, feature="logs",
 // )
 func ( handlers *Handlers ) deleteIPName( c fiber.Ctx , in *ipTarget ) ( reply *ipNameDeletedReply , err error ) {
 	target , ok := models.CleanIPTarget( in.Target )
@@ -386,7 +368,6 @@ func ( handlers *Handlers ) recordUIEvents( c fiber.Ctx , in *uiEventsRequest ) 
 				At:     logs.Truncate( event.At , 40 ),
 			},
 			Client: map[string]any{ "tab": tab },
-			Scope:  security.ScopeFrom( c ),
 		}
 		if event.Action == "error" || event.Action == "fetch_fail" {
 			entry.Level = logs.LevelError

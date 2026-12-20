@@ -23,10 +23,6 @@ type ClosetLaptop struct {
 // new credential the next time it is used signed in.
 const closetLaptopsMax = 200
 
-func init() {
-	RegisterUserDataNotCopied( "closet_laptops" , "a browser's offline copy belongs to the account that opened it" )
-}
-
 // AddClosetLaptop remembers a browser and returns its credential, shown once.
 func AddClosetLaptop( store *db.Store , user_id uint64 ) ( credential string , err error ) {
 	secret := encryption.GenerateURLToken( 32 )

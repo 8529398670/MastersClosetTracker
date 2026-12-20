@@ -29,7 +29,7 @@ const Title = "Masters Closet API"
 const Version = "1.0.0"
 
 // About is the opening paragraph of both files.
-const About = "Every route this server answers, apart from the pages at /login/*, /join/*, /i/{scope} and /docs/*. Generated from the code by scripts/api_docs.sh: an app's own routes get their docs the same way, and a test fails until they do."
+const About = "Every route this server answers, apart from the pages at /login/*, /join/* and /docs/*. Generated from the code by scripts/api_docs.sh: an app's own routes get their docs the same way, and a test fails until they do."
 
 // Access says who may call a route. The zero value is anyone signed in, by a
 // browser session or an API key.
@@ -48,9 +48,6 @@ const (
 // Roles for Op.Role. Empty is any signed-in user.
 const (
 	Admin = "admin"
-	// InstanceAdmin is an instance admin or the owner, from a browser
-	// session: the powers that stay inside one instance (spec INST-29).
-	InstanceAdmin = "instance_admin"
 	Owner = "owner"
 )
 
@@ -203,10 +200,10 @@ var errorMeanings = map[int]string{
 	403: "Not allowed, or a bad csrf_token.",
 	404: "No such thing, or this feature is switched off.",
 	409: "The record has moved on: an undo too late, or a stale edit.",
-	410: "Gone for good: an instance that was deleted.",
+	410: "Gone: what was asked for is no longer kept.",
 	413: "Over a size or storage limit.",
 	429: "Too many requests.",
-	503: "In maintenance mode, or the instance is being restored. Retry-After says when to try again.",
+	503: "In maintenance mode. Retry-After says when to try again.",
 }
 
 // ErrorReply is the body of every error.
@@ -340,9 +337,8 @@ func rawSchema( content_type string ) ( schema map[string]any ) {
 	return
 }
 
-// binaryTypes are the bodies and replies that are bytes rather than text: an
-// upload's piece, a download, and an account transfer bundle
-// (models/transfer.go).
+// binaryTypes are the bodies and replies that are bytes rather than text: a
+// download or a backup.
 var binaryTypes = map[string]bool{ "application/octet-stream": true , "application/x-transfer+gzip": true }
 
 func ref( name string , section ...string ) ( result map[string]any ) {

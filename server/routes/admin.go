@@ -25,16 +25,12 @@ type userIDPath struct {
 type userRow struct {
 	ID              uint64                `json:"id"`
 	DisplayName     string                `json:"display_name"`
-	Username        string                `json:"username" jsonschema_description:"Empty until a password is set." jsonschema_extras:"x-feature=passwords"`
-	Role            string                `json:"role" jsonschema:"enum=instance_admin,enum=admin,enum=user,enum=viewer"`
+	Role            string                `json:"role" jsonschema:"enum=admin,enum=user,enum=viewer"`
 	CreatedAt       time.Time             `json:"created_at"`
 	Disabled        bool                  `json:"disabled" jsonschema_description:"Switched off, or its expiry has passed."`
 	ExpiresAt       *time.Time            `json:"expires_at" jsonschema_description:"When the account stops working, or null for never."`
 	Expired         bool                  `json:"expired" jsonschema_description:"Whether expires_at has passed."`
 	Owner           bool                  `json:"owner"`
-	Kind            string                `json:"kind" jsonschema:"enum=person,enum=service,enum=owner" jsonschema_description:"person; service for an account with API keys only (ProjectPortal's own); owner for the owner's own account in an instance."`
-	HasPassword     bool                  `json:"has_password" jsonschema_extras:"x-feature=passwords"`
-	PasswordBlocked bool                  `json:"password_blocked" jsonschema_extras:"x-feature=passwords"`
 	TwoFactor       bool                  `json:"two_factor" jsonschema_extras:"x-feature=two_factor"`
 	LoginLink       *models.LoginLinkInfo `json:"login_link" jsonschema_description:"The account's live login link, or null."`
 }
@@ -43,7 +39,7 @@ func ( userRow ) APIName() ( name string ) { name = "User"; return }
 
 type listUsersRequest struct {
 	Page
-	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep accounts whose name or username contains this, in any case."`
+	Q    string `json:"q,omitempty" query:"q" jsonschema_description:"Keep accounts whose name contains this, in any case."`
 	Sort string `json:"sort,omitempty" query:"sort" jsonschema:"enum=display_name,enum=role,enum=disabled,enum=created_at" jsonschema_description:"Field to sort the whole list by. Rows without it go last."`
 	Direction
 }
@@ -77,8 +73,7 @@ func ( handlers *Handlers ) userRowsMatching( c fiber.Ctx , query string ) ( row
 }
 
 // userRowsIn is the account rows of one database, those whose name or
-// username contains query. The owner's Instances screen lists an instance's
-// accounts with it too.
+// username contains query.
 func userRowsIn( store *db.Store , query string ) ( rows []userRow , err error ) {
 	users , err := models.ListUsers( store )
 	if err != nil { return }
@@ -90,23 +85,18 @@ func userRowsIn( store *db.Store , query string ) ( rows []userRow , err error )
 	rows = []userRow{}
 	for _ , user := range users {
 		matched := strings.Contains( strings.ToLower( user.DisplayName ) , query )
-		matched = matched || strings.Contains( strings.ToLower( user.Username ) , query )
 		if matched == false { continue }
 		var login_link *models.LoginLinkInfo
 		if found , has := links[ user.ID ]; has { login_link = &found }
 		rows = append( rows , userRow{
 			ID:              user.ID,
 			DisplayName:     user.DisplayName,
-			Username:        user.Username,
 			Role:            user.Role,
 			CreatedAt:       user.CreatedAt,
 			Disabled:        user.Disabled(),
 			ExpiresAt:       user.ExpiresAt,
 			Expired:         user.Expired(),
 			Owner:           user.ID == owner_id,
-			Kind:            user.KindOrPerson(),
-			HasPassword:     user.HasPassword(),
-			PasswordBlocked: user.PasswordBlocked,
 			TwoFactor:       user.TwoFactorOn(),
 			LoginLink:       login_link,
 		} )
@@ -164,7 +154,6 @@ type createUserRequest struct {
 	// AccountExpiresAt is when the account stops working. expires_in_minutes
 	// is the login link's expiry, not the account's.
 	AccountExpiresAt *time.Time `json:"account_expires_at,omitempty" jsonschema_description:"When the account stops working (RFC 3339). Left out: never. expires_in_minutes is the login link's expiry, not this." error:"account_expires_at must be an RFC 3339 time"`
-	Kind             string     `json:"kind,omitempty" jsonschema:"enum=person,enum=service,default=person" jsonschema_description:"person, the default. service is refused (403 service_account): a service account is made by Connect on the owner's API keys screen."`
 	models.LoginLinkRequest
 }
 
@@ -192,10 +181,6 @@ type createUserReply struct {
 //     mcp="admin_create_user", call=withLoginLinkURL,
 // )
 func ( handlers *Handlers ) createUser( c fiber.Ctx , in *createUserRequest ) ( reply *createUserReply , err error ) {
-	if in.Kind == models.KindService {
-		err = serviceAccountRefusal()
-		return
-	}
 	if models.ValidDisplayName( in.DisplayName ) == false {
 		err = refuse( fiber.StatusBadRequest , "display name must be 1-80 characters" )
 		return
@@ -205,7 +190,6 @@ func ( handlers *Handlers ) createUser( c fiber.Ctx , in *createUserRequest ) ( 
 		err = refused
 		return
 	}
-	if err = handlers.accountRoom( c ); err != nil { return }
 	user , create_err := models.CreateUserExpiring( handlers.store( c ) , in.DisplayName , in.Role , in.AccountExpiresAt )
 	if errors.Is( create_err , models.ErrExpiryPast ) {
 		err = refuse( fiber.StatusBadRequest , "account_expires_at must be in the future" )
@@ -224,8 +208,7 @@ func ( handlers *Handlers ) createUser( c fiber.Ctx , in *createUserRequest ) ( 
 }
 
 // reissueLogin covers the only real failure mode of this auth model: someone
-// lost their cookie or their device, and there is no password reset to fall
-// back on. An admin mints a fresh link instead. Any link the account could
+// lost their cookie or their device, and there is no other way back in. An admin mints a fresh link instead. Any link the account could
 // still sign in with stops working (see models.IssueLoginLink).
 //
 // It is not a reset: sessions the account already has stay signed in. When
@@ -321,7 +304,7 @@ type renameUserReply struct {
 //
 // @route("POST /api/admin/users/{user_id}/rename", summary="Rename someone",
 //     tag="Admin", role=ADMIN, errors=(404, 409),
-//     description="Change another account's display name (1-80 characters). Only the owner, or an instance admin, renames an "
+//     description="Change another account's display name (1-80 characters). Only the owner renames an "
 //         "admin. expect, when given, is the name you think it has now; if it changed meanwhile the rename "
 //         "is refused with the current name.",
 //     mcp="admin_rename_user",
@@ -352,7 +335,7 @@ func ( handlers *Handlers ) renameUser( c fiber.Ctx , in *renameUserRequest ) ( 
 
 type setUserRoleRequest struct {
 	userIDPath
-	Role string `json:"role" jsonschema:"enum=instance_admin,enum=admin,enum=user,enum=viewer" error:"role must be instance_admin, admin, user or viewer"`
+	Role string `json:"role" jsonschema:"enum=admin,enum=user,enum=viewer" error:"role must be admin, user or viewer"`
 }
 
 type setUserRoleReply struct {
@@ -368,9 +351,7 @@ type setUserRoleReply struct {
 //     tag="Admin", role=ADMIN, errors=(404,),
 //     description="Make an account an admin, an ordinary user, or a viewer, who may read but change "
 //         "nothing. Only the owner takes an admin's rights away; the owner is always an admin, and nobody "
-//         "changes their own role. Becoming an admin ends the account's sessions and live login link. "
-//         "Inside an instance, only the owner makes or unmakes an instance_admin, and an instance_admin "
-//         "may take an admin's rights away.",
+//         "changes their own role. Becoming an admin ends the account's sessions and live login link.",
 //     mcp="admin_set_user_role",
 // )
 func ( handlers *Handlers ) setUserRole( c fiber.Ctx , in *setUserRoleRequest ) ( reply *setUserRoleReply , err error ) {
@@ -387,12 +368,6 @@ func ( handlers *Handlers ) setUserRole( c fiber.Ctx , in *setUserRoleRequest ) 
 		return
 	case errors.Is( role_err , models.ErrOwnerRequired ):
 		err = refuse( fiber.StatusForbidden , "only the owner can take away an admin's rights" ).coded( apidoc.CodeOwnerRequired )
-		return
-	case errors.Is( role_err , models.ErrNoInstanceAdminHere ):
-		err = refuse( fiber.StatusBadRequest , "role must be admin, user or viewer" )
-		return
-	case errors.Is( role_err , models.ErrServiceAccount ):
-		err = serviceAccountRefusal()
 		return
 	case role_err != nil:
 		err = role_err
@@ -546,7 +521,6 @@ func ( handlers *Handlers ) resetTwoFactor( c fiber.Ctx , in *userIDPath ) ( rep
 
 type deleteUserRequest struct {
 	userIDPath
-	Moved bool `json:"moved,omitempty" jsonschema_description:"true once the account moved to another instance and the import there answered: each kind of record then removes here what the move took along (AUTH-89)."`
 }
 
 type deleteUserReply struct {
@@ -573,13 +547,11 @@ type deleteUserReply struct {
 //     mcp="admin_delete_user", destructive=True,
 // )
 func ( handlers *Handlers ) deleteUser( c fiber.Ctx , in *deleteUserRequest ) ( reply *deleteUserReply , err error ) {
-	remove := models.DeleteUser
-	if in.Moved { remove = models.DeleteMovedUser }
-	removed , delete_err := remove( handlers.store( c ) , in.UserID , security.UserFrom( c ).ID )
+	removed , delete_err := models.DeleteUser( handlers.store( c ) , in.UserID , security.UserFrom( c ).ID )
 	switch {
 	case delete_err == nil:
-		handlers.audit( c , logs.KindAdmin , "user deleted" , deletedDetail( in.UserID , in.Moved ) )
-		handlers.Webhooks.EmitAs( handlers.store( c ) , webhookActor( c ) , models.EventUserDeleted , deletedDetail( in.UserID , in.Moved ) )
+		handlers.audit( c , logs.KindAdmin , "user deleted" , deletedDetail( in.UserID ) )
+		handlers.Webhooks.EmitAs( handlers.store( c ) , webhookActor( c ) , models.EventUserDeleted , deletedDetail( in.UserID ) )
 		reply = &deleteUserReply{ Ok: true , Removed: removed }
 	case errors.Is( delete_err , db.ErrNotFound ):
 		err = refuse( fiber.StatusNotFound , "no such user" )
@@ -596,10 +568,9 @@ func ( handlers *Handlers ) deleteUser( c fiber.Ctx , in *deleteUserRequest ) ( 
 }
 
 // deletedDetail is what the audit entry and user.deleted say of a delete:
-// the account, and moved: true when it moved away (AUTH-89).
-func deletedDetail( user_id uint64 , moved bool ) ( detail map[string]any ) {
+// the account.
+func deletedDetail( user_id uint64 ) ( detail map[string]any ) {
 	detail = map[string]any{ "user_id": user_id }
-	if moved { detail[ "moved" ] = true }
 	return
 }
 
@@ -622,7 +593,7 @@ type refusal struct {
 }
 
 // coded says which of the contract's reasons this refusal is, where its
-// status alone does not: the owner ladder, key minting, a service account.
+// status alone does not: the owner ladder, key minting.
 func ( refused *refusal ) coded( code string ) ( result *refusal ) {
 	refused.code = code
 	result = refused
@@ -649,8 +620,7 @@ func ( refused *refusal ) Refused() ( status int , message string ) {
 
 func ( refused *refusal ) send( c fiber.Ctx ) ( err error ) {
 	// A failure on our side is a 500 whose cause goes to the log. A 5xx we
-	// state on purpose, with a code (503 instance_offline), is an answer,
-	// and goes out as it is.
+	// state on purpose, with a code, is an answer, and goes out as it is.
 	if refused.status >= 500 && refused.code == "" {
 		err = serverError( c , refused.cause )
 		return
@@ -667,7 +637,7 @@ func ( refused *refusal ) send( c fiber.Ctx ) ( err error ) {
 }
 
 // unavailableRetrySeconds is the Retry-After on a 503 refusal, as the
-// credential check gives one for an instance being restored.
+// credential check gives one while a backup is being restored.
 const unavailableRetrySeconds = "30"
 
 // refuse is a refusal with the caller's mistake in it. internalFailure is
@@ -678,16 +648,9 @@ func refuse( status int , message string , extra ...fiber.Map ) ( refused *refus
 	return
 }
 
-// serviceAccountRefusal is the answer to a way in for a service account
-// (models.KindService): it has API keys only, and is never signed into.
-func serviceAccountRefusal() ( refused *refusal ) {
-	refused = refuse( fiber.StatusForbidden , models.ErrServiceAccount.Error() ).coded( apidoc.CodeServiceAccount )
-	return
-}
-
 // keyBornRefusal refuses, as session_only, a request from a browser session
 // a key's login link opened (security.Actor.KeyBorn) when it asks for a way in
-// that would not answer to that key: a password, a PIN, two-factor, or a new
+// that would not answer to that key: a PIN, two-factor, or a new
 // secret for another key. Revoking the key ends the session and everything
 // else it made (LineageKey); these would outlive it. Nil for anyone else.
 func keyBornRefusal( c fiber.Ctx ) ( refused *refusal ) {
@@ -714,11 +677,8 @@ func actOnRefusal( err error , what string ) ( refused *refusal ) {
 		refused = refuse( fiber.StatusForbidden , "nobody can " + what + " the owner account" ).coded( apidoc.CodeOwnerProtected )
 	case errors.Is( err , models.ErrOwnerRequired ):
 		refused = refuse( fiber.StatusForbidden , "only the owner can " + what + " an admin account" ).coded( apidoc.CodeOwnerRequired )
-	case errors.Is( err , models.ErrServiceAccount ):
-		refused = serviceAccountRefusal()
 	case errors.As( err , new( *models.Refusal ) ):
-		// A rule the model states with its own answer, such as the owner's
-		// seat having no login link of its own (INST-21).
+		// A rule the model states with its own status and code.
 		var stated *models.Refusal
 		errors.As( err , &stated )
 		refused = refuse( stated.Status , stated.Message ).coded( stated.Code )

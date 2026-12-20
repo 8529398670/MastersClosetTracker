@@ -19,7 +19,7 @@ func TestAValueSealedForOnePurposeDoesNotOpenForAnother( t *testing.T ) {
 	if opened , err := ChaChaDecryptBase64String( SubKey( secret , PurposeCookie ) , cookie ); err != nil || opened != "session credential" { t.Errorf( "%q %v" , opened , err ) }
 
 	seen := map[ string ]bool{ secret: true }
-	for _ , purpose := range []string{ PurposeDB , PurposeLogs , PurposeCookie , PurposeTOTP , PurposeFiles , PurposeWebhooks } {
+	for _ , purpose := range []string{ PurposeDB , PurposeLogs , PurposeCookie , PurposeTOTP , PurposeWebhooks } {
 		key := SubKey( secret , purpose )
 		if len( key ) != 64 || seen[ key ] { t.Errorf( "%s: %q" , purpose , key ) }
 		seen[ key ] = true

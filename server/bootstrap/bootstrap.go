@@ -14,41 +14,23 @@ import (
 	strings "strings"
 
 	config "github.com/8529398670/MastersClosetTracker/server/config"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
+	db "github.com/8529398670/MastersClosetTracker/server/db"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
 
-// EnsureFirstAdmin is a no-op once the owner exists, so restarting the
+// EnsureFirstAdmin makes the owner on a fresh server, with a login link
+// printed for it. It is a no-op once an admin exists, so restarting the
 // container does not keep minting new accounts.
-//
-// The owner lives in control.db (spec INST-20). On a fresh server it is made
-// here, with a login link (scope c) printed for it, and so is the first
-// instance, "Default", so the app is usable at once: the owner enters it from
-// the Instances screen.
-func EnsureFirstAdmin( manager *instances.Manager , cfg *config.Config , display_name string ) ( err error ) {
-	control := manager.Control()
-	if len( manager.List() ) == 0 {
-		if _ , err = manager.Create( defaultInstanceName ); err != nil { return }
-	}
-
-	exists , err := models.AnyAdminExists( control )
+func EnsureFirstAdmin( store *db.Store , cfg *config.Config , display_name string ) ( err error ) {
+	exists , err := models.AnyAdminExists( store )
+	if err != nil || exists { return }
+	user , err := models.CreateUser( store , display_name , models.RoleAdmin )
 	if err != nil { return }
-	if exists {
-		return
-	}
-
-	user , err := models.CreateUser( control , display_name , models.RoleAdmin )
+	credential , info , err := models.IssueLoginLink( store , user.ID , models.OnceLink( cfg.LoginTokenTTL ) )
 	if err != nil { return }
-
-	credential , info , err := models.IssueLoginLink( control , user.ID , models.OnceLink( cfg.LoginTokenTTL ) )
-	if err != nil { return }
-
 	PrintLoginLink( cfg , fmt.Sprintf( "first-run owner %q" , display_name ) , credential , &info )
 	return
 }
-
-// defaultInstanceName is the first instance's name on a fresh server.
-const defaultInstanceName = "Default"
 
 // PrintAPIKey writes the one moment an API key is ever visible. It lives
 // beside PrintLoginLink so that every path which reveals a credential is in

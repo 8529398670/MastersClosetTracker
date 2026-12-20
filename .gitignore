@@ -27,8 +27,6 @@ data/
 !/manage/
 /masters-closet
 /masters-closet.exe
-/projectportal
-/projectportal.exe
 dist/
 
 # Go tooling: test binaries, coverage profiles, profiler output, go.work.

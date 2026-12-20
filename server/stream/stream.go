@@ -153,8 +153,8 @@ func ( hub *Hub ) Close() {
 }
 
 // Hubs is one Hub per key, each made on first use: the Logs screen has one
-// per scope, so a page hears only its own log change and one instance's
-// open pages never take another's places.
+// per scope, so a page hears only its own log change and one scope's open
+// pages never take another's places.
 type Hubs struct {
 	limit  int
 	lock   sync.Mutex

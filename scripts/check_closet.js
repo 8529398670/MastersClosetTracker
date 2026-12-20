@@ -411,7 +411,7 @@ async function main() {
   const laptop = async ( session , options = {} ) => {
     const page = await load( { Api: { csrfToken: session.me.csrf_token } , Changes: { watch: () => () => {} } , Date: options.Date || Date } );
     const net = { down: false , lose: false };
-    const api = new page.ClosetApi( { scope: options.scope || session.me.scope , key: page.ClosetKeys.idOf( options.key || text ) , send: async ( url , init ) => {
+    const api = new page.ClosetApi( { key: page.ClosetKeys.idOf( options.key || text ) , send: async ( url , init ) => {
       if ( net.down ) throw new Error( "down" );
       const response = await session.ask( url , init );
       if ( net.lose && url.endsWith( "/batch" ) ) { net.lose = false; net.down = true; await response.text(); throw new Error( "lost" ); }
@@ -581,11 +581,6 @@ async function main() {
   await bob.sync();
   check( "after a restore" , ( await bob.read( kept ) ).first_name === "Kept" && ( await again.read( id ) ) !== null && ( await again.store.sync.pending() ).length === 0 , await again.store.sync.status() );
 
-  // A page of another instance reaches nothing.
-  const stray = await laptop( user , { scope: "AnotherOne12" } );
-  const status = await stray.store.sync.status();
-  check( "another instance" , status.state === "error" && status.error === "closet_other_instance" , status );
-
   await desks( await laptop( user ) , await laptop( admin ) );
   await phones( await laptop( user ) , await laptop( admin ) );
   await files( await laptop( admin ) , ClosetKeys.make().token );
@@ -628,7 +623,7 @@ async function main() {
 
   // The PIN.
   const kept_keys = new Kept();
-  const vault = new ClosetVault( "scope" , kept_keys );
+  const vault = new ClosetVault( kept_keys );
   const half = ClosetStore.keyIn( text );
   const started = Date.now();
   await vault.save( half , "0042" );
@@ -643,10 +638,9 @@ async function main() {
   check( "the last wrong one erases" , ( await refused( vault.open( "9999" ) ) ) === "pin_erased" && !( await vault.has() ) && ( await refused( vault.open( "0042" ) ) ) === "pin_erased" );
   // A page closed during every check still uses up the tries.
   await vault.save( half , "0042" );
-  await kept_keys.update( "key:scope" , ( now ) => ( { ...now , tries: ClosetVault.TRIES } ) );
+  await kept_keys.update( "key" , ( now ) => ( { ...now , tries: ClosetVault.TRIES } ) );
   check( "a reload wins no try" , ( await refused( vault.open( "0042" ) ) ) === "pin_erased" && !( await vault.has() ) );
   await vault.save( half , "0042" );
-  check( "another instance's vault does not open it" , ( await refused( new ClosetVault( "other" , { update: ( name , change ) => kept_keys.update( "key:scope" , change ) , get: () => null } ).open( "0042" ) ) ) === "pin_wrong" );
 
   // Tidy up.
   await bob.sync();

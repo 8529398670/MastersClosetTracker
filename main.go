@@ -35,7 +35,7 @@ import (
 	changes "github.com/8529398670/MastersClosetTracker/server/changes"
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	control "github.com/8529398670/MastersClosetTracker/server/control"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
+	db "github.com/8529398670/MastersClosetTracker/server/db"
 	livereload "github.com/8529398670/MastersClosetTracker/server/livereload"
 	errorpage "github.com/8529398670/MastersClosetTracker/server/errorpage"
 	healthcheck "github.com/8529398670/MastersClosetTracker/server/healthcheck"
@@ -210,10 +210,9 @@ func run() ( err error ) {
 	bundle , err := assets.Resolve( cfg.StaticDir , cfg.LanguageFile , embedded , embeddedLanguage )
 	if err != nil { return }
 
-	// control.db and every instance's database (spec INST-1, INST-3).
-	manager , err := instances.Open( cfg )
+	store , err := db.Open( cfg )
 	if err != nil { return }
-	defer manager.Close()
+	defer store.Close()
 
 	lang , err := language.Parse( bundle.LanguageYAML )
 	if err != nil { return }
@@ -224,7 +223,7 @@ func run() ( err error ) {
 	if err != nil { return }
 	static_server.NotFound = error_pages.NotFound( static_server.NotFound )
 
-	if err = bootstrap.EnsureFirstAdmin( manager , cfg , "Owner" ); err != nil { return }
+	if err = bootstrap.EnsureFirstAdmin( store , cfg , "Owner" ); err != nil { return }
 
 	// The running configuration. config.yaml can change while the server
 	// runs -- from the owner's Settings screen, or by hand -- and everything
@@ -238,16 +237,15 @@ func run() ( err error ) {
 	// admin command would need the server stopped first. It is started after
 	// the database opens, which means the socket existing is itself proof
 	// that a live process holds the lock.
-	control_server , err := control.Listen( manager , settings )
+	control_server , err := control.Listen( store , settings )
 	if err != nil { return }
 	defer control_server.Close()
 
 	// The activity log writes from its own goroutine; Close, deferred here,
 	// runs after the server has stopped, so the last requests make it to disk.
 	logger := logs.New( cfg.Logs , cfg.SecretKey , cfg.EncryptAtRest )
-	logger.Scoped( manager.LogScopes() )
-	log_stream := stream.NewHubs( logStreamLimit )
-	logger.OnFlushed( func( scope string ) { log_stream.Publish( scope , "changed" , "1" ) } )
+	log_stream := stream.NewHub( logStreamLimit )
+	logger.OnFlushed( func() { log_stream.Publish( "changed" , "1" ) } )
 	logger.Start()
 	defer logger.Close()
 	logger.System( logs.LevelInfo , "server started" , map[string]any{ "version": version } )
@@ -265,8 +263,8 @@ func run() ( err error ) {
 	stop_watching := settings.Watch( 2 * time.Second )
 	defer close( stop_watching )
 
-	guard := security.New( manager , settings )
-	handlers := routes.New( manager , settings , guard , lang , static_server , version )
+	guard := security.New( store , settings )
+	handlers := routes.New( store , settings , guard , lang , static_server , version )
 	handlers.Skill , handlers.SkillCommit = skill , skillCommit
 	// Nudges open pages when something they show changes. See server/changes.
 	notifier := changes.New( changesLimit )
@@ -278,19 +276,19 @@ func run() ( err error ) {
 		defer handlers.LiveReload.Close()
 	}
 	handlers.Logs = logger
-	registry := jobs.New( manager.Control() , logger )
-	jobs.Housekeeping( registry , manager , logger , settings )
+	registry := jobs.New( store , logger )
+	jobs.Housekeeping( registry , store , logger , settings )
 	handlers.Jobs = registry
 	// Jobs belong to the whole server, so every scope hears.
-	registry.OnChange = func( string ) { notifier.TellEveryone( "jobs" ) }
-	dispatcher := webhooks.New( manager , settings )
+	registry.OnChange = func( string ) { notifier.Tell( "jobs" ) }
+	dispatcher := webhooks.New( store , settings )
 	registry.Register( webhooks.JobName , webhooks.JobInterval , dispatcher.Run )
 	dispatcher.Nudge = func() { registry.RunNow( webhooks.JobName ) }
 	registry.OnFailure = func( name string ) {
 		// Not its own failure: that would queue a delivery about being unable
 		// to deliver.
 		if name != webhooks.JobName {
-			dispatcher.Emit( manager.Control() , models.EventJobFailed , map[string]any{ "job": name } )
+			dispatcher.Emit( store , models.EventJobFailed , map[string]any{ "job": name } )
 		}
 	}
 	handlers.Webhooks = dispatcher
@@ -309,11 +307,9 @@ func run() ( err error ) {
 		// framework and version is running -- free reconnaissance otherwise.
 		ServerHeader: "",
 		BodyLimit:    cfg.BodyLimit,
-		// Bodies are streamed so the import of an account transfer bundle
-		// can read one past the body limit as it arrives (spec AUTH-83).
-		// Every other route is held to the limit by middleware.BodyLimit,
-		// and multipart forms, which nothing here takes, are never parsed
-		// ahead of a handler.
+		// Bodies are streamed, so every route is held to the limit by
+		// middleware.BodyLimit as the body arrives, and multipart forms,
+		// which nothing here takes, are never parsed ahead of a handler.
 		StreamRequestBody:            true,
 		DisablePreParseMultipartForm: true,
 		// Timeouts are what stop a handful of slow or stalled connections

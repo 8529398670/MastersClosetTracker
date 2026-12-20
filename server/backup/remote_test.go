@@ -12,7 +12,7 @@ import (
 	client "github.com/8529398670/E2EEDB/client"
 
 	config "github.com/8529398670/MastersClosetTracker/server/config"
-	instances "github.com/8529398670/MastersClosetTracker/server/instances"
+	db "github.com/8529398670/MastersClosetTracker/server/db"
 	models "github.com/8529398670/MastersClosetTracker/server/models"
 )
 
@@ -36,8 +36,8 @@ func TestRemoteSurplus( t *testing.T ) {
 	if got := left( 1 ); got != "0" { t.Errorf( "with no room: %s" , got ) }
 }
 
-// testDeployment is a server's files, with one instance that has a closet.
-func testDeployment( t *testing.T ) ( cfg *config.Config , manager *instances.Manager , iid string ) {
+// testDeployment is a server's files and its open database.
+func testDeployment( t *testing.T ) ( cfg *config.Config , store *db.Store ) {
 	t.Helper()
 	home := t.TempDir()
 	cfg = &config.Config{
@@ -46,55 +46,38 @@ func testDeployment( t *testing.T ) ( cfg *config.Config , manager *instances.Ma
 		Backups: config.BackupsConfig{ Dir: filepath.Join( home , "backups" ) } ,
 	}
 	if err := os.WriteFile( cfg.ConfigFile , nil , 0o600 ); err != nil { t.Fatal( err ) }
-	manager , err := instances.Open( cfg )
+	store , err := db.Open( cfg )
 	if err != nil { t.Fatal( err ) }
-	instance , err := manager.Create( "Test" )
-	if err != nil { t.Fatal( err ) }
-	return cfg , manager , instance.IID
+	return cfg , store
 }
 
 const testLock = `{"parent":"closet","by":"AAAAAAAAAAAAAAAAAAAAAA==","key_id":"AAAAAAAAAAAAAAAAAAAAAA==","epoch":1,"nonce_r":"%s","read":"%s","nonce_w":"%s","write":"%s","sig":"%s"}`
 
-func feedOf( t *testing.T , manager *instances.Manager , iid string ) ( feed string ) {
+func feedOf( t *testing.T , store *db.Store ) ( feed string ) {
 	t.Helper()
-	store , release , err := manager.Acquire( iid )
-	if err != nil { t.Fatal( err ) }
-	defer release()
 	state , err := models.GetClosetState( store )
 	if err != nil { t.Fatal( err ) }
 	return state.Feed
 }
 
 // TestRestoreGivesAFreshFeed: a laptop must not go on from change numbers the
-// restored database will hand out again. Both ways of restoring do it.
+// restored database will hand out again.
 func TestRestoreGivesAFreshFeed( t *testing.T ) {
-	cfg , manager , iid := testDeployment( t )
-	store , release , err := manager.Acquire( iid )
-	if err != nil { t.Fatal( err ) }
+	cfg , store := testDeployment( t )
 	zeros := func( size int ) string { return base64.StdEncoding.EncodeToString( make( []byte , size ) ) }
 	lock , locks := fmt.Sprintf( testLock , zeros( 24 ) , zeros( 80 ) , zeros( 24 ) , zeros( 48 ) , zeros( 64 ) ) , map[string]string{}
 	for _ , collection := range models.ClosetCollections { locks[ collection ] = lock }
-	if _ , err = models.CreateCloset( store , locks ); err != nil { t.Fatal( err ) }
-	release()
-	first := feedOf( t , manager , iid )
+	if _ , err := models.CreateCloset( store , locks ); err != nil { t.Fatal( err ) }
+	first := feedOf( t , store )
 
-	export := filepath.Join( t.TempDir() , "export.tar.gz" )
-	out , err := os.Create( export )
+	made , err := Create( store , cfg , Options{ Out: t.TempDir() , IncludeKey: true } )
 	if err != nil { t.Fatal( err ) }
-	if _ , err = ExportInstance( manager , cfg , iid , false , t.TempDir() , out ); err != nil { t.Fatal( err ) }
-	out.Close()
-	if _ , err = RestoreInstance( manager , cfg , InstanceRestoreOptions{ From: export } ); err != nil { t.Fatal( err ) }
-	second := feedOf( t , manager , iid )
-	if second == first || second == "" { t.Error( "RestoreInstance kept the feed" ) }
-
-	made , err := Create( manager , cfg , Options{ Out: t.TempDir() , IncludeKey: true } )
-	if err != nil { t.Fatal( err ) }
-	manager.Close()
+	store.Close()
 	// On another machine, with a key of its own.
 	cfg.SecretKey = strings.Repeat( "cd" , 32 )
 	result , err := Restore( cfg , RestoreOptions{ From: made.Path } )
 	if err != nil || result.Rekeyed == false { t.Fatalf( "%+v %v" , result , err ) }
-	if manager , err = instances.Open( cfg ); err != nil { t.Fatal( err ) }
-	defer manager.Close()
-	if third := feedOf( t , manager , iid ); third == second || third == "" { t.Error( "Restore kept the feed" ) }
+	if store , err = db.Open( cfg ); err != nil { t.Fatal( err ) }
+	defer store.Close()
+	if second := feedOf( t , store ); second == first || second == "" { t.Error( "Restore kept the feed" ) }
 }
