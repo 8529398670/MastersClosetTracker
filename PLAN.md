@@ -228,21 +228,20 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 ### Phase 7: Data import
 
-A separate local tool in `tools/import/` carries its own copy of the old Go packages it needs. It works only on copies of the databases, in a git-ignored folder.
+**Status:** rehearsed 2026-12-20 on the newest copy of the old data, into a temporary closet. Every record read back the same, and no family name tried was readable on the server. Left: the real import, into the live closet.
 
-Sources are the newer hub, the older remote database, the original app's database, leftover development copies, and any laptop with unsent changes.
+The import is a throwaway script, kept outside this repository and deleted after the switch. The app has no import code and never reads an old format.
 
-1. Read old databases with the old `server/legacy` importer, and the hub through its own export if it has one.
-2. Combine by record id, newest wins (`syncproto.Wins`).
-3. Show counts per source, and leave out development copies that hold test records.
-4. Merge certain duplicates automatically: same full name and same birthday, or same full name and phone with no conflicting birthday. The conflict check keeps a parent and child with the same name apart. Everything else goes to Possible duplicates for a person to decide.
-5. Keep every old barcode on the merged family, so cards and printed tickets still scan.
-6. Dry run with a counts-only report that contains no names. Keep a private list of automatic merges so any can be undone.
-7. Encrypt with the live closet's key and upload to the live server, never to staging.
+- The newer hub is the source. What was deleted there stays deleted.
+- Three collection days in 2025 never fully reached the hub. Their missing families and check-ins come from the original app.
+- A recovered registration that was never used is folded into the family with the same name. No two hub families matched the automatic merge rules, so possible duplicates are left for a person to decide.
+- Every barcode is kept, so cards and printed tickets still scan.
+- The calendar link, the public website's address and the closet's own settings come along.
+- It loads only into an empty closet, once, then reads every record back and compares it.
 
-The tool can run again safely. Ids stay the same, and it never overwrites a record edited in the new app since the last import. It lists those instead.
+For the real import: copy the old databases again after their last use, run the script against the live closet, check a few families by hand, then delete the script and its working files.
 
-**Done when:** counts match the sources after merging, a second run changes nothing, and a sample of families has been checked by hand.
+**Done when:** the live closet holds every record and a sample of families has been checked by hand.
 
 ### Phase 8: Pilot and switch
 
@@ -250,8 +249,8 @@ The tool can run again safely. Ids stay the same, and it never overwrites a reco
 2. Replace the contents of the `MastersClosetTracker` repository in one new commit on `master`, without a force push. The old code stays in its history. Point `gitPushUpdate.sh` and automatic deployment at it.
 3. Put the app on its own device at its live address, create the closet, and check that it is healthy.
 4. Set up each laptop: disk encryption, browser, print helper, sign-in link, PIN, and a test ticket.
-5. Import, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
-6. Fix what the day turned up, import again for late changes, and switch every laptop.
+5. Import once, after the old system's last use, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
+6. Fix what the day turned up and switch every laptop.
 7. Turn the old hub, remote database and laptop apps off only when the project owner approves. The public website keeps running, so printed QR passes still work.
 
 **Going back:** if the pilot fails, return to the old system and enter that day's check-ins there from the new app's day export. Nothing old is changed or deleted before step 7.
@@ -279,7 +278,7 @@ Changes still unsent on another laptop are lost with the old key, because they a
 - **Encryption:** search the database, logs, and local and remote backups for a known test name and the closet key, also with `encrypt_at_rest` off. Neither may appear.
 - **PIN:** it locks after 30 idle minutes and on browser close. Ten wrong tries erase the key, and a new link recovers the unsent changes.
 - **Access:** a viewer cannot write, a user cannot delete, and a disabled account is cut off and its laptop copy cleared on reconnect.
-- **Import:** counts match, a second run changes nothing, and edits made in the new app survive it.
+- **Import:** counts match, every record reads back the same, and no barcode is lost.
 - **Printing:** a real 4x6 ticket from a Windows laptop, including offline and in a non-Latin language.
 - **Speed:** on a real laptop with the full data, records are ready within 2 seconds after the PIN is accepted. Time the PIN check separately, since it is slow on purpose. If loading is slower, add an encrypted local snapshot.
 
