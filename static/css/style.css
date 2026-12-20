@@ -909,6 +909,8 @@ html:not([data-closet-open]) .view[data-closet] { display: none !important; }
 /* Entering the PIN is the field, its show button and Unlock, on one line. */
 .closet-unlock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .closet-unlock-row > .input-group { width: auto; flex: 0 0 auto; }
+/* Locked, the card is as wide as that line, still centered. */
+.closet-gate:has(#closet-unlock-form:not([hidden])) { width: fit-content; }
 .closet-unlock-row .input-group > .btn { --bs-btn-padding-y: 0.5rem; --bs-btn-padding-x: 1rem; --bs-btn-font-size: 1.25rem; }
 /* The Google Sheet's script, shown to copy by hand when the clipboard can't be used. */
 #google-sheet-script { max-height: 14rem; overflow: auto; font-size: 0.8rem; }
