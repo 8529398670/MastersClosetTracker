@@ -25,22 +25,25 @@ const pinPage = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Masters Closet</title><script src="/pin.js" defer></script>
 <style>
-body{font-family:system-ui,sans-serif;margin:3rem auto;max-width:32rem;padding:0 1rem;color:#333}
-h1{color:#913C67;font-size:1.4rem}
-form{display:flex;gap:.5rem;align-items:center}
-input{font:inherit;font-size:1.6rem;letter-spacing:.4em;width:7.5rem;padding:.4rem .6rem;border:1px solid #aaa;border-radius:.4rem;box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,sans-serif;color:#333;display:flex;align-items:center;justify-content:center;padding:1rem;box-sizing:border-box}
+main{width:22rem;max-width:100%;text-align:center}
+h1{color:#913C67;font-size:1.4rem;margin:0 0 .75rem}
+p{margin:0 0 1rem}
+form{display:flex;gap:.5rem;align-items:center;justify-content:center}
+input{font:inherit;font-size:1.6rem;letter-spacing:.4em;text-align:center;width:7.5rem;padding:.4rem .2rem .4rem .6rem;border:1px solid #aaa;border-radius:.4rem;box-sizing:border-box}
 button{font:inherit;padding:.6rem 1rem;border:0;border-radius:.4rem;background:#913C67;color:#fff;cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
 #say{min-height:3em;margin:.75rem 0 0}
 </style>
-</head><body><h1>Masters Closet</h1>
+</head><body><main><h1>Masters Closet</h1>
 <p>Type the 4-digit PIN the Account screen showed when this laptop was set up.</p>
 <form id="pin-form" autocomplete="off">
 <input id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autofocus aria-label="PIN">
 <button id="go" type="submit">Sign in</button>
 </form>
 <p id="say" role="status"></p>
-</body></html>
+</main></body></html>
 `
 
 const pinScript = `( () => {

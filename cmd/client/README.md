@@ -43,9 +43,9 @@ for 7 days; five wrong ones use the token up, and a new command is needed.
 starts, starts again at each login, and puts Masters Closet among the
 computer's programs. No administrator is needed.
 
-The server builds every kind in its Docker image (`docker/Dockerfile`).
-`scripts/build_client.sh` builds them into `.run/clients/` for a server run
-from here.
+`scripts/build_client.sh` builds every kind into `.run/clients/`.
+`gitPushUpdate.sh` runs it and copies them to the live server's `clients`
+folder, which `docker/run.sh` mounts at `/app/clients`.
 
 ## The browser and the client
 
