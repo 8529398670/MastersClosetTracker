@@ -192,7 +192,6 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 **Status:** built 2026-12-19. An invented family was registered, found by name and by barcode, and checked in with the server stopped, and everything was sent once it was back. Checked in Chrome as an admin, a user and a viewer, in both themes and at phone width. Left: a volunteer trying it on a real laptop with a real scanner.
 
-- The button on the check-in screen says "Check in" and prints nothing. Phase 6 makes it print, and adds reprints and the printer settings.
 - The public website's address is a closet setting now (`ticket.public_url`). Without it there is no phone pass. Phase 7 brings it over from the old settings, with the calendar link.
 - Deleting a family or a check-in is for admins only, so only they are offered Undo after adding one.
 
@@ -207,7 +206,12 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 ### Phase 6: Printing
 
-- `cmd/printer` is one Go program for Windows and macOS that starts at login. It reuses the old `server/printer` and SumatraPDF.
+**Status:** built 2026-12-19. With a stand-in for the printer, tickets printed from Chrome through the helper and from the browser's own print page, also with the server stopped, and their barcodes and QR codes scanned. Covered: every ticket language, guest tickets, reprints, and a printer that fails. The helper was installed, restarted after a crash, and removed on a Mac. Left: the Windows helper has only been compiled, never run, and no ticket has come out of a real label printer yet.
+
+- `scripts/build_printer.sh <closet address>` makes a zip with an installer for Windows and for each kind of Mac. `cmd/printer/README.md` says how to install it.
+- `cmd/printer` is one Go program for Windows and macOS that starts at login. It draws tickets like the old `server/printer`, and prints through SumatraPDF on Windows.
+- The browser words the ticket and the helper draws it, so translations are in one place. Arabic, Persian, Urdu and Hindi letters now join as they should; the old app printed them apart.
+- The old font and SumatraPDF path settings are gone. The helper brings its own fonts and SumatraPDF, and takes no path or command from the page.
 - It listens only on `127.0.0.1`, accepts requests only from the closet's address, and checks both the `Origin` and `Host` headers.
 - The app's security policy allows `connect-src` to the helper's address and nothing else new.
 - If the helper is not running, the browser opens a 4x6 print page that it draws itself. The helper normally draws the ticket, and the server cannot because it cannot read the data.

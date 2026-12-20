@@ -122,7 +122,10 @@ const ClosetDay = ClosetScreens.add( {
       cell( "name" , name ) , cell( "time" , visit.time.slice( 0 , 5 ) ) , cell( "kind" , visit.type ) , cell( "for" , visit.shopping.shopping_for , true ),
       ...this.ITEMS.map( ( item ) => cell( "item_" + item , visit.shopping[ item ] , true ) ),
     ];
-    cells.push( Dom.el( "td" , { children: admin ? [ Dom.el( "div" , { class: "row-actions" , children: [ ClosetScreens.button( "" , () => this.remove( [ visit ] , "undo_visit" ) , { tone: "outline-danger" , icon: "bi-trash" , label: ClosetScreens.text( "delete_visit" , { name: visit.name } ) , class: "btn-sm" } ) ] } ) ] : [] } ) );
+    const actions = [];
+    if ( ClosetPrinter.can( visit.ULID ) ) actions.push( ClosetScreens.button( "" , () => ClosetPrinter.visit( visit.ULID ) , { icon: "bi-printer" , label: ClosetScreens.text( "print_visit" , { name: visit.name } ) , class: "btn-sm" , write: true } ) );
+    if ( admin ) actions.push( ClosetScreens.button( "" , () => this.remove( [ visit ] , "undo_visit" ) , { tone: "outline-danger" , icon: "bi-trash" , label: ClosetScreens.text( "delete_visit" , { name: visit.name } ) , class: "btn-sm" } ) );
+    cells.push( Dom.el( "td" , { children: actions.length ? [ Dom.el( "div" , { class: "row-actions" , children: actions } ) ] : [] } ) );
     return Dom.el( "tr" , { class: extra ? "closet-row-extra" : visit.first_visit ? "closet-row-first" : "" , children: cells } );
   },
 

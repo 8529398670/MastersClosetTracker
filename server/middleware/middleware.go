@@ -42,13 +42,14 @@ func SecurityHeaders( settings *config.Holder ) ( handler fiber.Handler ) {
 	return
 }
 
-// contentSecurityPolicy allows this origin only.
+// contentSecurityPolicy allows this origin only, and the print helper on the
+// laptop itself (cmd/printer).
 const contentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self'; " +
 	"style-src 'self'; " +
 	"img-src 'self' data:; " +
 	"font-src 'self'; " +
-	"connect-src 'self'; " +
+	"connect-src 'self' http://127.0.0.1:5961; " +
 	"object-src 'none'; " +
 	"base-uri 'self'; " +
 	"form-action 'self'; " +

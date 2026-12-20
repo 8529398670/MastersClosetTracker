@@ -76,7 +76,7 @@ const ClosetCheckIn = ClosetScreens.add( {
     this.lookup.value = "";
     this.keys = 0;
     Dom.show( Dom.get( "check-in-panel" ) , false );
-    [ "check-in-results" , "check-in-who" , "check-in-verified" , "check-in-choice" , "check-in-people" , "check-in-balance" , "ticket-barcode" , "ticket-pass" , "check-in-flash-text" , "check-in-wait-text" ].forEach( ( id ) => Dom.clear( Dom.get( id ) ) );
+    [ "check-in-results" , "check-in-who" , "check-in-verified" , "check-in-choice" , "check-in-people" , "check-in-balance" , "ticket-barcode" , "ticket-pass" , "check-in-flash-text" , "check-in-flash-print" , "check-in-wait-text" ].forEach( ( id ) => Dom.clear( Dom.get( id ) ) );
     Dom.get( "ticket-name" ).value = "";
     Dom.show( Dom.get( "check-in-flash" ) , false );
     ClosetPass.hide( Dom.get( "check-in-pass-button" ) , Dom.get( "check-in-pass" ) );
@@ -86,10 +86,12 @@ const ClosetCheckIn = ClosetScreens.add( {
     this.lookup.focus();
   },
 
-  flash( text , bad ) {
+  // printed: a visit whose ticket can be printed again from here.
+  flash( text , bad , printed ) {
     const line = Dom.get( "check-in-flash" );
     line.className = "alert " + ( bad ? "alert-warning" : "alert-success" );
     Dom.text( Dom.get( "check-in-flash-text" ) , text );
+    Dom.swap( Dom.get( "check-in-flash-print" ) , printed && ClosetPrinter.can( printed ) && ClosetPrinter.button( printed , { class: "btn-sm ms-2" } ) );
     Dom.show( line , true );
   },
 
@@ -263,9 +265,11 @@ const ClosetCheckIn = ClosetScreens.add( {
     ClosetScreens.verified( Dom.get( "check-in-verified" ) , user.verified );
     Dom.get( "check-in-wait" ).className = "alert " + ( result.allowed ? "alert-success" : "alert-danger" );
     Dom.text( Dom.get( "check-in-wait-text" ) , result.allowed ? ClosetScreens.text( "cleared" ) : result.days_remaining ? ClosetScreens.count( "too_soon" , result.days_remaining ) : ClosetScreens.text( "too_soon_today" ) );
-    // Too soon: serving them anyway is a choice, not the plain button.
+    // Too soon: serving them anyway is a choice, not the plain button. So is
+    // another copy of the ticket they got.
+    const last = user.check_ins[ user.check_ins.length - 1 ];
     Dom.show( Dom.get( "check-in-button" ) , result.allowed );
-    Dom.swap( Dom.get( "check-in-choice" ) , ...( result.allowed ? [] : [ ClosetScreens.button( ClosetScreens.text( "check_in_anyway" ) , () => this.checkIn( false ) , { tone: "warning" , write: true } ) ] ) );
+    Dom.swap( Dom.get( "check-in-choice" ) , ...( result.allowed ? [] : [ last && ClosetPrinter.can( last.ULID ) && ClosetPrinter.button( last.ULID ) , ClosetScreens.button( ClosetScreens.text( "check_in_anyway" ) , () => this.checkIn( false ) , { tone: "warning" , write: true } ) ] ) );
     const { general , shoes , seasonals , accessories } = user.balance;
     const rows = { tops: general.tops , bottoms: general.bottoms , dresses: general.dresses , shoes: shoes , seasonals: seasonals , accessories: accessories };
     Dom.swap( Dom.get( "check-in-balance" ) , ...Object.entries( rows ).map( ( [ item , line ] ) => Dom.el( "tr" , { children: [
@@ -431,20 +435,23 @@ const ClosetCheckIn = ClosetScreens.add( {
       else visit = await run();
     } catch ( error ) {
       if ( error.code !== "closet_recent_visit" ) App.showError( Dom.worded( error ) );
-      else if ( this.at && this.at.user.uuid === family ) this.askAgain();
+      else if ( this.at && this.at.user.uuid === family ) this.askAgain( error.visit_id );
       return;
     }
     if ( ClosetScreens.desk !== desk ) return;
     this.reset();
-    this.flash( ClosetScreens.text( "checked_in" , { name: visit.name , date: visit.date , time: visit.time.slice( 0 , 5 ) } ) );
+    this.flash( ClosetScreens.text( "checked_in" , { name: visit.name , date: visit.date , time: visit.time.slice( 0 , 5 ) } ) , false , id );
+    // Not waited for: the next family can be looked up meanwhile.
+    ClosetPrinter.visit( id , true );
   },
 
   // They were checked in a moment ago, here or by another volunteer.
-  askAgain() {
+  askAgain( visit_id ) {
     this.paintFamily();
     Dom.show( Dom.get( "check-in-button" ) , false );
     Dom.swap( Dom.get( "check-in-choice" ),
       Dom.el( "span" , { text: ClosetScreens.text( "just_checked_in" ) } ),
+      ClosetPrinter.can( visit_id ) && ClosetPrinter.button( visit_id ),
       ClosetScreens.button( ClosetScreens.text( "check_in_again" ) , () => this.checkIn( true ) , { tone: "warning" , write: true } ) );
   },
 } );

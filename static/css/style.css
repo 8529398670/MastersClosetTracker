@@ -989,3 +989,14 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-ticket-with-pass { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .closet-ticket-with-pass .closet-ticket-pass { grid-row: 1 / span 2; max-width: 110px; font-size: 0.75rem; }
 .closet-ticket .closet-code { color: #444; }
+
+/* The pages of the browser's print window (print_page.js). They have a size
+   while they are drawn, to measure text, but are never on the screen. */
+.closet-print { position: fixed; top: 0; left: -100in; visibility: hidden; }
+.closet-print svg { display: block; overflow: hidden; background: #fff; fill: #000; }
+@media print {
+  .closet-printing { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .closet-printing > :not(.closet-print) { display: none !important; }
+  .closet-printing > .closet-print { position: static; visibility: visible; }
+  .closet-print svg:not(:last-child) { break-after: page; }
+}

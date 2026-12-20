@@ -19,6 +19,8 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `family_form.js` | The form for one family, new or edited |
 | `languages.js` | Ticket languages: their phrases and field labels |
 | `presignup.js` | Reads the code a family makes on the public website |
+| `printer.js` | Words a visit's tickets and prints them, through the print helper (`cmd/printer`) or the browser |
+| `print_page.js` | Draws the tickets for the browser's own print window |
 | `pass.js` | The phone pass: its link and QR code |
 | `docs_crypto.js`, `docs_client.js`, `docs_api.js`, `docs_sync.js` | E2EEDB's browser client |
 

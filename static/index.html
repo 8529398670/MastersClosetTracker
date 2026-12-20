@@ -343,7 +343,7 @@
               <div id="check-in-results" class="mt-3 closet-results" role="status"></div>
             </div>
           </div>
-          <div id="check-in-flash" role="status" hidden><span id="check-in-flash-text"></span></div>
+          <div id="check-in-flash" role="status" hidden><span id="check-in-flash-text"></span><span id="check-in-flash-print"></span></div>
 
           <div id="check-in-new-panel" class="card mb-3" hidden>
             <div class="card-body">
@@ -456,7 +456,7 @@
               <div class="row-actions">
                 <button id="client-save" type="button" class="btn btn-primary" data-i18n="ui.save" data-write></button>
                 <button id="client-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
-                <button id="client-check-in" type="button" class="btn btn-outline-primary" data-i18n="closet.check_in" data-write></button>
+                <button id="client-check-in" type="button" class="btn btn-outline-primary" data-i18n="closet.check_user_in" data-write></button>
                 <button id="client-pass-button" type="button" class="btn btn-outline-secondary" data-i18n="closet.pass_show"></button>
                 <button id="client-delete" type="button" class="btn btn-outline-danger ms-auto" data-i18n="closet.delete_user" hidden></button>
               </div>
@@ -548,7 +548,13 @@
           <form id="closet-settings-form" class="card" autocomplete="off" novalidate>
             <div class="card-body">
               <div id="closet-settings-fields"></div>
-              <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+              <!-- With This laptop's settings, which are the last. -->
+              <datalist id="closet-printer-names"></datalist>
+              <p id="closet-printer-state" class="small text-body-secondary" role="status"></p>
+              <div class="row-actions">
+                <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                <button id="closet-printer-test" type="button" class="btn btn-outline-secondary" data-i18n="closet.printer_test" data-write></button>
+              </div>
             </div>
           </form>
         </section>
@@ -1861,6 +1867,8 @@
   <script src="/js/closet/languages.js"></script>
   <script src="/js/closet/presignup.js"></script>
   <script src="/js/closet/pass.js"></script>
+  <script src="/js/closet/print_page.js"></script>
+  <script src="/js/closet/printer.js"></script>
   <script src="/js/closet/screens.js"></script>
   <script src="/js/closet/family_form.js"></script>
   <script src="/js/closet/check_in.js"></script>

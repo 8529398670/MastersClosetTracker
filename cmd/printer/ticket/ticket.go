@@ -1,0 +1,149 @@
+// Package ticket draws the 4x6 check-in ticket as a PDF, in memory.
+//
+// The browser sends the ticket already worded in the family's language
+// (static/js/closet/printer.js), so the phrases are kept in one place. The
+// layout was tuned against the real label printer by the app this replaces.
+// The browser's own print page draws the same one: change both together.
+package ticket
+
+import (
+	bytes "bytes"
+	_ "embed"
+	fmt "fmt"
+	math "math"
+
+	gofpdf "github.com/jung-kurt/gofpdf"
+)
+
+//go:embed assets/logo.png
+var logoBytes []byte
+
+// The layout's own size in inches. Another page size scales it.
+const (
+	layoutWidth  = 4.0
+	layoutHeight = 6.0
+)
+
+// Item is one line of what each person may take.
+type Item struct {
+	Text string `json:"text"`
+	// Inner: part of the line above it, so further in.
+	Inner bool `json:"inner"`
+}
+
+// Ticket is one page, as it reads.
+type Ticket struct {
+	// Guest titles a guest's own ticket. Empty on the family's.
+	Guest  string `json:"guest"`
+	Family string `json:"family"`
+	Total  string `json:"total"`
+	// Guests counts the guests on the family's ticket. Empty without any.
+	Guests  string `json:"guests"`
+	Each    string `json:"each"`
+	Items   []Item `json:"items"`
+	Name    string `json:"name"`
+	Barcode string `json:"barcode"`
+	// Pass is the phone pass's link, drawn as a QR code beside the barcode.
+	Pass string `json:"pass"`
+	// RTL: the language reads from right to left.
+	RTL bool `json:"rtl"`
+}
+
+// Render draws tickets, one page each, on pages of width by height inches.
+func Render( width float64 , height float64 , tickets []Ticket ) ( content []byte , err error ) {
+	pdf := gofpdf.NewCustom( &gofpdf.InitType{ UnitStr: "in" , Size: gofpdf.SizeType{ Wd: width , Ht: height } } )
+	pdf.SetMargins( 0 , 0 , 0 )
+	pdf.SetAutoPageBreak( false , 0 )
+	text , err := newWriter( pdf )
+	if err != nil { return }
+	scale := math.Min( width / layoutWidth , height / layoutHeight )
+	for at , each := range tickets {
+		pdf.AddPage()
+		pdf.TransformBegin()
+		pdf.TransformTranslate( ( width - layoutWidth * scale ) / 2 , ( height - layoutHeight * scale ) / 2 )
+		pdf.TransformScale( scale * 100 , scale * 100 , 0 , 0 )
+		err = draw( pdf , text , each , at )
+		pdf.TransformEnd()
+		if err != nil { return }
+	}
+	var out bytes.Buffer
+	if err = pdf.Output( &out ); err != nil { return }
+	content = out.Bytes()
+	return
+}
+
+func draw( pdf *gofpdf.Fpdf , text *writer , ticket Ticket , at int ) ( err error ) {
+	const (
+		center    = layoutWidth / 2
+		centerMax = layoutWidth - 0.5
+		edge      = layoutWidth - 0.25
+	)
+	options := gofpdf.ImageOptions{ ImageType: "PNG" , ReadDpi: true }
+	picture := func( name string , content []byte , x float64 , y float64 , width float64 ) {
+		pdf.RegisterImageOptionsReader( name , options , bytes.NewReader( content ) )
+		pdf.ImageOptions( name , x , y , width , 0 , false , options , 0 , "" )
+	}
+	centered := func( line string , size float64 , smallest float64 , y float64 ) {
+		text.centered( text.shape( line , ticket.RTL ) , size , smallest , centerMax , center , y )
+	}
+	phrases := ticket.Guest + ticket.Family + ticket.Total + ticket.Guests + ticket.Each
+	for _ , item := range ticket.Items { phrases += item.Text }
+	// One font for every phrase, whatever letters each of them has.
+	text.prefer( phrases )
+
+	picture( "logo" , logoBytes , 0.5 , 0.10 , 3 )
+
+	// An extra line near the top moves what is under it. The name and the
+	// barcode stay where they are.
+	top , block := 0.0 , 0.0
+	if ticket.Guest != "" {
+		top , block = 0.4 , 0.4
+		centered( ticket.Guest , 18 , 11 , 1.45 + top )
+	}
+	centered( ticket.Family , 20 , 12 , 1.8 + top )
+	centered( ticket.Total , 16 , 9 , 2.1 + top )
+	if ticket.Guests != "" {
+		block += 0.3
+		centered( ticket.Guests , 16 , 9 , 2.4 + top )
+	}
+
+	// What each person may take: all in the largest size that fits every line.
+	const first , step = 0.19 , 0.3
+	lines := []Item{ { Text: ticket.Each } }
+	lines = append( lines , ticket.Items... )
+	shaped , indents , size := []line{} , []float64{} , 12.0
+	for at , item := range lines {
+		indent := first
+		if at > 0 { indent += 0.25 }
+		if item.Inner { indent += 0.25 }
+		each := text.shape( item.Text , ticket.RTL )
+		shaped , indents = append( shaped , each ) , append( indents , indent )
+		size = math.Min( size , each.fit( 12 , 8 , edge - indent ) )
+	}
+	for at , each := range shaped {
+		x := indents[ at ]
+		if ticket.RTL { x = layoutWidth - x - each.width( size ) }
+		text.write( each , size , x , 2.5 + block + step * float64( at ) )
+	}
+
+	// A name may be in another script than the language.
+	text.prefer( ticket.Name )
+	name_x , name_y , name_max , code_y := center , 5.4 , centerMax , 5.5
+	if ticket.Pass != "" {
+		// Two columns: the phone pass on the left, big enough for a phone's
+		// camera, and the name over the barcode on the right.
+		const size , left , top = 1.2 , 0.3 , 4.6
+		var pass []byte
+		if pass , err = passPNG( ticket.Pass , passLevel ); err != nil { return }
+		picture( fmt.Sprintf( "pass-%d" , at ) , pass , left , top , size )
+		column := left + size + 0.2
+		name_max = edge - column
+		name_x , name_y , code_y = column + name_max / 2 , 5.1 , 5.25
+	}
+	text.centered( text.shape( ticket.Name , false ) , 16 , 8 , name_max , name_x , name_y )
+	if ticket.Barcode != "" {
+		const width , height = 1.5 , 0.4
+		err = drawBarcode( pdf , ticket.Barcode , name_x - width / 2 , code_y , width , height )
+	}
+	return
+}

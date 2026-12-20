@@ -5,18 +5,63 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   inputs: new Map(),
 
   init() {
+    Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
     Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
   },
 
-  // The printer's are left out until there is something to print with.
-  fields() { return ClosetSettings.fields.filter( ( field ) => !field.path.startsWith( "printer." ) ); },
-
-  open() { if ( !this.editing() ) this.paint(); },
+  open() {
+    if ( !this.editing() ) this.paint();
+    this.findPrinters();
+  },
   refresh() { if ( !this.editing() ) this.paint(); },
 
   clear() {
     this.inputs.clear();
     Dom.clear( Dom.get( "closet-settings-fields" ) );
+  },
+
+  // Says whether the print helper is there, and offers the printers it knows.
+  // Asking also makes the browser ask its own question, whether the page may
+  // reach this computer, here rather than with a family waiting.
+  async findPrinters() {
+    const state = Dom.get( "closet-printer-state" );
+    Dom.text( state , ClosetScreens.text( "printer_looking" ) );
+    let names = null , text;
+    try {
+      names = await ClosetPrinter.printers();
+      text = names === null ? ClosetScreens.text( "printer_no_helper" ) : ClosetScreens.count( "printer_found" , names.length );
+    } catch ( error ) {
+      text = ClosetPrinter.reason( error );
+    }
+    Dom.text( state , text );
+    Dom.get( "closet-printer-names" ).replaceChildren( ...( names || [] ).map( ( name ) => Dom.el( "option" , { attrs: { value: name } } ) ) );
+  },
+
+  // Prints a ticket of nobody, with what the form says now, saved or not.
+  async test() {
+    const { values } = ClosetScreens;
+    const now = { ...values };
+    try {
+      Object.entries( this.edits() ).forEach( ( [ path , raw ] ) => { now[ path ] = ClosetSettings.read( path , raw ); } );
+    } catch ( error ) {
+      this.wrong( error );
+      return;
+    }
+    try {
+      if ( await ClosetPrinter.print( [ ClosetPrinter.sample( now ) ] , now ) === "printer" ) Dom.toast( ClosetScreens.count( "printed" , 1 ) , "ok" );
+    } catch ( error ) {
+      App.showError( ClosetPrinter.reason( error ) );
+    }
+    this.findPrinters();
+  },
+
+  // Says what is wrong with a setting, beside it.
+  wrong( error ) {
+    const at = this.inputs.get( error.path );
+    const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
+    if ( !at ) return App.showError( text );
+    Dom.fieldError( at.input , text );
+    at.input.focus();
   },
 
   read( path ) {
@@ -34,7 +79,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const { values , admin } = ClosetScreens;
     this.inputs.clear();
     const sections = new Map();
-    this.fields().forEach( ( field ) => {
+    ClosetSettings.fields.forEach( ( field ) => {
       if ( !sections.has( field.section ) ) sections.set( field.section , [] );
       sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
     } );
@@ -53,6 +98,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     else input.value = value;
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
     input.disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
+    if ( path === "printer.printer_name" ) input.setAttribute( "list" , "closet-printer-names" );
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
     this.inputs.set( path , { input: input , start: kind === "bool" ? input.checked : input.value } );
     const label = Dom.el( "label" , { class: kind === "bool" ? "form-check-label" : "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
@@ -78,11 +124,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     try {
       await Undo.run( { label: ClosetScreens.text( "undo_settings" ) , toast: true , do: () => set( edits ) , undo: () => set( before ) } );
     } catch ( error ) {
-      const at = this.inputs.get( error.path );
-      const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
-      if ( !at ) return App.showError( text );
-      Dom.fieldError( at.input , text );
-      at.input.focus();
+      this.wrong( error );
       return;
     }
     Undo.saved( Dom.get( "closet-settings-form" ) );

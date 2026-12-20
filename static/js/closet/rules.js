@@ -604,8 +604,6 @@ const ClosetSettings = {
     { path: "printer.speed" , section: "laptop" , kind: "int" , laptop: true , def: 2 , low: 1 , high: 20 },
     { path: "printer.page_width" , section: "laptop" , kind: "float" , laptop: true , def: 4 , low: 1 , high: 20 },
     { path: "printer.page_height" , section: "laptop" , kind: "float" , laptop: true , def: 6 , low: 1 , high: 20 },
-    { path: "printer.font_name" , section: "laptop" , kind: "text" , laptop: true , def: "ComicNeue" },
-    { path: "printer.sumatra_path" , section: "laptop" , kind: "text" , laptop: true , def: "" },
     { path: "station.name" , section: "laptop" , kind: "text" , laptop: true , def: "" },
   ],
 

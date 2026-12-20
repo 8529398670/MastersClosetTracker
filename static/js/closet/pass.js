@@ -35,6 +35,26 @@ const ClosetPass = {
     holder.replaceChildren( frame );
   },
 
+  // The code for a ticket: a picture's data: address, in the label printer's
+  // black and white.
+  async picture( url ) {
+    const code = new QRCodeStyling( {
+      width: 480 , height: 480 , type: "canvas" , data: url , image: "/img/verified.png",
+      qrOptions: { errorCorrectionLevel: "Q" },
+      dotsOptions: { color: "#000000" , type: "classy-rounded" },
+      cornersSquareOptions: { color: "#000000" , type: "extra-rounded" },
+      backgroundOptions: { color: "#ffffff" },
+      imageOptions: { margin: 8 },
+    } );
+    const drawn = await code.getRawData( "png" );
+    return new Promise( ( resolve , reject ) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve( reader.result );
+      reader.onerror = () => reject( reader.error );
+      reader.readAsDataURL( drawn );
+    } );
+  },
+
   // A button that shows and hides the code in holder. of() answers what draw
   // takes.
   toggle( button , holder , of ) {

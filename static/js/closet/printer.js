@@ -1,0 +1,132 @@
+// Printing tickets: through the print helper on this laptop (cmd/printer), or,
+// without it, in the browser's own print window (print_page.js). Either way
+// the ticket is worded here, from the visit's record.
+const ClosetPrinter = {
+  // Also in the server's security policy and in cmd/printer/serve.go.
+  HELPER: "http://127.0.0.1:5961",
+  // Longer than the helper gives the printer.
+  WAIT_MS: 60 * 1000,
+
+  // ---- the ticket -----------------------------------------------------------
+
+  // The pages of a visit: the family's ticket, unless nobody of it shopped,
+  // and one for each guest when asked for. record: the visit as it is stored.
+  // Its ticket was kept with it, so printing again gives the same.
+  tickets( record , values ) {
+    const { ticket , shopping_for , guests } = record;
+    // A visit from before tickets were kept has none.
+    if ( !ticket ) return [];
+    const own = ticket.print_guest_tickets;
+    const pages = shopping_for ? [ this.page( ticket , { people: shopping_for , guests: own ? 0 : guests } , values ) ] : [];
+    for ( let guest = 1; own && guest <= guests; guest += 1 ) pages.push( this.page( ticket , { people: 1 , guest: guest } , values ) );
+    return pages;
+  },
+
+  page( ticket , { people , guests = 0 , guest = 0 } , values ) {
+    const { code , rtl } = ClosetLanguages.of( ticket.language );
+    const line = ( name , count ) => ClosetLanguages.phrase( code , name ).replace( "%d" , count );
+    const some = ( name , count ) => "( " + count + " ) " + line( name + ( count === 1 ? "_singular" : "_plural" ) , count );
+    return {
+      rtl: rtl,
+      guest: guest ? line( "guest" , guest ) : "",
+      family: line( "family_size" , people ),
+      total: line( "total_items" , ticket.clothing_per_person * people ),
+      guests: guests ? line( guests === 1 ? "guests_line_singular" : "guests_line_plural" , guests ) : "",
+      each: line( "per_person" ),
+      items: [
+        { text: line( "clothing_items" , ticket.clothing_per_person ) },
+        { text: line( "pants_limit" , ticket.pants_limit ) , inner: true },
+        { text: some( "shoe" , ticket.shoes_limit ) },
+        { text: some( "accessory" , ticket.accessories_limit ) },
+        { text: some( "seasonal" , ticket.seasonal_limit ) },
+      ],
+      name: ticket.family_name,
+      barcode: ticket.barcode || "",
+      pass: values[ "ticket.handoff_qr" ] ? ClosetPass.url( values[ "ticket.public_url" ] , ticket.barcode ) : "",
+    };
+  },
+
+  // One of nobody, to try the printer with.
+  sample( values ) {
+    const limit = ( name ) => values[ "balance." + name ];
+    return this.page( {
+      clothing_per_person: limit( "general.total" ) , pants_limit: limit( "general.bottoms" ) , shoes_limit: limit( "shoes" ) , accessories_limit: limit( "accessories" ) , seasonal_limit: limit( "seasonals" ),
+      family_name: I18n.get( "closet.print_sample_name" ) , language: "en" , barcode: "0123456789",
+    } , { people: 1 } , values );
+  },
+
+  // ---- the helper -----------------------------------------------------------
+
+  // Its answer, or null when nothing answers: it is not installed, not
+  // running, set up for another address, or the browser was told not to reach
+  // it. A refusal is an Error with its code.
+  async ask( path , body ) {
+    let response;
+    const ended = new AbortController();
+    const timer = window.setTimeout( () => ended.abort() , this.WAIT_MS );
+    try {
+      response = await fetch( this.HELPER + path , { signal: ended.signal , credentials: "omit" , ...( body ? { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( body ) } : {} ) } );
+      const answer = await response.json();
+      if ( response.ok ) return answer;
+      throw Object.assign( new Error( answer.error ) , { detail: answer.detail } );
+    } catch ( error ) {
+      // It may have printed after all, so nothing is printed instead.
+      if ( ended.signal.aborted ) throw new Error( "printer_slow" );
+      if ( response ) throw error;
+      return null;
+    } finally {
+      window.clearTimeout( timer );
+    }
+  },
+
+  // The names of this laptop's printers, or null without the helper.
+  async printers() {
+    const answer = await this.ask( "/status" );
+    return answer && answer.printers;
+  },
+
+  // ---- printing -------------------------------------------------------------
+
+  // Answers "printer" or "browser", whichever it went to. values: the settings.
+  async print( tickets , values ) {
+    const size = { width: values[ "printer.page_width" ] , height: values[ "printer.page_height" ] };
+    const printer = values[ "printer.printer_name" ];
+    if ( printer && await this.ask( "/print" , { printer: printer , speed: values[ "printer.speed" ] , ...size , tickets: tickets } ) ) return "printer";
+    await ClosetPrintPage.open( tickets , size );
+    return "browser";
+  },
+
+  // Whether a visit has anything to print.
+  can( id ) {
+    const { desk , values } = ClosetScreens;
+    const visit = desk.index.visit( id );
+    return visit !== null && this.tickets( visit.data , values ).length > 0;
+  },
+
+  // Prints a visit's tickets, the first time or again, and says how it went.
+  // The visit is saved whatever happens here. quiet: only say when it failed,
+  // which leaves the offer to undo the check-in on the screen.
+  async visit( id , quiet = false ) {
+    const { desk , values } = ClosetScreens;
+    const visit = desk.index.visit( id );
+    const tickets = visit ? this.tickets( visit.data , values ) : [];
+    if ( !tickets.length ) return;
+    try {
+      if ( await this.print( tickets , values ) === "printer" && !quiet ) Dom.toast( ClosetScreens.count( "printed" , tickets.length ) , "ok" );
+    } catch ( error ) {
+      if ( ClosetScreens.desk !== desk ) return;
+      const text = ClosetScreens.text( "print_failed" , { name: visit.data.name , reason: this.reason( error ) } );
+      if ( !await Dom.confirm( text ) || ClosetScreens.desk !== desk ) return;
+      ClosetPrintPage.open( tickets , { width: values[ "printer.page_width" ] , height: values[ "printer.page_height" ] } ).catch( ( problem ) => App.showError( Dom.worded( problem ) ) );
+    }
+  },
+
+  // What went wrong, with what the computer said about it.
+  reason( error ) {
+    return Dom.worded( error ) + ( error.detail ? " (" + error.detail + ")" : "" );
+  },
+
+  button( id , options ) {
+    return ClosetScreens.button( ClosetScreens.text( "print_again" ) , () => this.visit( id ) , { icon: "bi-printer" , write: true , ...options } );
+  },
+};

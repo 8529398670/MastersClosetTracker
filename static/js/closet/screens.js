@@ -57,7 +57,14 @@ const ClosetScreens = {
     if ( screen ) screen.refresh();
   },
 
-  clear() { this.all.forEach( ( screen ) => screen.clear() ); },
+  clear() {
+    this.all.forEach( ( screen ) => screen.clear() );
+    ClosetPrintPage.close();
+    // A question may name a family.
+    const asked = bootstrap.Modal.getInstance( Dom.get( "confirm-modal" ) );
+    if ( asked ) asked.hide();
+    Dom.clear( Dom.get( "confirm-text" ) );
+  },
 
   // ---- text -----------------------------------------------------------------
 
