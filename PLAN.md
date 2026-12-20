@@ -245,7 +245,7 @@ For the real import: copy the old databases again after their last use, run the 
 
 ### The public website
 
-**Status:** built 2026-12-20 and checked with invented families, in Chrome as the family's phone and the laptop. Not running yet: it needs the live closet's website key. Left: a real phone with the desk's scanner, then the switch from the old website.
+**Status:** built 2026-12-20 and checked with invented families, in Chrome as the family's phone and the laptop. Live at the public address since then, with the calendar and the QR code. The form stays hidden until the live closet has a website key. Left: that key, then a real phone with the desk's scanner.
 
 A small container of its own, from this repository (`site/`, `docker/site/Dockerfile`, `docker/run_site.sh`). It has no database, no accounts and no way to reach the closet app.
 
@@ -259,9 +259,9 @@ A small container of its own, from this repository (`site/`, `docker/site/Docker
 
 **Accepted limits:** anyone who finds a ticket can open its info on the website. Anyone who knows a barcode can make a change code, which is why a volunteer accepts it. The website's server briefly gets the barcode and the encrypted code, to give them back as a cookie that outlasts Safari's seven days.
 
-**To switch:** make the website key, fill in the `website` section of `config.yaml`, and run it on its own port (26871) beside the old website. Try a phone and the scanner, point the public address at the new port, then stop the old website. Laptops need the new print helper before the website key is made.
+**To turn the form on:** make the website key, put it in `website.key` in `config.yaml`, and run `docker/run_site.sh`. Then try a phone and the scanner. Laptops need the new print helper before the website key is made.
 
-**Done when:** a family's change goes from their own phone through the desk's scanner into the closet, and the old website is off.
+**Done when:** a family's change goes from their own phone through the desk's scanner into the closet.
 
 ### Phase 8: Pilot and switch
 
@@ -271,7 +271,7 @@ A small container of its own, from this repository (`site/`, `docker/site/Docker
 4. Set up each laptop: disk encryption, browser, print helper, sign-in link, PIN, and a test ticket.
 5. Import once, after the old system's last use, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
 6. Fix what the day turned up and switch every laptop.
-7. Turn the old hub, remote database and laptop apps off only when the project owner approves. The public website is replaced on its own schedule (above), so printed QR passes still work.
+7. Turn the old hub, remote database and laptop apps off only when the project owner approves. The public website was replaced on its own (above), and printed QR passes still work.
 
 **Going back:** if the pilot fails, return to the old system and enter that day's check-ins there from the new app's day export. Nothing old is changed or deleted before step 7.
 
