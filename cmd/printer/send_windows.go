@@ -30,8 +30,12 @@ func printers() ( names []string , err error ) {
 	return
 }
 
+// loaded: Windows does not know what is in a printer. SumatraPDF prints on the
+// paper set in the printer's preferences, and shrinks a ticket too large for it.
+func loaded( string ) ( ready []paper ) { return }
+
 // The speed is the printer's own setting on Windows.
-func send( printer string , _ int , content []byte ) ( err error ) {
+func send( printer string , _ int , _ paper , content []byte ) ( err error ) {
 	self , err := os.Executable()
 	if err != nil { return }
 	program := filepath.Join( filepath.Dir( self ) , sumatra )

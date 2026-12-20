@@ -49,18 +49,19 @@ type Ticket struct {
 	RTL bool `json:"rtl"`
 }
 
-// Render draws tickets, one page each, on pages of width by height inches.
-func Render( width float64 , height float64 , tickets []Ticket ) ( content []byte , err error ) {
-	pdf := gofpdf.NewCustom( &gofpdf.InitType{ UnitStr: "in" , Size: gofpdf.SizeType{ Wd: width , Ht: height } } )
+// Render draws tickets of width by height inches in the middle of paper, one on
+// each page. They are smaller when the paper is.
+func Render( width float64 , height float64 , paperWidth float64 , paperHeight float64 , tickets []Ticket ) ( content []byte , err error ) {
+	pdf := gofpdf.NewCustom( &gofpdf.InitType{ UnitStr: "in" , Size: gofpdf.SizeType{ Wd: paperWidth , Ht: paperHeight } } )
 	pdf.SetMargins( 0 , 0 , 0 )
 	pdf.SetAutoPageBreak( false , 0 )
 	text , err := newWriter( pdf )
 	if err != nil { return }
-	scale := math.Min( width / layoutWidth , height / layoutHeight )
+	scale := math.Min( math.Min( width , paperWidth ) / layoutWidth , math.Min( height , paperHeight ) / layoutHeight )
 	for at , each := range tickets {
 		pdf.AddPage()
 		pdf.TransformBegin()
-		pdf.TransformTranslate( ( width - layoutWidth * scale ) / 2 , ( height - layoutHeight * scale ) / 2 )
+		pdf.TransformTranslate( ( paperWidth - layoutWidth * scale ) / 2 , ( paperHeight - layoutHeight * scale ) / 2 )
 		pdf.TransformScale( scale * 100 , scale * 100 , 0 , 0 )
 		err = draw( pdf , text , each , at )
 		pdf.TransformEnd()

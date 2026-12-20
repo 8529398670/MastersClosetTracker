@@ -34,6 +34,6 @@ func TestRender( t *testing.T ) {
 	each := Ticket{ Family: "Family Size ( 2 )" , Total: "Total ( 12 )" , Each: "Per Person :" , Items: []Item{ { Text: "( 6 ) Clothing Items" } } , Name: "Testina Sample" , Barcode: "abC-9" , Pass: "https://example.org/#abC-9" }
 	guest := each
 	guest.Guest = "Guest ( 1 )"
-	content , err := Render( 4 , 6 , []Ticket{ each , guest , {} } )
+	content , err := Render( 4 , 6 , 4 , 6 , []Ticket{ each , guest , {} } )
 	if err != nil || bytes.HasPrefix( content , []byte( "%PDF" ) ) == false || bytes.Contains( content , []byte( "/Count 3" ) ) == false { t.Fatalf( "%d bytes, %v" , len( content ) , err ) }
 }

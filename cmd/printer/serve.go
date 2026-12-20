@@ -32,7 +32,8 @@ type helper struct {
 	// One ticket at a time.
 	printing sync.Mutex
 	printers func() ( []string , error )
-	send     func( printer string , speed int , content []byte ) error
+	loaded   func( printer string ) []paper
+	send     func( printer string , speed int , on paper , content []byte ) error
 }
 
 // order is what the page sends to /print. Nothing in it is a path or a
@@ -50,7 +51,7 @@ func serve( folder string ) ( err error ) {
 	if err != nil { return }
 	ctx , stop := context.WithCancel( context.Background() )
 	defer stop()
-	handler := &helper{ settings: found , stop: stop , printers: printers , send: send }
+	handler := &helper{ settings: found , stop: stop , printers: printers , loaded: loaded , send: send }
 	server := &http.Server{ Addr: address , Handler: handler , ReadTimeout: 10 * time.Second , IdleTimeout: time.Minute , MaxHeaderBytes: 16 << 10 }
 	ended := make( chan error , 1 )
 	go func() { ended <- server.ListenAndServe() }()
@@ -140,14 +141,18 @@ func ( helper *helper ) print( w http.ResponseWriter , r *http.Request ) {
 		return
 	}
 	var content []byte
-	if err == nil { content , err = ticket.Render( asked.Width , asked.Height , asked.Tickets ) }
-	if err == nil { err = helper.send( asked.Printer , asked.Speed , content ) }
+	var on paper
+	if err == nil {
+		on = choose( helper.loaded( asked.Printer ) , asked.Width , asked.Height )
+		content , err = ticket.Render( asked.Width , asked.Height , on.Width , on.Height , asked.Tickets )
+	}
+	if err == nil { err = helper.send( asked.Printer , asked.Speed , on , content ) }
 	if err != nil {
 		log.Printf( "print: %v" , err )
 		refuse( w , http.StatusInternalServerError , "printer_failed" , err.Error() )
 		return
 	}
-	log.Printf( "printed %d on %q" , len( asked.Tickets ) , asked.Printer )
+	log.Printf( "printed %d on %q, paper %gx%g" , len( asked.Tickets ) , asked.Printer , on.Width , on.Height )
 	answer( w , http.StatusOK , map[string]any{ "printed": len( asked.Tickets ) } )
 }
 

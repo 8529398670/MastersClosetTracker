@@ -17,6 +17,13 @@ right-click `install.command` and choose Open.
 
 Then pick the printer in the closet, under Closet settings, This laptop.
 
+On a Mac, a network printer is asked what paper is in it. A ticket goes on its
+own size when that is loaded, and otherwise at that size in the middle of the
+smallest loaded paper it fits on, so the printer does not stop to ask for other
+paper. A printer that does not say, such as one on a USB cable, gets the
+ticket's own size. On Windows, the paper is the one set in the printer's
+preferences: set it to 4x6 for a label printer.
+
 | Command | What it does |
 |---|---|
 | `install <address>...` | Installs it for these closets, and replaces an older copy |

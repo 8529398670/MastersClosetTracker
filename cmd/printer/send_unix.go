@@ -18,11 +18,14 @@ func printers() ( names []string , err error ) {
 	return
 }
 
-func send( printer string , speed int , content []byte ) ( err error ) {
+// Other paper than the ticket's is named, and the page is already its size.
+func send( printer string , speed int , on paper , content []byte ) ( err error ) {
 	// A ticket that is stuck must not hold up the next one.
 	_ , _ = run( "cancel" , "-a" , printer )
+	fit := "fit-to-page"
+	if on.Name != "" { fit = "media=" + on.Name }
 	err = asFile( content , func( path string ) ( err error ) {
-		_ , err = run( "lp" , "-d" , printer , "-o" , fmt.Sprintf( "PrintSpeed=%d" , speed ) , "-o" , "fit-to-page" , path )
+		_ , err = run( "lp" , "-d" , printer , "-o" , fmt.Sprintf( "PrintSpeed=%d" , speed ) , "-o" , fit , path )
 		return
 	} )
 	return
