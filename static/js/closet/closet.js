@@ -107,6 +107,25 @@ const Closet = {
     document.addEventListener( "visibilitychange" , () => this.lockIfIdle() );
     window.setInterval( () => this.paintStatus() , 30 * 1000 );
     if ( ClosetClient.on ) window.setInterval( () => { if ( this.store ) ClosetClient.seen( ClosetLink.share ); } , 30 * 1000 );
+    window.setInterval( () => this.sendSheet() , 5 * 60 * 1000 );
+  },
+
+  // Sends the days that changed to the Google Sheet, if there is one: a
+  // minute after the last change, so a busy desk sends once in a while.
+  sendSheetSoon( delayMs = 60 * 1000 ) {
+    if ( this.sheetTimer || !this.desk || !this.desk.googleSheet ) return;
+    this.sheetTimer = window.setTimeout( () => {
+      this.sheetTimer = null;
+      this.sendSheet();
+    } , delayMs );
+  },
+
+  // How it went shows on the Export page, not as an error.
+  async sendSheet() {
+    const desk = this.desk;
+    if ( !this.store || !desk || !desk.googleSheet ) return;
+    await desk.sendDays().catch( () => {} );
+    if ( this.desk === desk ) ClosetExportPage.paintSheet();
   },
 
   say( message ) {
@@ -606,9 +625,11 @@ const Closet = {
     }
     if ( this.ready ) {
       ClosetScreens.refresh();
+      this.sendSheetSoon();
     } else {
       this.ready = true;
       ClosetScreens.open();
+      this.sendSheetSoon( 5 * 1000 );
     }
     Dom.show( Dom.get( "sync-broken" ) , this.desk.broken > 0 );
     Dom.text( Dom.get( "sync-broken" ) , I18n.get( "closet.broken" ).replace( "{count}" , this.desk.broken ) );

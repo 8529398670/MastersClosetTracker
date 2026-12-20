@@ -42,14 +42,15 @@ func SecurityHeaders( settings *config.Holder ) ( handler fiber.Handler ) {
 	return
 }
 
-// contentSecurityPolicy allows this origin only, and the laptop client on the
-// laptop itself (cmd/client).
+// contentSecurityPolicy allows this origin only, the laptop client on the
+// laptop itself (cmd/client), and the closet's Google Sheet script, which
+// answers through script.googleusercontent.com (static/google_sheet.txt).
 const contentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self'; " +
 	"style-src 'self'; " +
 	"img-src 'self' data:; " +
 	"font-src 'self'; " +
-	"connect-src 'self' http://127.0.0.1:5961; " +
+	"connect-src 'self' http://127.0.0.1:5961 https://script.google.com https://script.googleusercontent.com; " +
 	"object-src 'none'; " +
 	"base-uri 'self'; " +
 	"form-action 'self'; " +

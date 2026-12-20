@@ -8,16 +8,21 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
     Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
     Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
+    Dom.onSubmit( Dom.get( "google-sheet-form" ) , ( event ) => this.saveSheet( event ) );
+    Dom.onPress( Dom.get( "google-sheet-remove" ) , () => this.removeSheet() );
+    Dom.onPress( Dom.get( "google-sheet-copy" ) , () => this.copyScript() );
   },
 
   open() {
     if ( !this.editing() ) this.paint();
     this.paintKey();
+    this.paintSheet();
     this.findPrinters();
   },
   refresh() {
     if ( !this.editing() ) this.paint();
     this.paintKey();
+    this.paintSheet();
   },
 
   clear() {
@@ -54,6 +59,46 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     field.value = "";
     await this.paintKey();
     Dom.toast( ClosetScreens.text( "website_key_saved" ) , "ok" );
+  },
+
+  // ---- the Google Sheet (google_sheet.js) ----------------------------------
+
+  paintSheet() {
+    const connected = ClosetScreens.desk.googleSheet !== null;
+    Dom.show( Dom.get( "google-sheet-card" ) , ClosetScreens.admin );
+    Dom.text( Dom.get( "google-sheet-state" ) , ClosetScreens.text( connected ? "google_sheet_on" : "google_sheet_off" ) );
+    Dom.show( Dom.get( "google-sheet-remove" ) , connected );
+  },
+
+  async saveSheet( event ) {
+    event.preventDefault();
+    const { desk } = ClosetScreens , field = Dom.get( "google-sheet-line" );
+    if ( !await ClosetScreens.save( "" , () => desk.setGoogleSheet( field.value ) ) || ClosetScreens.desk !== desk ) return;
+    field.value = "";
+    this.paintSheet();
+    Dom.toast( ClosetScreens.text( "google_sheet_saved" ) , "ok" );
+    Closet.sendSheet();
+  },
+
+  async removeSheet() {
+    const { desk } = ClosetScreens;
+    if ( !await Dom.confirm( ClosetScreens.text( "google_sheet_remove_confirm" ) ) ) return;
+    if ( !await ClosetScreens.save( "" , () => desk.setGoogleSheet( "" ) ) || ClosetScreens.desk !== desk ) return;
+    this.paintSheet();
+  },
+
+  // The script to paste into the sheet, from /google_sheet.txt.
+  async copyScript() {
+    const holder = Dom.get( "google-sheet-script" );
+    try {
+      if ( !holder.textContent ) holder.textContent = await ( await fetch( "/google_sheet.txt" ) ).text();
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+      return;
+    }
+    // It stays shown: without the clipboard, Dom.copy selects it for Ctrl+C.
+    Dom.show( holder , true );
+    await Dom.copy( holder );
   },
 
   // ---- the printer ----------------------------------------------------------

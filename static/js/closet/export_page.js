@@ -9,6 +9,7 @@ const ClosetExportPage = ClosetScreens.add( {
     Dom.onPress( Dom.get( "export-check-ins" ) , () => download( ClosetScreens.desk.exportHistory() ) );
     Dom.onPress( Dom.get( "export-barcodes" ) , () => download( ClosetScreens.desk.exportBarcodes() ) );
     Dom.onPress( Dom.get( "export-copy" ) , () => this.copy() );
+    Dom.onPress( Dom.get( "export-sheet" ) , () => this.sendSheet() );
   },
 
   open() { this.refresh(); },
@@ -19,6 +20,27 @@ const ClosetExportPage = ClosetScreens.add( {
     const calendar = ClosetScreens.values.ical_url;
     Dom.show( Dom.get( "export-calendar-card" ) , calendar !== "" );
     Dom.get( "export-calendar" ).href = calendar || "#";
+    this.paintSheet();
+  },
+
+  // How the last sending to the Google Sheet went, on this laptop.
+  paintSheet() {
+    const { desk } = ClosetScreens , sent = desk.sheetSent;
+    Dom.show( Dom.get( "export-sheet-card" ) , desk.googleSheet !== null );
+    const state = !sent ? ClosetScreens.text( "export_sheet_waiting" )
+      : sent.error ? ClosetScreens.text( "export_sheet_failed" , { reason: Dom.worded( sent.error ) } )
+      : ClosetScreens.text( "export_sheet_sent" , { when: Dom.ago( new Date( sent.at ) ) } );
+    Dom.text( Dom.get( "export-sheet-state" ) , state );
+  },
+
+  async sendSheet() {
+    try {
+      const count = await ClosetScreens.desk.sendDays();
+      Dom.toast( count ? ClosetScreens.count( "export_sheet_done" , count ) : ClosetScreens.text( "export_sheet_none" ) , "ok" );
+    } catch ( error ) {
+      App.showError( Dom.worded( error ) );
+    }
+    this.paintSheet();
   },
 
   async copy() {

@@ -100,6 +100,7 @@ The server's database (`app.db`) has four collections:
 - A disabled account's laptop keeps its copy until it next connects.
 - The server can see ids, sizes, counts and times of changes.
 - If every copy of the key is lost, the data cannot be recovered.
+- A connected Google Sheet holds each collection day's check-ins in the clear, names included. It is outside the closet's encryption: whoever it is shared with can read it.
 
 ## Build phases
 
@@ -280,6 +281,15 @@ A small container of its own, from this repository (`site/`, `docker/site/Docker
 **To turn the form on:** run `docker/website-key.sh` on the server, paste the private half it prints into Closet settings on an unlocked laptop, and run `docker/run_site.sh`. Then try a phone and the scanner.
 
 **Done when:** a family's change goes from their own phone through the desk's scanner into the closet.
+
+### The Google Sheet
+
+Each collection day's check-ins go to their own tab of a Google Sheet that the owner keeps in her own Google account and shares view-only. No Google Cloud project: the sheet's own Apps Script (`static/google_sheet.txt`, copied from Closet settings) is deployed as a web app that runs as her, and its `connect` prints the web app's link and a secret.
+
+- An admin pastes that line into Closet settings. It is kept as the sealed `google-sheet` settings record, so the server never sees it.
+- Every unlocked laptop sends the days whose tab changed since it last sent them: a minute after a change, every 5 minutes, and from "Send now" on the Export page. A tab is the day's sheet of the Check-Ins export. Sending a day again replaces its tab, so laptops sending the same day do no harm.
+- The script keeps tabs newest first by the day each was sent for, and writes text starting with `=`, `+`, `-` or `@` as text, not formulas.
+- A secret that does not match is refused. Running `connect` again makes a new one, which ends the old.
 
 ### Phase 8: Pilot and switch
 

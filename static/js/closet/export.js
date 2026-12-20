@@ -96,8 +96,13 @@ const ClosetExport = {
       total( "GRAND TOTAL" , days ),
     ] } ].concat( days.map( ( day ) => ( {
       name: this.sheetName( ClosetDays.label( day.day ) , used ),
-      rows: [ this.DAY_HEADERS ].concat( index.day( day.day ).map( ( visit ) => this.visitRow( index.checkInView( visit ) ) ) ),
+      rows: this.dayRows( index , day.day ),
     } ) ) );
+  },
+
+  // One day's sheet: a row for each check-in. The Google Sheet gets the same.
+  dayRows( index , day ) {
+    return [ this.DAY_HEADERS ].concat( index.day( day ).map( ( visit ) => this.visitRow( index.checkInView( visit ) ) ) );
   },
 
   visitRow( view ) {

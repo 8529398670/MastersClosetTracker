@@ -1,0 +1,96 @@
+// Master's Closet: one tab for each collection day, newest first.
+//
+// Paste this into the Google Sheet's Extensions > Apps Script, replacing what
+// is there, and save. Then:
+//   1. Deploy > New deployment > Web app. Execute as: Me. Who has access:
+//      Anyone. Deploy, and allow it when Google asks.
+//   2. Pick "connect" in the function list at the top and press Run.
+//   3. Copy the line it prints (View > Logs, or the execution log below) into
+//      Closet Settings > Google Sheet.
+//
+// The closet sends each day's check-ins here. Sending a day again replaces its
+// tab. Only a sender with the secret that "connect" made is accepted; running
+// "connect" again makes a new secret, and the old one stops working.
+
+var DAY_KEY = "closet-day";
+
+function connect() {
+  var url = ScriptApp.getService().getUrl();
+  if (!url) throw new Error("Deploy this as a web app first (Deploy > New deployment > Web app).");
+  var secret = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  PropertiesService.getScriptProperties().setProperty("SECRET", secret);
+  Logger.log(url + "#" + secret);
+}
+
+function doPost(e) {
+  var body;
+  try {
+    body = JSON.parse(e.postData.contents);
+  } catch (error) {
+    return answer({ ok: false, error: "unreadable" });
+  }
+  var secret = PropertiesService.getScriptProperties().getProperty("SECRET");
+  if (!secret || body.secret !== secret) return answer({ ok: false, error: "secret" });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(body.day) || !Array.isArray(body.rows)) return answer({ ok: false, error: "unreadable" });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    putDay(body.day, String(body.name || body.day).slice(0, 100), body.rows);
+  } finally {
+    lock.releaseLock();
+  }
+  return answer({ ok: true });
+}
+
+// The day's tab, made or emptied, placed among the others by date.
+function putDay(day, name, rows) {
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = book.getSheets();
+  var sheet = null;
+  var later = 0;
+  sheets.forEach(function (each) {
+    var of = dayOf(each);
+    if (of === day) sheet = each;
+    else if (of && of > day) later++;
+  });
+  if (sheet) {
+    sheet.clear();
+  } else {
+    sheet = book.insertSheet(freeName(book, name), later);
+    sheet.addDeveloperMetadata(DAY_KEY, day);
+    // A new sheet's own blank first tab goes once a day is in.
+    if (sheets.length === 1 && !dayOf(sheets[0]) && sheets[0].getLastRow() === 0) book.deleteSheet(sheets[0]);
+  }
+  var width = rows.reduce(function (most, row) { return Math.max(most, row.length); }, 1);
+  var cells = rows.map(function (row) {
+    var line = row.map(plain);
+    while (line.length < width) line.push("");
+    return line;
+  });
+  if (cells.length) sheet.getRange(1, 1, cells.length, width).setValues(cells);
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, width).setFontWeight("bold");
+  sheet.autoResizeColumns(1, width);
+}
+
+function dayOf(sheet) {
+  var found = sheet.getDeveloperMetadata().filter(function (each) { return each.getKey() === DAY_KEY; });
+  return found.length ? found[0].getValue() : "";
+}
+
+function freeName(book, name) {
+  var free = name;
+  for (var n = 2; book.getSheetByName(free); n++) free = name + " (" + n + ")";
+  return free;
+}
+
+// Text is kept as text: a name starting with = or + is not run as a formula.
+function plain(value) {
+  if (typeof value === "number") return value;
+  var text = value === null || value === undefined ? "" : String(value);
+  return /^[=+\-@]/.test(text) ? "'" + text : text;
+}
+
+function answer(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}

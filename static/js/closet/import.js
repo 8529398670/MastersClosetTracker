@@ -545,6 +545,7 @@ const ClosetImport = {
       settings: ( data , id ) => {
         const field = ClosetSettings.ofId( id );
         if ( field ) ClosetSettings.read( field.path , data.value );
+        else if ( id === ClosetDesk.GOOGLE_SHEET ) { if ( data.value !== null && !ClosetGoogleSheet.parse( ( data.value && data.value.url ) + "#" + ( data.value && data.value.secret ) ) ) throw this.fail( "closet_invalid" ); }
         else if ( id !== ClosetDesk.WEBSITE_KEY || !data.value || !data.value.private || !data.value.public ) throw this.fail( "closet_invalid" );
       },
     };

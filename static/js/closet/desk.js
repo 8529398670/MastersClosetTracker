@@ -20,6 +20,11 @@ class ClosetDesk {
     // The website key's { public , private }, or null before an admin
     // entered it (setWebsiteKey).
     this.websiteKey = null;
+    // The Google Sheet's { url , secret } (google_sheet.js), or null.
+    this.googleSheet = null;
+    // How the last sending to it went: { at , count } or { at , error }.
+    this.sheetSent = null;
+    this.sending = null;
     this.reading = Promise.resolve();
     // Family id -> when it was last checked in here.
     this.checkedIn = new Map();
@@ -37,6 +42,8 @@ class ClosetDesk {
       this.index = new ClosetIndex( { families: families.records , visits: visits.records , tallies: tallies.records , values: this.valuesOf( settings.records ) } );
       const key = settings.records.find( ( record ) => record.id === ClosetDesk.WEBSITE_KEY );
       this.websiteKey = key && key.data ? key.data.value : null;
+      const sheet = settings.records.find( ( record ) => record.id === ClosetDesk.GOOGLE_SHEET );
+      this.googleSheet = sheet && sheet.data && sheet.data.value ? sheet.data.value : null;
       this.broken = this.index.broken + [ families , visits , tallies , settings ].reduce( ( sum , each ) => sum + each.broken , 0 );
     } );
     this.reading = read.catch( () => {} );
@@ -289,6 +296,59 @@ class ClosetDesk {
     await this.refresh();
   }
 
+  // ---- the Google Sheet (google_sheet.js) ----------------------------------
+
+  // Keeps what the sheet's script printed, or forgets the sheet when text is
+  // empty.
+  async setGoogleSheet( text ) {
+    const target = ClosetText.trim( text ) === "" ? null : ClosetGoogleSheet.parse( text );
+    if ( ClosetText.trim( text ) !== "" && !target ) throw ClosetRules.fail( "closet_google_sheet_wrong" );
+    await this.store.change( "settings" , ClosetDesk.GOOGLE_SHEET , () => ( { value: target } ) );
+    this.sheetSent = null;
+    await this.refresh();
+  }
+
+  // A tab for each collection day: that day's sheet of the Check-Ins export.
+  dayTabs() {
+    const used = new Set();
+    return this.index.days().map( ( row ) => ( {
+      day: row.day,
+      name: ClosetExport.sheetName( ClosetDays.label( row.day ) , used ),
+      rows: ClosetExport.dayRows( this.index , row.day ),
+    } ) );
+  }
+
+  // Sends every day whose tab changed since this laptop last sent it, one at
+  // a time, once at a time. Answers how many went, or throws why one did not.
+  sendDays() {
+    if ( !this.sending ) {
+      this.sending = this.sendChanged().finally( () => { this.sending = null; } );
+    }
+    return this.sending;
+  }
+
+  async sendChanged() {
+    const target = this.googleSheet;
+    if ( !target ) return 0;
+    const held = ClosetGoogleSheet.sent( this.kept , target.url );
+    let count = 0;
+    try {
+      for ( const tab of this.dayTabs() ) {
+        const mark = await ClosetGoogleSheet.mark( tab );
+        if ( held.days[ tab.day ] === mark ) continue;
+        await ClosetGoogleSheet.send( target , tab );
+        held.days[ tab.day ] = mark;
+        ClosetGoogleSheet.keep( this.kept , held );
+        count++;
+      }
+    } catch ( error ) {
+      this.sheetSent = { at: this.now() , error: error };
+      throw error;
+    }
+    this.sheetSent = { at: this.now() , count: count };
+    return count;
+  }
+
   // ----------------------------------------------------------------------------
 
   // Their visits stay stored, and are shown nowhere. Answers the record, for
@@ -454,3 +514,5 @@ class ClosetDesk {
 ClosetDesk.LAPTOP = "closet-laptop";
 // The id of the website key's record, among the settings.
 ClosetDesk.WEBSITE_KEY = "website-key";
+// The id of the Google Sheet's record, among the settings.
+ClosetDesk.GOOGLE_SHEET = "google-sheet";

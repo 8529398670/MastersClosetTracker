@@ -266,7 +266,7 @@ const ClosetImportPage = ClosetScreens.add( {
 
   copyParts( plan ) {
     const selects = [];
-    const name = ( { collection , id , name: title } ) => ( collection !== "settings" ? title : id === ClosetDesk.WEBSITE_KEY ? ClosetScreens.text( "website_key_heading" ) : ClosetScreens.text( "setting_" + ClosetSettings.ofId( id ).path.replaceAll( "." , "_" ) ) );
+    const name = ( { collection , id , name: title } ) => ( collection !== "settings" ? title : id === ClosetDesk.WEBSITE_KEY ? ClosetScreens.text( "website_key_heading" ) : id === ClosetDesk.GOOGLE_SHEET ? ClosetScreens.text( "google_sheet_heading" ) : ClosetScreens.text( "setting_" + ClosetSettings.ofId( id ).path.replaceAll( "." , "_" ) ) );
     const kind = ( { collection } ) => this.text( "kind_" + collection );
     const ask = ( each ) => {
       const select = this.choose( this.text( "answer" , { name: name( each ) } ) , [ [ ClosetImport.SKIP , this.text( "keep_mine" ) ] , [ ClosetImport.ADD , this.text( "use_copy" ) ] ] , each.choice , ( choice ) => { each.choice = choice; } );
