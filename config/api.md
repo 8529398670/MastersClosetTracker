@@ -65,6 +65,10 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/view-links/{link_id}/revoke`](#post-apiaccountview-linkslink_idrevoke) | Stop one of your view links | browser session only, anyone signed in |
 | POST | [`/api/bulk/account/sessions/revoke`](#post-apibulkaccountsessionsrevoke) | Sign out one of your devices, for many at once | browser session or API key, anyone signed in |
 | GET | [`/api/changes`](#get-apichanges) | Hear when what a page shows has changed | browser session only, anyone signed in |
+| GET | [`/api/client/binary`](#get-apiclientbinary) | The laptop client's program | browser session only, anyone signed in |
+| GET | [`/api/client/download`](#get-apiclientdownload) | Download the laptop client | browser session only, anyone signed in |
+| GET | [`/api/client/enrollments`](#get-apiclientenrollments) | Your laptop client downloads not yet signed in | browser session only, anyone signed in |
+| DELETE | [`/api/client/enrollments/{enrollment_id}`](#delete-apiclientenrollmentsenrollment_id) | Cancel a laptop client download | browser session only, anyone signed in |
 | GET | [`/api/language`](#get-apilanguage) | The UI's text | anyone |
 | POST | [`/api/logout`](#post-apilogout) | Sign out | browser session or API key, anyone signed in |
 | POST | [`/api/logs/events`](#post-apilogsevents) | Record what happened on the page | browser session or API key, anyone signed in |
@@ -555,6 +559,92 @@ Hear when what a page shows has changed
 
 Text, as `text/event-stream`.
 
+### GET /api/client/binary
+
+The laptop client's program
+
+The raw program for one os, for a client that is signed in to replace itself. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `os` | query | string | no |  | Which computer: windows, macos-arm64, macos-intel or linux. |
+
+**Reply 200**: Success
+
+Raw bytes, as `application/octet-stream`.
+
+### GET /api/client/download
+
+Download the laptop client
+
+A zip for one kind of computer (os: windows, macos-arm64, macos-intel or linux) with a folder Masters Closet holding the program, an installer to open, and client.json: this closet's address and a token that works once, for 7 days, and signs the program in as you. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `os` | query | string | no |  | Which computer: windows, macos-arm64, macos-intel or linux. |
+
+**Reply 200**: Success
+
+Text, as `application/zip`.
+
+### GET /api/client/enrollments
+
+Your laptop client downloads not yet signed in
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 404, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `enrollments` | array of [`ClientEnrollment`](#clientenrollment) | yes |  | Downloads that have not signed in yet and have not expired, newest first. |
+
+### DELETE /api/client/enrollments/{enrollment_id}
+
+Cancel a laptop client download
+
+The token in that download stops working. A client that already signed in stays signed in: sign it out from your devices.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `enrollment_id` | path | string | yes | 1 to 64 characters | The enrollment's id, from GET /api/client/enrollments. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ### GET /api/language
 
 The UI's text
@@ -661,9 +751,53 @@ People with an active account, a page at a time: id and display name.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
+| POST | [`/api/client/enroll`](#post-apiclientenroll) | Sign a downloaded laptop client in | anyone |
+| GET | [`/api/client/version`](#get-apiclientversion) | The laptop client's current version | anyone |
 | POST | [`/api/login`](#post-apilogin) | Redeem a login link | anyone |
 | POST | [`/api/login/two-factor`](#post-apilogintwo-factor) | Finish a sign-in with a code | anyone |
 | POST | [`/api/view`](#post-apiview) | Open a view link | anyone |
+
+### POST /api/client/enroll
+
+Sign a downloaded laptop client in
+
+Spends the one-time token from the download's client.json and answers with a session cookie for the account that downloaded it, named Laptop client (name) on its devices list. 403 client_enroll_invalid for every way the token can fail.
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 400, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | no |  | The computer's name, shown on your devices list. Cut to 60 characters. |
+| `token` | string | no |  | The enroll value from client.json. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### GET /api/client/version
+
+The laptop client's current version
+
+The server's version and the sha256 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary. Needs no sign-in.
+
+|  |  |
+|---|---|
+| Who may call | anyone |
+| Errors | 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `files` | map of string | yes |  | sha256 in hex of each program this server has, by os. |
+| `version` | string | yes |  | The server's build version. A program older than it can update itself. |
 
 ### POST /api/login
 
@@ -3846,6 +3980,15 @@ The shapes the routes above refer to by name.
 | `reply` | object | no |  | When it worked: the route's own reply, if it has one. |
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
+
+### ClientEnrollment
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `created_at` | string (date-time) | yes |  |  |
+| `expires_at` | string (date-time) | yes |  |  |
+| `id` | string | yes |  |  |
+| `os` | string | yes |  | Which computer the download was for: windows, macos-arm64, macos-intel or linux. |
 
 ### ClosetCollection
 

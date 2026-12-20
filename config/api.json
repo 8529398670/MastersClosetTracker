@@ -350,6 +350,33 @@
         ],
         "type": "object"
       },
+      "ClientEnrollment": {
+        "description": "A laptop client download that has not signed in yet. Its token works once, until it expires.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "os": {
+            "description": "Which computer the download was for: windows, macos-arm64, macos-intel or linux.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "expires_at",
+          "id",
+          "os"
+        ],
+        "type": "object"
+      },
       "ClosetCollection": {
         "properties": {
           "bytes": {
@@ -8856,6 +8883,367 @@
         "summary": "Hear when what a page shows has changed",
         "tags": [
           "Account"
+        ]
+      }
+    },
+    "/api/client/binary": {
+      "get": {
+        "description": "The raw program for one os, for a client that is signed in to replace itself. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+        "operationId": "get_api_client_binary",
+        "parameters": [
+          {
+            "description": "Which computer: windows, macos-arm64, macos-intel or linux.",
+            "in": "query",
+            "name": "os",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The laptop client's program",
+        "tags": [
+          "Account"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/client/download": {
+      "get": {
+        "description": "A zip for one kind of computer (os: windows, macos-arm64, macos-intel or linux) with a folder Masters Closet holding the program, an installer to open, and client.json: this closet's address and a token that works once, for 7 days, and signs the program in as you. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+        "operationId": "get_api_client_download",
+        "parameters": [
+          {
+            "description": "Which computer: windows, macos-arm64, macos-intel or linux.",
+            "in": "query",
+            "name": "os",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Download the laptop client",
+        "tags": [
+          "Account"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/client/enroll": {
+      "post": {
+        "description": "Spends the one-time token from the download's client.json and answers with a session cookie for the account that downloaded it, named Laptop client (name) on its devices list. 403 client_enroll_invalid for every way the token can fail.",
+        "operationId": "post_api_client_enroll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "The computer's name, shown on your devices list. Cut to 60 characters.",
+                    "type": "string"
+                  },
+                  "token": {
+                    "description": "The enroll value from client.json.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "Sign a downloaded laptop client in",
+        "tags": [
+          "Sign-in"
+        ]
+      }
+    },
+    "/api/client/enrollments": {
+      "get": {
+        "operationId": "get_api_client_enrollments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "enrollments": {
+                      "description": "Downloads that have not signed in yet and have not expired, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/ClientEnrollment"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "enrollments"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Your laptop client downloads not yet signed in",
+        "tags": [
+          "Account"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/client/enrollments/{enrollment_id}": {
+      "delete": {
+        "description": "The token in that download stops working. A client that already signed in stays signed in: sign it out from your devices.",
+        "operationId": "delete_api_client_enrollments_enrollment_id",
+        "parameters": [
+          {
+            "description": "The enrollment's id, from GET /api/client/enrollments.",
+            "in": "path",
+            "name": "enrollment_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cancel a laptop client download",
+        "tags": [
+          "Account"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/client/version": {
+      "get": {
+        "description": "The server's version and the sha256 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary. Needs no sign-in.",
+        "operationId": "get_api_client_version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "files": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "sha256 in hex of each program this server has, by os.",
+                      "type": "object"
+                    },
+                    "version": {
+                      "description": "The server's build version. A program older than it can update itself.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "files",
+                    "version"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "summary": "The laptop client's current version",
+        "tags": [
+          "Sign-in"
         ]
       }
     },

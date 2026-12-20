@@ -38,7 +38,7 @@ const ClosetPass = {
   // Every QR code here is in this one style, with the cross in the middle.
   //
   // A long one corrects fewer errors, which keeps its dots large enough to scan
-  // (passLevel in cmd/printer/ticket/qr.go does the same). And the details in
+  // (passLevel in cmd/client/ticket/qr.go does the same). And the details in
   // a link are in letters a QR code packs tighter, which
   // qr-code-styling only does for a whole text, so the code is worked out here.
   styled( data , size , color ) {

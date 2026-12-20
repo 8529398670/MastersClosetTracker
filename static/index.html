@@ -608,7 +608,6 @@
             <div class="card-body">
               <div id="closet-settings-fields"></div>
               <!-- With This laptop's settings, which are the last. -->
-              <datalist id="closet-printer-names"></datalist>
               <p id="closet-printer-state" class="small text-body-secondary" role="status"></p>
               <div class="row-actions">
                 <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
@@ -726,6 +725,19 @@
                   <button type="submit" class="btn btn-primary" data-i18n="account.save_button"></button>
                 </div>
               </form>
+            </div>
+          </section>
+
+          <!-- The laptop client: the closet from this computer, quick to open,
+               and printing (static/js/client_download.js). -->
+          <section id="client-panel" class="card" data-write data-sign-in hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="account.client_heading"></h3>
+              <p class="text-body-secondary" data-i18n="account.client_description"></p>
+              <p id="client-here" class="small" data-i18n="account.client_here" hidden></p>
+              <a id="client-download" class="btn btn-primary" download></a>
+              <p class="small mt-3 mb-1"><span data-i18n="account.client_other"></span> <span id="client-others"></span></p>
+              <p class="small text-body-secondary mb-0" data-i18n="account.client_warning"></p>
             </div>
           </section>
 
@@ -1754,6 +1766,7 @@
   <script src="/js/closet/sheet_reader.js"></script>
   <script src="/js/closet/import.js"></script>
   <script src="/js/closet/desk.js"></script>
+  <script src="/js/closet/client.js"></script>
   <script src="/js/closet/offline.js"></script>
   <script src="/js/closet/languages.js"></script>
   <script src="/js/closet/phone_code.js"></script>
@@ -1772,6 +1785,7 @@
   <script src="/js/closet/export_page.js"></script>
   <script src="/js/closet/closet_settings.js"></script>
   <script src="/js/closet/closet.js"></script>
+  <script src="/js/client_download.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>

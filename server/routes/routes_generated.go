@@ -569,6 +569,52 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		ReplyType: "text/event-stream",
 		Errors: []int{ 400 , 401 , 403 },
 	} , handlers.streamChanges , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.MountStream( app , "GET" , "/api/client/binary" , apidoc.Op{
+		Summary: "The laptop client's program",
+		Description: "The raw program for one os, for a client that is signed in to replace itself. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "closet",
+		ReplyType: "application/octet-stream",
+		Errors: []int{ 400 , 401 , 403 , 404 , 503 },
+	} , handlers.downloadClientBinary , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.MountStream( app , "GET" , "/api/client/download" , apidoc.Op{
+		Summary: "Download the laptop client",
+		Description: "A zip for one kind of computer (os: windows, macos-arm64, macos-intel or linux) with a folder Masters Closet holding the program, an installer to open, and client.json: this closet's address and a token that works once, for 7 days, and signs the program in as you. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "closet",
+		ReplyType: "application/zip",
+		Errors: []int{ 400 , 401 , 403 , 404 , 503 },
+	} , handlers.downloadClient , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/client/enroll" , apidoc.Op{
+		Summary: "Sign a downloaded laptop client in",
+		Description: "Spends the one-time token from the download's client.json and answers with a session cookie for the account that downloaded it, named Laptop client (name) on its devices list. 403 client_enroll_invalid for every way the token can fail.",
+		Tag: "Sign-in",
+		Access: apidoc.Public,
+		Errors: []int{ 400 , 403 },
+	} , handlers.enrollClient )
+	apidoc.Mount( app , "GET" , "/api/client/enrollments" , apidoc.Op{
+		Summary: "Your laptop client downloads not yet signed in",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "closet",
+		Errors: []int{ 401 , 403 , 404 },
+	} , handlers.listClientEnrollments , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "DELETE" , "/api/client/enrollments/{enrollment_id}" , apidoc.Op{
+		Summary: "Cancel a laptop client download",
+		Description: "The token in that download stops working. A client that already signed in stays signed in: sign it out from your devices.",
+		Tag: "Account",
+		Access: apidoc.SessionOnly,
+		Feature: "closet",
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.revokeClientEnrollment , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "GET" , "/api/client/version" , apidoc.Op{
+		Summary: "The laptop client's current version",
+		Description: "The server's version and the sha256 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary. Needs no sign-in.",
+		Tag: "Sign-in",
+		Access: apidoc.Public,
+	} , handlers.clientVersion )
 	apidoc.Mount( app , "GET" , "/api/closet/changes" , apidoc.Op{
 		Summary: "What changed in the closet",
 		Description: "Every sealed write and delete after change number since, oldest first. 410 sync_expired: start again from 0.",

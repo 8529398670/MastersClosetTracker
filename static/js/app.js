@@ -352,6 +352,7 @@ const App = {
     loading.push( ViewLinks.init( me ) );
     About.init( me );
     loading.push( Closet.init( me ) );
+    ClientDownload.init( me );
     Mcp.init( me );
 
     if ( this.isAdmin( me ) ) {

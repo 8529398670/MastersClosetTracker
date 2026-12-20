@@ -8,8 +8,9 @@ const Offline = {
   registration: null,
 
   // Only a browser that holds the closet key needs the app offline.
+  // The laptop client keeps the pages itself.
   async register() {
-    if ( !( "serviceWorker" in navigator ) || this.registration ) return;
+    if ( ClosetClient.on || !( "serviceWorker" in navigator ) || this.registration ) return;
     try {
       this.registration = await navigator.serviceWorker.register( "/sw.js" , { updateViaCache: "none" } );
     } catch ( error ) {
@@ -21,6 +22,7 @@ const Offline = {
   // page onto it (fresh.js) cannot leave half of it missing. False when it
   // could not be kept; the next reply from the server asks again.
   async ready() {
+    if ( ClosetClient.on ) return ClosetClient.releaseReady();
     if ( !this.registration ) return true;
     try {
       await this.registration.update();

@@ -9,12 +9,12 @@ The remake is one web app on a server, used from the browser. It keeps the exist
 **Decisions made**
 
 - The server runs the app and stores the records itself. It needs no other server to work; the remote backup is optional.
-- The server runs on its own device. A laptop needs only a browser and a small print helper.
+- The server runs on its own device. A laptop needs a browser, and its laptop client (`cmd/client`) for printing and a closet that opens at once. Without the client, the browser alone still works.
 - Search, scan, register, edit, check in and print all work offline. Deleting and merging families, exports of the full history, and managing accounts may require a connection.
 - Sign-in uses a link and a session cookie. A 4-digit PIN then unlocks the data each session, and again after 30 idle minutes.
 - Data from every older version is combined and deduplicated.
 
-**Not in this version:** phones as check-in stations, and Safari with the print helper.
+**Not in this version:** phones as check-in stations, and Safari printing without the laptop client.
 
 ## Public repository rules
 
@@ -29,10 +29,13 @@ This repository is public.
 
 ```
 Browser (screens, rules, search, encryption, offline copy)
-  |-- https --> Closet app: sign-in, static files, the encrypted records
-  |                 '-- every hour, if turned on --> E2EEDB: encrypted backups
-  '-- http://127.0.0.1:5961 --> Print helper --> label printer
+  '-- http://127.0.0.1:5961 --> Laptop client: the pages, the unlocked key and opened records, printing
+                                  |-- https --> Closet app: sign-in, static files, the encrypted records
+                                  |                 '-- every hour, if turned on --> E2EEDB: encrypted backups
+                                  '-- label printer
 ```
+
+A laptop without the client opens the closet from the server itself, keeps its pages with a service worker, and prints from the browser's print window.
 
 - **Search** runs in the browser. After the PIN, it decrypts the records and builds an index in memory. There are hundreds of families and a few thousand visits, so this is small.
 - **The server cannot read family data.** Spreadsheets, duplicate finding and closet settings therefore run in the browser, and API keys and MCP tools cannot see families.
@@ -213,8 +216,8 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 **Status:** built 2026-12-19. With a stand-in for the printer, tickets printed from Chrome through the helper and from the browser's own print page, also with the server stopped, and their barcodes and QR codes scanned. Covered: every ticket language, guest tickets, reprints, and a printer that fails. The helper was installed, restarted after a crash, and removed on a Mac. On a Windows laptop, the helper was installed, printed on an inkjet, and was removed. Left: no ticket has come out of a real label printer yet, only out of an inkjet on Letter paper, and the closet has not been opened in a browser on Windows.
 
-- `scripts/build_printer.sh <closet address>` makes a zip with an installer for Windows and for each kind of Mac. `cmd/printer/README.md` says how to install it.
-- `cmd/printer` is one Go program for Windows and macOS that starts at login. It draws tickets like the old `server/printer`, and runs no other program to print: it hands them to Windows (GDI), or to CUPS on macOS and Linux.
+- The print helper became the laptop client (2026-12-20, below). `cmd/client/README.md` says how it is installed.
+- `cmd/client` is one Go program for Windows, macOS and Linux that starts at login. It draws tickets like the old `server/printer`, and runs no other program to print: it hands them to Windows (GDI), or to CUPS on macOS and Linux.
 - The browser words the ticket and the helper draws it, so translations are in one place. Arabic, Persian, Urdu and Hindi letters now join as they should; the old app printed them apart.
 - The old font and SumatraPDF path settings are gone. The helper brings its own fonts, and takes no path or command from the page.
 - On a Mac, the helper asks a network printer what paper is loaded. Without 4x6 it prints the ticket at its own size on what there is. On Windows, the printer's own preferences decide.
@@ -226,6 +229,18 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 - Chrome may ask once for local network permission. Use Chrome or Firefox, since Safari blocks this connection.
 
 **Done when:** a real 4x6 ticket prints from a Windows laptop offline, both with the helper and with the fallback page.
+
+### The laptop client
+
+**Status:** built 2026-12-20. `cmd/client` replaced the print helper. Each staff member downloads it from Account, for the computer the browser says it is (Apple silicon for a Mac, Intel as a link), or another. The download carries a one-time sign-in for that account (7 days, listed and revocable), so the laptop is signed in as it installs.
+
+- The browser opens the closet from the client at `http://127.0.0.1:5961`. The client keeps the newest complete release of the pages, checked file by file against the server's hashes, so pages open offline without a service worker. It passes the page's calls on to the server with its own sign-in.
+- Only the browser it let in reaches it: a one-time pairing code, then an HttpOnly cookie, plus `Host`, `Sec-Fetch-Site` and `Origin` checks. Loopback traffic never leaves the laptop, so there is no TLS on it; the records are sealed as always on the way to the server.
+- While the closet is unlocked, the client holds the closet key and the records already opened, in memory only. Reloading or opening another tab takes about 70 ms and no PIN, where a fresh unlock took 3.5 s with 300 families. Locking, 30 idle minutes, or two minutes with no page open drops both.
+- Changed from the first plan: the sealed copy, the waiting changes and the PIN-sealed key stay in the browser's own database, as without the client, and syncing still runs in an open page. A Go copy of the record crypto and of the sync was not needed for the speed, and would have been a second place for the merge rules. So nothing syncs while no closet page is open.
+- Printers are chosen from a list the client sends, and kept by what lasts about them (CUPS uuid and device address, Windows device instance id and driver), so a renamed printer is still found.
+- The server builds the client for Windows, both kinds of Mac and Linux in its image, with its own version. A client updates itself within the hour of a new server version, after checking the build's hash.
+- The programs are not signed: SmartScreen and Gatekeeper warn on the first open. Signing needs an Apple Developer ID and a Windows code-signing certificate.
 
 ### Phase 7: Data import
 
@@ -271,7 +286,7 @@ A small container of its own, from this repository (`site/`, `docker/site/Docker
 1. Turn on the remote backup, then restore one on another machine. The closet key and the access key are kept separately.
 2. Done 2026-12-20: this project replaced the contents of the `MastersClosetTracker` repository with a force push, after a full backup of the old repository. `gitPushUpdate.sh` and automatic deployment point at it.
 3. Put the app on its own device at its live address, create the closet, and check that it is healthy. Installed there 2026-12-20, deploying each push to `master` by itself. Left: the address and the closet.
-4. Set up each laptop: disk encryption, browser, print helper, sign-in link, PIN, and a test ticket.
+4. Set up each laptop: disk encryption, browser, the laptop client from Account (it comes signed in), the closet key, PIN, the printer in Closet settings, and a test ticket.
 5. Import once, after the old system's last use, then run one real collection day. The new app holds the official record for that day. The old system stays ready but is not used at the same time.
 6. Fix what the day turned up and switch every laptop.
 7. Turn the old hub, remote database and laptop apps off only when the project owner approves. The public website was replaced on its own (above), and printed QR passes still work.

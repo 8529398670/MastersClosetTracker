@@ -42,8 +42,8 @@ func SecurityHeaders( settings *config.Holder ) ( handler fiber.Handler ) {
 	return
 }
 
-// contentSecurityPolicy allows this origin only, and the print helper on the
-// laptop itself (cmd/printer).
+// contentSecurityPolicy allows this origin only, and the laptop client on the
+// laptop itself (cmd/client).
 const contentSecurityPolicy = "default-src 'self'; " +
 	"script-src 'self'; " +
 	"style-src 'self'; " +
@@ -113,6 +113,7 @@ const (
 var signInPaths = map[string]bool{
 	"/api/login":            true,
 	"/api/view":             true,
+	"/api/client/enroll":    true,
 	"/api/login/two-factor": true,
 	"/api/join/info":        true,
 	"/api/join/match":       true,

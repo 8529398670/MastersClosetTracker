@@ -21,8 +21,6 @@ config/.config.yaml.*
 docker/
 scripts/
 misc/
-# The print helper is built for the laptops, not for the server.
-cmd/
 # Development only: checks against recorded results, and the import tool.
 tools/
 testdata/

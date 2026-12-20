@@ -1,6 +1,7 @@
 package main
 
 import (
+	strings "strings"
 	errors "errors"
 	fmt "fmt"
 	image "image"
@@ -8,7 +9,7 @@ import (
 	runtime "runtime"
 	unsafe "unsafe"
 
-	ticket "github.com/8529398670/MastersClosetTracker/cmd/printer/ticket"
+	ticket "github.com/8529398670/MastersClosetTracker/cmd/client/ticket"
 	windows "golang.org/x/sys/windows"
 	registry "golang.org/x/sys/windows/registry"
 )
@@ -65,17 +66,36 @@ type bitmapInfo struct {
 	black , white uint32
 }
 
-// printers are the names of this account's printers, as Windows lists them for
-// older programs.
-func printers() ( names []string , err error ) {
+// printers are this account's printers, as Windows lists them for older
+// programs. A printer on this computer also has a driver and, if Windows found
+// it plugged in, a device instance id, which carries a USB printer's serial
+// number.
+func printers() ( list []printer , err error ) {
 	key , err := registry.OpenKey( registry.CURRENT_USER , `Software\Microsoft\Windows NT\CurrentVersion\Devices` , registry.QUERY_VALUE )
-	if errors.Is( err , registry.ErrNotExist ) {
-		err = nil
-		return
-	}
+	if errors.Is( err , registry.ErrNotExist ) { return nil , nil }
 	if err != nil { return }
 	defer key.Close()
-	names , err = key.ReadValueNames( -1 )
+	names , err := key.ReadValueNames( -1 )
+	if err != nil { return }
+	usual := ""
+	if settings , failed := registry.OpenKey( registry.CURRENT_USER , `Software\Microsoft\Windows NT\CurrentVersion\Windows` , registry.QUERY_VALUE ); failed == nil {
+		device , _ , _ := settings.GetStringValue( "Device" )
+		usual , _ , _ = strings.Cut( device , "," )
+		settings.Close()
+	}
+	for _ , name := range names {
+		each := printer{ Name: name , Default: name == usual }
+		if local , failed := registry.OpenKey( registry.LOCAL_MACHINE , `SYSTEM\CurrentControlSet\Control\Print\Printers\` + name , registry.QUERY_VALUE ); failed == nil {
+			each.Model , _ , _ = local.GetStringValue( "Printer Driver" )
+			local.Close()
+		}
+		if plugged , failed := registry.OpenKey( registry.LOCAL_MACHINE , `SYSTEM\CurrentControlSet\Control\Print\Printers\` + name + `\PnPData` , registry.QUERY_VALUE ); failed == nil {
+			if id , _ , missing := plugged.GetStringValue( "DeviceInstanceId" ); missing == nil && id != "" { each.ids = append( each.ids , id ) }
+			plugged.Close()
+		}
+		list = append( list , each )
+	}
+	list = withPins( list )
 	return
 }
 

@@ -418,7 +418,7 @@ func ( actor *Actor ) Viewing() ( result bool ) {
 // business with her devices, keys or links.
 var viewLinkHidden = []string{
 	"/api/account/sessions", "/api/bulk/account/sessions", "/api/account/login-link", "/api/account/view-links",
-	"/api/account/two-factor", "/api/account/pin", "/api/keys", "/api/bulk/keys",
+	"/api/account/two-factor", "/api/account/pin", "/api/keys", "/api/bulk/keys", "/api/client",
 }
 
 // ViewLinkMayCall is what a view link's session may send: reads, except of

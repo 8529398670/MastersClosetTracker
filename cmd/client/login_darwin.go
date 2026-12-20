@@ -5,13 +5,14 @@ import (
 	context "context"
 	xml "encoding/xml"
 	fmt "fmt"
+	log "log"
 	os "os"
 	exec "os/exec"
 	filepath "path/filepath"
 	strings "strings"
 )
 
-const agent = "org.masterscloset.printer"
+const agent = "org.masterscloset.client"
 
 // Started again if it crashes, not if it was told to stop.
 const agentFile = `<?xml version="1.0" encoding="UTF-8"?>
@@ -71,5 +72,57 @@ func run( command string , arguments ...string ) ( output []byte , err error ) {
 	output = bytes.TrimSpace( output )
 	if ctx.Err() != nil { err = ctx.Err() }
 	if err != nil { err = fmt.Errorf( "%w %s" , err , output ) }
+	return
+}
+
+// The icon: Masters Closet in the user's Applications, which runs "open".
+const launcherPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>Masters Closet</string>
+	<key>CFBundleIdentifier</key><string>org.masterscloset.open</string>
+	<key>CFBundleExecutable</key><string>open-closet</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>LSUIElement</key><true/>
+</dict>
+</plist>
+`
+
+func launcherPath() ( path string , err error ) {
+	home , err := os.UserHomeDir()
+	path = filepath.Join( home , "Applications" , "Masters Closet.app" )
+	return
+}
+
+func makeLauncher( folder string ) ( err error ) {
+	path , err := launcherPath()
+	if err != nil { return }
+	if err = os.RemoveAll( path ); err != nil { return }
+	inside := filepath.Join( path , "Contents" , "MacOS" )
+	if err = os.MkdirAll( inside , 0o755 ); err != nil { return }
+	if err = os.WriteFile( filepath.Join( path , "Contents" , "Info.plist" ) , []byte( launcherPlist ) , 0o644 ); err != nil { return }
+	script := "#!/bin/sh\nexec '" + strings.ReplaceAll( program( folder ) , "'" , `'\''` ) + "' open\n"
+	err = os.WriteFile( filepath.Join( inside , "open-closet" ) , []byte( script ) , 0o755 )
+	return
+}
+
+func removeLauncher() ( err error ) {
+	path , err := launcherPath()
+	if err != nil { return }
+	err = os.RemoveAll( path )
+	return
+}
+
+func openBrowser( address string ) ( err error ) {
+	_ , err = run( "open" , address )
+	return
+}
+
+// relaunch starts the newer copy: launchd starts it again when it ends with
+// a failure (KeepAlive above).
+func relaunch( folder string ) ( err error ) {
+	log.Print( "starting the newer copy" )
+	os.Exit( 75 )
 	return
 }

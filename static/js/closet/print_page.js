@@ -1,12 +1,12 @@
-// The ticket without the print helper: the browser's own print window, with
-// pages drawn here. The same layout as cmd/printer/ticket/ticket.go: change
+// The ticket without the laptop client: the browser's own print window, with
+// pages drawn here. The same layout as cmd/client/ticket/ticket.go: change
 // both together.
 const ClosetPrintPage = {
   // Points, 72 to an inch, on a 4x6 inch ticket. Another page size scales it.
   INCH: 72,
   FONT: "'Comic Neue', 'Noto Sans', system-ui, sans-serif",
 
-  // Code 128, as cmd/printer/ticket/barcode.go draws it. Each entry is one
+  // Code 128, as cmd/client/ticket/barcode.go draws it. Each entry is one
   // symbol: the widths of its bars and the gaps between them, in turn.
   CODE: `
     212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221

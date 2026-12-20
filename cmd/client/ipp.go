@@ -24,6 +24,7 @@ const (
 	ippPrintJob      = 0x0002
 	ippGetPrinter    = 0x000b
 	ippCancelMyJobs  = 0x0039
+	ippGetDefault    = 0x4001 // only CUPS
 	ippGetPrinters   = 0x4002 // only CUPS
 	ippNotFound      = 0x0406
 	ippVersion       = 0x0200

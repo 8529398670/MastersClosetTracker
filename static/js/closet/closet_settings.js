@@ -58,21 +58,41 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   // ---- the printer ----------------------------------------------------------
 
-  // Says whether the print helper is there, and offers the printers it knows.
+  // Says whether the laptop client is there, and offers the printers it
+  // knows. The one chosen keeps its place when the computer renames it: the
+  // client finds it by its model and serial number (cmd/client/printers.go).
   // Asking also makes the browser ask its own question, whether the page may
   // reach this computer, here rather than with a family waiting.
   async findPrinters() {
     const state = Dom.get( "closet-printer-state" );
+    const at = this.inputs.get( "printer.printer_name" );
     Dom.text( state , ClosetScreens.text( "printer_looking" ) );
-    let names = null , text;
+    let answer = null , text;
     try {
-      names = await ClosetPrinter.printers();
-      text = names === null ? ClosetScreens.text( "printer_no_helper" ) : ClosetScreens.count( "printer_found" , names.length );
+      answer = await ClosetPrinter.status( at ? at.start : "" );
+      text = answer === null ? ClosetScreens.text( "printer_no_helper" ) : ClosetScreens.count( "printer_found" , answer.printers.length );
     } catch ( error ) {
       text = ClosetPrinter.reason( error );
     }
     Dom.text( state , text );
-    Dom.get( "closet-printer-names" ).replaceChildren( ...( names || [] ).map( ( name ) => Dom.el( "option" , { attrs: { value: name } } ) ) );
+    if ( !at || !answer ) return;
+    const chosen = at.input.value;
+    const pinned = answer.pinned || null;
+    // The saved choice keeps its own value, under the name it has now.
+    const options = answer.printers.map( ( each ) => this.printerOption( pinned && each.pin === pinned.pin && at.start ? at.start : each.pin , each ) );
+    if ( at.start && !pinned ) options.push( this.printerOption( at.start , null ) );
+    at.input.replaceChildren( this.printerOption( "" , null ) , ...options );
+    at.input.value = chosen;
+    if ( at.input.value !== chosen ) at.input.value = at.start;
+  },
+
+  // An option of the printer list. each: a printer the client knows, or null
+  // for one it does not see now.
+  printerOption( pin , each ) {
+    let text = ClosetScreens.text( "printer_none" );
+    if ( pin && each ) text = ClosetScreens.text( each.default ? "printer_default" : "printer_named" , { name: each.name , model: each.model || "" } ).replace( " ()" , "" );
+    if ( pin && !each ) text = ClosetScreens.text( "printer_missing" , { name: ClosetPrinter.pinName( pin ) } );
+    return Dom.el( "option" , { text: text , attrs: { value: pin } } );
   },
 
   // Prints a ticket of nobody, with what the form says now, saved or not.
@@ -131,13 +151,15 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const name = path.replaceAll( "." , "_" );
     const id = "closet-setting-" + name.replaceAll( "_" , "-" );
     const help = ClosetScreens.text( "help_" + name );
-    const input = kind === "choice"
-      ? Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } )
-      : Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
+    const printer = path === "printer.printer_name";
+    let input;
+    if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
+    // Filled in by findPrinters, from what the laptop client sees.
+    else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
+    else input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
     input.value = value;
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
     input.disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
-    if ( path === "printer.printer_name" ) input.setAttribute( "list" , "closet-printer-names" );
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
     this.inputs.set( path , { input: input , start: input.value } );
     const label = Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
