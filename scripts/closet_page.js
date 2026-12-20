@@ -46,6 +46,7 @@ async function load( more = {} ) {
   run( "js/closet/records.js" , "ClosetClock" , "ClosetRecords" , "ClosetNotes" );
   run( "js/closet/sync.js" , "ClosetApi" , "ClosetStore" );
   RULES.forEach( ( each ) => run( ...each ) );
+  run( "js/closet/pass.js" , "ClosetPass" );
   run( "js/closet/desk.js" , "ClosetDesk" );
   await page.sodium.ready;
   page.DocsCrypto.sodium = page.sodium;

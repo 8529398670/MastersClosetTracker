@@ -111,7 +111,7 @@ const ClosetCheckIn = ClosetScreens.add( {
     const barcode = ClosetPass.barcode( text );
     if ( barcode ) return this.byBarcode( barcode );
     if ( Presignup.started( text ) || /^https?:/i.test( text ) ) return;
-    if ( /^\d{6,}$/.test( text ) ) return this.byBarcode( text );
+    if ( /^\d{6,}(-\d+)?$/.test( text ) ) return this.byBarcode( text );
     if ( /^\d+$/.test( text ) ) return;
     this.byName( text , false );
   },
@@ -130,7 +130,7 @@ const ClosetCheckIn = ClosetScreens.add( {
     if ( Presignup.started( text ) && text.includes( "-" ) ) return this.fromCode( text , false );
     const barcode = ClosetPass.barcode( text );
     if ( barcode ) return this.byBarcode( barcode );
-    if ( scanned || /^\d+$/.test( text ) ) return this.byBarcode( text );
+    if ( scanned || /^\d+(-\d+)?$/.test( text ) ) return this.byBarcode( text );
     this.byName( text , true );
   },
 
@@ -148,10 +148,27 @@ const ClosetCheckIn = ClosetScreens.add( {
 
   byBarcode( code ) {
     const { index } = ClosetScreens.desk;
-    const holders = index.byBarcode( code );
-    if ( holders.length === 1 ) return this.load( holders[ 0 ].id );
+    const ticket = index.ticketCode( code );
+    const visits = index.ticketVisits( ticket );
+    // Of families that share a barcode, the one the ticket was for.
+    const owners = new Set( visits.map( ( visit ) => visit.data.client_id ) );
+    const holders = owners.size === 1 ? [ index.family( visits[ 0 ].data.client_id ) ] : index.byBarcode( ticket.barcode );
+    if ( holders.length === 1 ) {
+      this.load( holders[ 0 ].id );
+      if ( ticket.number && this.at ) this.flashTicket( ticket.number , visits );
+      return;
+    }
     if ( holders.length ) return this.results( holders.map( ( family ) => index.summary( family ) ) , ClosetScreens.text( "shared_pick" ) );
     this.byName( code , true );
+  },
+
+  // Which check-in the scanned ticket is from.
+  flashTicket( number , visits ) {
+    const { index } = ClosetScreens.desk;
+    if ( !visits.length ) return this.flash( ClosetScreens.text( "ticket_gone" , { number: number } ) , true );
+    const when = visits.map( ( visit ) => index.checkInView( visit ) ).map( ( { date , time } ) => ClosetScreens.text( "ticket_when" , { date: date , time: time.slice( 0 , 5 ) } ) );
+    if ( when.length > 1 ) return this.flash( ClosetScreens.text( "ticket_from_several" , { number: number , when: when.join( "; " ) } ) , true );
+    this.flash( ClosetScreens.text( "ticket_from" , { number: number , when: when[ 0 ] } ) , false , visits[ 0 ].id );
   },
 
   // pick: load the only one found.

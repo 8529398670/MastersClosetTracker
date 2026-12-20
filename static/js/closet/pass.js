@@ -8,9 +8,13 @@ const ClosetPass = {
   },
 
   // What a ticket's QR code holds: the link, or only the barcode without a
-  // website. The desk's scanner reads either.
-  code( site , barcode ) {
-    return this.url( site , barcode ) || barcode || "";
+  // website. The desk's scanner reads either. number: the check-in's, after
+  // the barcode (ClosetIndex.ticketCode takes it off again), unless the website
+  // would find that too long.
+  code( site , barcode , number = 0 ) {
+    const numbered = barcode && number ? barcode + "-" + number : barcode;
+    const held = site && numbered && numbered.length > 32 ? barcode : numbered;
+    return this.url( site , held ) || held || "";
   },
 
   // The barcode in a scanned pass link, or "".
@@ -19,8 +23,8 @@ const ClosetPass = {
     return found ? found[ 1 ] : "";
   },
 
-  // What was typed or scanned where a barcode goes: of a pass link, its
-  // barcode.
+  // What was typed or scanned where a barcode goes: of a pass link, what it
+  // holds.
   typed( text ) {
     return this.barcode( text.trim() ) || text.trim();
   },

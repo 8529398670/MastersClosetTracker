@@ -550,6 +550,7 @@ const ClosetRules = {
         language: ticket.language,
         barcode: barcode,
         print_guest_tickets: ticket.print_guest_tickets,
+        ...( ticket.number ? { number: ticket.number } : {} ),
       },
       ...( station ? { station: station } : {} ),
     };

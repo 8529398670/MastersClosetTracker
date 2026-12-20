@@ -116,6 +116,7 @@ const ClosetDay = ClosetScreens.add( {
   row( visit , extra , admin ) {
     const cell = ( key , content , number ) => Dom.el( "td" , { class: number ? "text-sm-end" : "" , attrs: { "data-label": ClosetScreens.text( key ) } , ...( content instanceof Node ? { children: [ content ] } : { text: content } ) } );
     const name = Dom.el( "span" , { children: [ Dom.el( "span" , { text: visit.name } ) ] } );
+    if ( visit.number ) name.append( " " , Dom.el( "span" , { class: "small text-body-secondary" , text: ClosetScreens.text( "visit_number" , { number: visit.number } ) , attrs: { title: ClosetScreens.text( "visit_number_hint" ) } } ) );
     if ( visit.first_visit ) name.append( " " , Dom.badge( ClosetScreens.text( "new" ) , "success" ) );
     if ( extra ) name.append( " " , Dom.badge( ClosetScreens.text( "badge_double" ) , "danger" ) );
     const cells = [

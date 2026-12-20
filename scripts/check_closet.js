@@ -57,6 +57,10 @@ async function desks( ann , bob ) {
   check( "a double click is one check-in" , came.status === "fulfilled" && twice.status === "rejected" && twice.reason.code === "closet_recent_visit" && twice.reason.visit_id === came.value.ULID , [ came , twice ] );
   check( "the visit" , came.value.shopping.tops === 24 && came.value.station === "Tester" && came.value.name === "Marisol Testínez" , came.value );
   const now = ann.desk.family( made.uuid );
+  const code = made.barcodes[ 0 ];
+  const read = ( text ) => ann.desk.index.ticketCode( text );
+  check( "a ticket's code finds its check-in" , came.value.number === 1 && ann.desk.barcodeIn( code + "-1" ) === code && ann.desk.index.ticketVisits( read( code + "-1" ) ).map( ( visit ) => visit.id ).join() === came.value.ULID && !ann.desk.index.ticketVisits( read( code + "-2" ) ).length );
+  check( "a plain code stays whole" , read( code ).number === 0 && read( "nobody-12" ).barcode === "nobody-12" && ann.desk.index.nextNumber( made.uuid ) === 2 );
   check( "waiting and used up" , !now.allowed_to_checkin && now.balance.shoes.available === 0 && now.check_in_count === 1 , now.balance );
   check( "still offline" , ( await ann.store.sync.status() ).state === "offline" );
   const named = async ( choice ) => {

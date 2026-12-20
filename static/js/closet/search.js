@@ -86,6 +86,28 @@ class ClosetIndex {
     return ( this.byCode.get( code ) || [] ).slice().sort( ( a , b ) => ClosetText.order( a.id , b.id ) );
   }
 
+  // A ticket's QR code holds the family's barcode and the number of the
+  // check-in, "9123456789-12". number is 0 for a plain barcode, which may have
+  // a dash of its own: only what is no barcode itself is taken apart.
+  ticketCode( code ) {
+    const [ , barcode , number ] = /^(.+)-([1-9]\d{0,5})$/.exec( code ) || [];
+    return barcode && !this.barcodeTaken( code ) && this.barcodeTaken( barcode ) ? { barcode: barcode , number: Number( number ) } : { barcode: code , number: 0 };
+  }
+
+  // The check-ins a ticket was printed for. Two laptops that were both offline
+  // can give one family the same number.
+  ticketVisits( { barcode , number } ) {
+    if ( !number ) return [];
+    return Array.from( this.visits.values() ).filter( ( { data: { ticket } } ) => ticket && ticket.number === number && ticket.barcode === barcode );
+  }
+
+  // The number of a family's next check-in. Those from before numbers were
+  // given count too.
+  nextNumber( id ) {
+    const came = this.visitsOf( id ).filter( ( visit ) => ClosetRules.counts( visit ) );
+    return came.reduce( ( most , { data: { ticket } } ) => Math.max( most , ClosetRules.whole( ticket && ticket.number ) ) , came.length ) + 1;
+  }
+
   barcodeTaken( code ) {
     return this.byCode.has( code ) || this.printed.has( code );
   }
@@ -266,6 +288,7 @@ class ClosetIndex {
       time_remaining: data.time_remaining_ms || 0,
       shopping: shopping,
       ...( data.station ? { station: data.station } : {} ),
+      ...( data.ticket && data.ticket.number ? { number: data.ticket.number } : {} ),
     };
   }
 

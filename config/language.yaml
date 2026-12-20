@@ -349,6 +349,14 @@ closet:
   extra_confirm: "Delete {count} duplicate check-ins? Each family's first one that day is kept."
   extra_confirm_one: "Delete 1 duplicate check-in? The family's first one that day is kept."
   delete_visit: "Delete the check-in of {name}"
+  # The family's own count of check-ins, which is in their ticket's QR code.
+  visit_number: "#{number}"
+  visit_number_hint: "This family's check-in number, which is in the QR code on their ticket"
+  # After scanning a ticket on the check-in screen. {when} is ticket_when.
+  ticket_when: "{date} at {time}"
+  ticket_from: "This ticket is from check-in #{number}, {when}."
+  ticket_from_several: "Two laptops gave check-in #{number} out while offline, so this ticket is from one of these: {when}."
+  ticket_gone: "This ticket is from check-in #{number}, which is not here. It was deleted, or another laptop has not sent it yet."
   day_empty: "Nobody checked in on this day."
   paper_label: "People served on paper tickets"
   paper_help: "People who got a handwritten ticket, for instance while the laptops were down. They count toward the day's total."

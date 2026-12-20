@@ -119,6 +119,12 @@ class ClosetDesk {
     };
   }
 
+  // What was typed or scanned where a barcode goes: of a pass link or a ticket,
+  // its barcode.
+  barcodeIn( text ) {
+    return this.index.ticketCode( ClosetPass.typed( text ) ).barcode;
+  }
+
   // The name on a family's tickets: as they chose, or else as the closet does.
   ticketName( { name , data } ) {
     const { choices } = ClosetSettings.field( "ticket.name" );
@@ -244,7 +250,7 @@ class ClosetDesk {
     try {
       await this.store.create( "visits" , ClosetRules.shoppingVisit( {
         client_id: family.id , name: family.name , at: now , zone: this.index.zone,
-        ticket: { ...ticket , family_name: request.family_name === undefined ? this.ticketName( family ) : ticket.family_name , language: ticket.language || family.data.language },
+        ticket: { ...ticket , family_name: request.family_name === undefined ? this.ticketName( family ) : ticket.family_name , language: ticket.language || family.data.language , number: this.index.nextNumber( family.id ) },
         barcode: family.data.barcodes[ 0 ] || "",
         station: values[ "station.name" ] || this.who,
       } ) , visit_id );

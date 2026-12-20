@@ -202,7 +202,7 @@ class FamilyForm {
       holder[ last ] = path === "family_size" ? Math.max( Math.trunc( Number( input.value ) ) || 1 , 1 ) : input.value.trim();
     } );
     record.family_members = this.rows().map( ( row ) => row.read() );
-    record.barcodes = Array.from( this.codes.querySelectorAll( "input" ) , ( input ) => ClosetPass.typed( input.value ) ).filter( Boolean );
+    record.barcodes = Array.from( this.codes.querySelectorAll( "input" ) , ( input ) => ClosetScreens.desk.barcodeIn( input.value ) ).filter( Boolean );
     // A language from elsewhere that this list lacks shows as English; only
     // picking another one changes it.
     const before = record.language || "";

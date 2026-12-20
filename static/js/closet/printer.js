@@ -46,7 +46,7 @@ const ClosetPrinter = {
       name: numbered ? ClosetScreens.text( "ticket_guest_name" , { name: ticket.family_name , number: guest } ) : ticket.family_name,
       // With a QR code and no barcode, the code goes under the name, if any.
       barcode: style === "qr" ? "" : ticket.barcode || "",
-      pass: style === "qr" ? ClosetPass.code( site , ticket.barcode ) : style === "both" ? ClosetPass.url( site , ticket.barcode ) : "",
+      pass: style === "qr" ? ClosetPass.code( site , ticket.barcode , ticket.number ) : style === "both" && site ? ClosetPass.code( site , ticket.barcode , ticket.number ) : "",
     };
   },
 
