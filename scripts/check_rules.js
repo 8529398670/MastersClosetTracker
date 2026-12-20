@@ -97,7 +97,8 @@ const rules = {
   // The cases list members by id.
   duplicates: () => index.duplicates().map( ( group ) => ( { members: group.map( ( each ) => ( { id: each.family.id , reasons: each.reasons } ) ).sort( ( a , b ) => ( a.id < b.id ? -1 : 1 ) ) } ) ),
   barcode_rows: () => index.barcodeRows(),
-  export_history: () => grid( ClosetExport.history( index , index.days() , now ) ),
+  // The Go app's day sheets end with the visit's id. The family's came after.
+  export_history: () => grid( ClosetExport.history( index , index.days() , now ) ).map( ( sheet , at ) => ( at ? { ...sheet , rows: sheet.rows.map( ( row ) => row.slice( 0 , ClosetExport.DAY_HEADERS.indexOf( "Client ID" ) ) ) } : sheet ) ),
   export_barcodes: () => grid( ClosetExport.barcodes( index , now ) ),
   merge: ( input ) => {
     const record = ClosetRules.merge( index.family( input.keep ).data , input.others.map( ( id ) => index.family( id ).data ) , about );

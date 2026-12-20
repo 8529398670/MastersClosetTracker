@@ -50,6 +50,9 @@ async function load( more = {} ) {
   RULES.forEach( ( each ) => run( ...each ) );
   run( "js/closet/phone_code.js" , "PhoneCode" );
   run( "js/closet/pass.js" , "ClosetPass" );
+  run( "js/closet/copy.js" , "ClosetCopy" );
+  run( "js/closet/sheet_reader.js" , "SheetReader" );
+  run( "js/closet/import.js" , "ClosetImport" );
   run( "js/closet/desk.js" , "ClosetDesk" );
   await page.sodium.ready;
   page.DocsCrypto.sodium = page.sodium;

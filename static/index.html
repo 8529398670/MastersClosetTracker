@@ -86,6 +86,8 @@
           <a class="nav-link" href="/users" data-nav="clients"><i class="bi bi-people" aria-hidden="true"></i><span data-i18n="nav.clients"></span></a>
           <a class="nav-link" href="/history" data-nav="history"><i class="bi bi-calendar3" aria-hidden="true"></i><span data-i18n="nav.history"></span></a>
           <a class="nav-link" href="/barcodes" data-nav="barcodes"><i class="bi bi-upc-scan" aria-hidden="true"></i><span data-i18n="nav.barcodes"></span></a>
+          <a class="nav-link" href="/import" data-nav="import"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i><span data-i18n="nav.import"></span></a>
+          <a class="nav-link" href="/export" data-nav="export"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span data-i18n="nav.export"></span></a>
           <a class="nav-link" href="/closet-settings" data-nav="closet-settings"><i class="bi bi-bag-heart" aria-hidden="true"></i><span data-i18n="nav.closet_settings"></span></a>
           <a class="nav-link" href="/sync" data-nav="sync"><i class="bi bi-arrow-repeat" aria-hidden="true"></i><span data-i18n="nav.sync"></span></a>
           <!-- Account: its second line names who is signed in (App.labelAccount). -->
@@ -468,8 +470,6 @@
           <div id="history-totals" class="closet-stats"></div>
           <div class="closet-tools">
             <select id="history-order" class="form-select" data-i18n-attr="aria-label:closet.order"><option value="newest" data-i18n="closet.order_newest"></option><option value="oldest" data-i18n="closet.order_oldest"></option><option value="busiest" data-i18n="closet.order_busiest"></option><option value="served" data-i18n="closet.order_served"></option></select>
-            <button id="history-download" type="button" class="btn btn-outline-secondary" data-i18n="closet.export"></button>
-            <a id="history-calendar" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener noreferrer" data-i18n="closet.calendar" hidden></a>
           </div>
           <div id="history-list" class="list-group"></div>
         </section>
@@ -521,9 +521,92 @@
             <input id="barcodes-search" type="search" class="form-control closet-search" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:closet.barcodes_search,aria-label:closet.barcodes_search" />
             <select id="barcodes-order" class="form-select" data-i18n-attr="aria-label:closet.order"><option value="newest" data-i18n="closet.order_newest"></option><option value="oldest" data-i18n="closet.order_oldest"></option><option value="barcode" data-i18n="closet.order_barcode"></option><option value="name" data-i18n="closet.order_name"></option></select>
             <label class="closet-inline"><input id="barcodes-shared" type="checkbox" class="form-check-input" /><span data-i18n="closet.duplicates_only"></span></label>
-            <button id="barcodes-download" type="button" class="btn btn-outline-secondary" data-i18n="closet.export"></button>
           </div>
           <div id="barcodes-list" class="list-group"></div>
+        </section>
+
+        <section class="view" data-view="import" data-path="/import" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.import_heading"></h2>
+          <div id="import-start">
+            <p class="text-body-secondary" data-i18n="closet.import_body"></p>
+            <section class="card mb-3">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.import_families_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.import_families_body"></p>
+                <button id="import-families" type="button" class="btn btn-outline-secondary" data-i18n="closet.import_choose"></button>
+                <input id="import-families-file" type="file" accept=".xlsx,.csv" data-i18n-attr="aria-label:closet.import_choose" hidden />
+              </div>
+            </section>
+            <section class="card mb-3">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.import_check_ins_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.import_check_ins_body"></p>
+                <button id="import-check_ins" type="button" class="btn btn-outline-secondary" data-i18n="closet.import_choose"></button>
+                <input id="import-check_ins-file" type="file" accept=".xlsx,.csv" data-i18n-attr="aria-label:closet.import_choose" hidden />
+              </div>
+            </section>
+            <section class="card mb-3">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.import_copy_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.import_copy_body"></p>
+                <button id="import-copy" type="button" class="btn btn-outline-secondary" data-i18n="closet.import_choose"></button>
+                <input id="import-copy-file" type="file" accept=".json" data-i18n-attr="aria-label:closet.import_choose" hidden />
+              </div>
+            </section>
+          </div>
+          <form id="import-key-form" class="card" autocomplete="off" hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="closet.import_key_heading"></h3>
+              <p id="import-key-body" class="text-body-secondary"></p>
+              <label for="import-key" class="form-label" data-i18n="closet.import_key_label"></label>
+              <input id="import-key" type="text" data-secret class="form-control mb-3" autocomplete="off" spellcheck="false" autocapitalize="none" required />
+              <div class="row-actions">
+                <button type="submit" class="btn btn-primary" data-i18n="closet.import_key_open"></button>
+                <button id="import-key-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
+              </div>
+            </div>
+          </form>
+          <div id="import-work" hidden></div>
+        </section>
+
+        <section class="view" data-view="export" data-path="/export" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.export_heading"></h2>
+          <p class="text-body-secondary" data-i18n="closet.export_body"></p>
+            <section id="export-families-card" class="card">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.export_families_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.export_families_body"></p>
+                <button id="export-families" type="button" class="btn btn-outline-secondary" data-i18n="closet.export_button"></button>
+              </div>
+            </section>
+            <section id="export-check-ins-card" class="card">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.export_check_ins_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.export_check_ins_body"></p>
+                <button id="export-check-ins" type="button" class="btn btn-outline-secondary" data-i18n="closet.export_button"></button>
+              </div>
+            </section>
+            <section id="export-barcodes-card" class="card">
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.export_barcodes_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.export_barcodes_body"></p>
+                <button id="export-barcodes" type="button" class="btn btn-outline-secondary" data-i18n="closet.export_button"></button>
+              </div>
+            </section>
+            <section id="export-copy-card" class="card" hidden>
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.export_copy_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.export_copy_body"></p>
+                <button id="export-copy" type="button" class="btn btn-outline-secondary" data-i18n="closet.export_button"></button>
+              </div>
+            </section>
+            <section id="export-calendar-card" class="card" hidden>
+              <div class="card-body">
+                <h3 class="card-title" data-i18n="closet.export_calendar_heading"></h3>
+                <p class="text-body-secondary" data-i18n="closet.export_calendar_body"></p>
+                <a id="export-calendar" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener noreferrer" data-i18n="closet.export_calendar_button"></a>
+              </div>
+            </section>
         </section>
 
         <section class="view" data-view="closet-settings" data-path="/closet-settings" data-closet data-no-track hidden>
@@ -1793,6 +1876,9 @@
   <script src="/js/closet/rules.js"></script>
   <script src="/js/closet/search.js"></script>
   <script src="/js/closet/export.js"></script>
+  <script src="/js/closet/copy.js"></script>
+  <script src="/js/closet/sheet_reader.js"></script>
+  <script src="/js/closet/import.js"></script>
   <script src="/js/closet/desk.js"></script>
   <script src="/js/closet/offline.js"></script>
   <script src="/js/closet/languages.js"></script>
@@ -1808,6 +1894,8 @@
   <script src="/js/closet/clients.js"></script>
   <script src="/js/closet/history.js"></script>
   <script src="/js/closet/barcodes.js"></script>
+  <script src="/js/closet/import_page.js"></script>
+  <script src="/js/closet/export_page.js"></script>
   <script src="/js/closet/closet_settings.js"></script>
   <script src="/js/closet/closet.js"></script>
   <script src="/js/app.js"></script>

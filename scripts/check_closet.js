@@ -207,6 +207,187 @@ async function phones( ann , bob ) {
   await meet();
 }
 
+// Files out and in again, on an admin's laptop. cut() makes a laptop that has
+// another closet key.
+async function files( bob , other_key ) {
+  const { SheetReader , ClosetImport , ClosetExport , ClosetCopy , DocsCrypto , DocsSync } = bob.page;
+  const { desk } = bob;
+  const all = async () => {
+    const held = {};
+    for ( const name of [ "clients" , "visits" , "day_tallies" , "settings" ] ) held[ name ] = Object.fromEntries( ( await bob.store.list( name ) ).records.map( ( { id , data } ) => [ id , data ] ) );
+    return held;
+  };
+  const kind = { families: ( sheets ) => ClosetImport.families( sheets , desk ) , visits: ( sheets ) => ClosetImport.checkIns( sheets , desk ) };
+  const run = ( plan ) => ClosetImport.run( desk , ClosetImport.steps( plan , desk ) );
+  // A file's rows changed by a person, saved, and read again.
+  const edited = async ( file , change ) => {
+    const sheets = ( await SheetReader.read( file.bytes , file.name ) ).map( ( { name , rows } ) => ( { name: name , rows: rows.map( ( row ) => row.cells ) } ) );
+    change( sheets );
+    return SheetReader.read( ClosetExport.workbook( sheets ) , file.name );
+  };
+  const set = ( sheet , id , header , value ) => { sheet.rows.find( ( row ) => row[ 0 ] === id )[ sheet.rows[ 0 ].indexOf( header ) ] = value; };
+  const csv = ( ...lines ) => new TextEncoder().encode( lines.join( "\r\n" ) );
+  await desk.refresh();
+
+  // Left by an earlier check: a record this code does not know all of.
+  check( "no copy without knowing all of it" , ( await refused( desk.exportCopy() ) ) === "closet_newer" );
+  for ( const { id , readable } of ( await bob.store.list( "clients" ) ).records ) if ( !readable ) await bob.store.remove( "clients" , id );
+  for ( const { id } of ( await bob.store.list( "settings" ) ).records ) if ( id.startsWith( "check-" ) ) await bob.store.remove( "settings" , id );
+
+  const rosa = await desk.register( { identity: { first_name: "Rosa" , last_name: "Importada" , address: { street_number: "12" , street_name: "Elm & \"Oak\" <St>" , zipcode: "01234" } , date_of_birth: { month: "May" , day: 3 , year: 1980 } } , phone_number: "555-0199" , barcodes: [ "0042042" ] , family_members: [ { age: 4 , sex: "female" } , { age: 41 , sex: "male" , spouse: true , first_name: "Juan" } ] , authorized_aliases: [ { first_name: "Tia" , last_name: "Importada" } ] , language: "es" } );
+  const twin = await desk.register( { identity: { first_name: "Quentin" , last_name: "Zweig" } , phone_number: "555-0188" } );
+  const came = await desk.checkIn( rosa.uuid , { shopping_for: 3 , shoes_limit: 1 , guests: 1 , girls: 1 } );
+  await desk.setTally( "2026-01-03" , { shopped_for: 9 , note: "storm" } );
+  await bob.sync();
+  await desk.refresh();
+  const start = await all();
+
+  // Out and in again changes nothing.
+  const people = desk.exportFamilies() , history = desk.exportHistory();
+  let plan = await kind.families( await SheetReader.read( people.bytes , people.name ) );
+  check( "families as exported say nothing new" , plan.same === desk.index.families.size && ![ plan.added , plan.changed , plan.asks , plan.left , plan.unknown ].some( ( list ) => list.length ) , [ plan.same , plan.added.length , plan.changed.map( ( each ) => each.differences ) , plan.asks.length , plan.left , plan.unknown ] );
+  plan = await kind.visits( await SheetReader.read( history.bytes , history.name ) );
+  check( "nor do check-ins" , plan.same > 0 && ![ plan.added , plan.asks , plan.left , plan.tallies , plan.unknown ].some( ( list ) => list.length ) , plan );
+
+  // Edited, with an empty cell, a new person and a new barcode.
+  let sheets = await edited( people , ( [ families , members ] ) => {
+    set( families , rosa.uuid , "Phone" , "555-0200" );
+    set( families , rosa.uuid , "Last Name" , "" );
+    set( families , rosa.uuid , "Zip" , 1234 );
+    set( families , rosa.uuid , "Barcodes" , "777001" );
+    members.rows.push( [ rosa.uuid , "" , "Member" , "" , "" , "" , "" , 7 , "boy" ] );
+  } );
+  plan = await kind.families( sheets );
+  check( "one family changed" , plan.changed.length === 1 && plan.changed[ 0 ].differences.map( ( each ) => each.header ).join() === "Phone,Family Size,Barcodes,Member" && !plan.added.length && !plan.asks.length , plan.changed[ 0 ] );
+  // Meanwhile someone changes something else of hers.
+  await desk.update( rosa.uuid , desk.family( rosa.uuid ) , { ...desk.family( rosa.uuid ) , email_address: "rosa@example.com" } );
+  const before_edit = await all();
+  let saved = await run( plan );
+  let now = desk.family( rosa.uuid );
+  check( "the cells are saved, and nothing else" , saved.error === null && saved.done.length === 1 && now.phone_number === "555-0200" && now.identity.last_name === "Importada" && now.identity.address.zipcode === "01234" && now.barcodes.join() === "0042042,777001" && now.family_members.length === 3 && now.family_members[ 2 ].sex === "male" && now.family_members[ 1 ].first_name === "Juan" && now.email_address === "rosa@example.com" , now );
+  plan = await kind.families( sheets );
+  check( "the same file again" , !ClosetImport.steps( plan , desk ).length && !plan.left.length , plan );
+  check( "undone" , ( await ClosetImport.undo( desk , saved.done ) ) === 0 && DocsSync.same( await all() , before_edit ) );
+  saved = await run( await kind.families( sheets ) );
+  await desk.update( rosa.uuid , desk.family( rosa.uuid ) , { ...desk.family( rosa.uuid ) , phone_number: "555-0333" } );
+  await ClosetImport.undo( desk , saved.done );
+  now = desk.family( rosa.uuid );
+  check( "an undo leaves a later change" , now.phone_number === "555-0333" && now.barcodes.join() === "0042042" && now.family_members.length === 2 , now );
+  await desk.update( rosa.uuid , now , rosa );
+
+  // New ones, from a file someone made.
+  const typed = csv( "First Name,Last Name,Phone,Barcodes,Family Size,Shoe" , "newton,IMPORTED,937-555-0100,,3," , "Quenton,Zweig,,,," , ",,,,," , "Bad,Number,,9.12E+09,,x" , "newton,IMPORTED,937-555-0100,,3," , "Wanda,Cardless,,0042042,," );
+  sheets = await SheetReader.read( typed , "new.csv" );
+  plan = await kind.families( sheets );
+  check( "a typed file" , plan.added.map( ( each ) => each.name ).join() === "Newton Imported" && plan.asks.map( ( each ) => each.name ).sort().join() === "Quenton Zweig,Wanda Cardless" && plan.left.map( ( each ) => each.reason + each.where.number ).sort().join() === "import_cell5,import_twice6" && plan.unknown.join() === "Shoe" , plan );
+  check( "the likely one is offered" , plan.asks.find( ( each ) => each.name === "Quenton Zweig" ).options[ 0 ].family.id === twin.uuid );
+  plan.asks.find( ( each ) => each.name === "Wanda Cardless" ).choice = ClosetImport.ADD;
+  const families_before = desk.index.families.size;
+  saved = await run( plan );
+  const added = saved.done.map( ( each ) => each.id );
+  const newton = desk.family( plan.added[ 0 ].id );
+  check( "added by the rules" , added.length === 2 && desk.index.families.size === families_before + 2 && newton.family_size === 3 && /^9\d{9}$/.test( newton.barcodes[ 0 ] ) && newton.created_date !== "" , newton );
+  plan = await kind.families( sheets );
+  check( "read again, they are here" , plan.same === 2 && !plan.added.length && plan.asks.length === 1 , plan );
+  const bought = await desk.checkIn( newton.uuid , { shopping_for: 1 } );
+  check( "one that came since stays" , ( await ClosetImport.undo( desk , saved.done ) ) === 1 && desk.index.families.has( newton.uuid ) && desk.index.families.size === families_before + 1 );
+  await desk.removeVisit( bought.ULID );
+  await desk.remove( newton.uuid );
+
+  // Check-ins that were lost, with their families.
+  const visits_before = ( await all() ).visits;
+  const on_paper = await desk.day( "2026-01-03" );
+  check( "on paper" , on_paper.manual.shopped_for === 9 );
+  await desk.removeVisit( came.ULID );
+  await desk.store.remove( "day_tallies" , "2026-01-03" );
+  await desk.refresh();
+  sheets = await SheetReader.read( history.bytes , history.name );
+  plan = await kind.visits( sheets );
+  check( "what is missing" , plan.added.length === 1 && plan.added[ 0 ].family === rosa.uuid && plan.tallies.length === 1 && !plan.asks.length , plan );
+  saved = await run( plan );
+  const again = ( await all() ).visits[ came.ULID ] , was = visits_before[ came.ULID ];
+  check( "the check-in is back" , saved.done.length === 2 && again.client_id === rosa.uuid && again.day === was.day && again.at.slice( 0 , 19 ) === was.at.slice( 0 , 19 ) && again.shopping_for === 3 && again.guests === 1 && DocsSync.same( again.items , was.items ) && DocsSync.same( again.people , was.people ) && again.station === was.station , [ again , was ] );
+  check( "the second time adds nothing" , !ClosetImport.steps( await kind.visits( sheets ) , desk ).length );
+  check( "check-ins undone" , ( await ClosetImport.undo( desk , saved.done ) ) === 0 && !( came.ULID in ( await all() ).visits ) );
+  await desk.putBackVisit( came.ULID , was );
+  await desk.setTally( "2026-01-03" , { shopped_for: 9 , note: "storm" } );
+
+  // By name only: one, none and an unclear one.
+  const namesake = await desk.register( { identity: { first_name: "Quentin" , last_name: "Zweig" } , phone_number: "555-0111" } );
+  sheets = await SheetReader.read( csv( "Date;Name;Time;Shopping For" , "3/14/2026;rosa importada;2:05 PM;2" , "2026-03-08;Quentin Zweig;10:00;1" , "2026-03-09;Quentin Zweig;10:00;1" , "2026-03-09;Nobody Atall;10:00;1" , "2026-02-30;Rosa Importada;10:00;1" , "2026-03-10;Rosa Importada;25:00;1" ) , "typed.csv" );
+  plan = await kind.visits( sheets );
+  check( "by name" , plan.added.length === 1 && plan.added[ 0 ].visit.at === "2026-03-14T18:05:00.000Z" && plan.asks.length === 2 && plan.asks[ 0 ].entries.length === 2 && plan.asks[ 0 ].options.length === 2 && plan.asks[ 1 ].options.length === 0 && plan.left.length === 2 , plan );
+  check( "unclear ones are not guessed" , ClosetImport.steps( plan , desk ).length === 1 );
+  plan.asks[ 0 ].choice = namesake.uuid;
+  saved = await run( plan );
+  check( "but put where someone says" , saved.done.length === 3 && desk.family( namesake.uuid ).check_in_count === 2 );
+  plan = await kind.visits( sheets );
+  plan.asks[ 0 ].choice = namesake.uuid;
+  check( "and only once" , !ClosetImport.steps( plan , desk ).length );
+  await ClosetImport.undo( desk , saved.done );
+  await desk.remove( namesake.uuid );
+
+  // The full copy.
+  const whole = await all();
+  const copy = await desk.exportCopy();
+  check( "a copy of all" , copy.broken === 0 && copy.counts.clients === Object.keys( whole.clients ).length && !new TextDecoder().decode( copy.bytes ).includes( "Importada" ) );
+  const box = ClosetCopy.read( copy.bytes ) , own = bob.store.client.scope;
+  const open = async () => ClosetImport.copy( await ClosetCopy.open( box , own ) , desk );
+  plan = await open();
+  check( "nothing to put back" , !ClosetImport.steps( plan , desk ).length && !plan.asks.length && !plan.left.length , plan );
+  check( "another key does not open it" , !ClosetCopy.fits( box , DocsCrypto.parseToken( other_key ) ) && ( await refused( ClosetCopy.open( box , DocsCrypto.parseToken( other_key ) ) ) ) === "copy_key" );
+  const read = ( bytes ) => refused( ( async () => ClosetCopy.read( bytes ) )() );
+  check( "a cut copy" , ( await read( copy.bytes.slice( 0 , -500 ) ) ) === "copy_damaged" && ( await read( people.bytes ) ) === "copy_unknown" && ( await read( csv( "{}" ) ) ) === "copy_unknown" );
+  const middle = Math.floor( box.body.length / 2 );
+  const bent = { ...box , body: box.body.slice( 0 , middle ) + ( box.body[ middle ] === "A" ? "B" : "A" ) + box.body.slice( middle + 1 ) };
+  check( "a changed copy" , ( await refused( ClosetCopy.open( bent , own ) ) ) === "copy_damaged" );
+  for ( const name of [ "visits" , "clients" , "day_tallies" , "settings" ] ) for ( const id of Object.keys( whole[ name ] ) ) if ( name !== "clients" || id !== twin.uuid ) await desk.store.remove( name , id );
+  await desk.refresh();
+  const held = desk.family( twin.uuid );
+  await desk.update( twin.uuid , held , { ...held , phone_number: "555-0999" } );
+  plan = await open();
+  check( "all but one is missing" , plan.asks.length === 1 && plan.asks[ 0 ].id === twin.uuid , plan.asks );
+  // What this code cannot read is left out, and said.
+  const strange = plan.left.length;
+  saved = await run( plan );
+  const back = await all();
+  check( "it stays as it is here" , back.clients[ twin.uuid ].phone_number === "555-0999" );
+  delete back.clients[ twin.uuid ];
+  const rest = structuredClone( whole );
+  delete rest.clients[ twin.uuid ];
+  check( "the rest is back as it was" , DocsSync.same( back , rest ) && strange === 0 , [ strange , plan.left ] );
+  plan = await open();
+  plan.asks[ 0 ].choice = ClosetImport.ADD;
+  saved = await run( plan );
+  check( "unless the copy's is picked" , saved.done.length === 1 && DocsSync.same( await all() , whole ) );
+  await ClosetImport.undo( desk , saved.done );
+  check( "and that can be undone" , desk.family( twin.uuid ).phone_number === "555-0999" );
+  await run( plan );
+
+  // A family merged into another after the copy stays merged.
+  await bob.sync();
+  await desk.refresh();
+  await desk.merge( rosa.uuid , [ twin.uuid ] );
+  plan = await open();
+  check( "merged stays merged" , plan.merged === 1 && !plan.missing.clients.length , plan );
+  plan = await kind.families( await SheetReader.read( people.bytes , people.name ) );
+  check( "in a spreadsheet too" , plan.left.some( ( each ) => each.reason === "import_merged" ) && !plan.added.length , plan.left );
+
+  // Files that are no such thing.
+  check( "not a spreadsheet" , ( await refused( SheetReader.read( csv( "" ) , "a.csv" ) ) ) === "sheet_unknown" && ( await refused( SheetReader.read( new Uint8Array( [ 0xD0 , 0xCF , 0x11 , 0xE0 , 1 , 2 ] ) , "a.xls" ) ) ) === "sheet_old" );
+  check( "a cut spreadsheet" , ( await refused( SheetReader.read( people.bytes.slice( 0 , -300 ) , "a.xlsx" ) ) ) === "sheet_damaged" );
+  const flipped = people.bytes.slice();
+  flipped[ 4000 ] ^= 1;
+  check( "a changed spreadsheet" , ( await refused( SheetReader.read( flipped , "a.xlsx" ) ) ) === "sheet_damaged" );
+  check( "the wrong one" , ( await refused( kind.families( await SheetReader.read( history.bytes , "h.xlsx" ) ) ) ) === "import_no_families" && ( await refused( kind.visits( await SheetReader.read( people.bytes , "p.xlsx" ) ) ) ) === "import_no_check_ins" );
+
+  await desk.removeVisit( came.ULID );
+  await desk.remove( rosa.uuid );
+  await desk.store.remove( "day_tallies" , "2026-01-03" );
+  await bob.sync();
+  check( "all of it was sent" , ( await bob.store.sync.pending() ).length === 0 && Object.keys( start.clients ).length === Object.keys( ( await all() ).clients ).length + 2 );
+}
+
 async function main() {
   const [ base , admin_link , user_link , key_file ] = process.argv.slice( 2 );
   if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <admin login link> <user login link> [file for the key]" );
@@ -407,6 +588,7 @@ async function main() {
 
   await desks( await laptop( user ) , await laptop( admin ) );
   await phones( await laptop( user ) , await laptop( admin ) );
+  await files( await laptop( admin ) , ClosetKeys.make().token );
 
   // The closet key is replaced while another laptop saves: that is kept too,
   // and only the new key opens or saves anything afterwards.

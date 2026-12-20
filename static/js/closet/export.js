@@ -1,15 +1,84 @@
 // The spreadsheets, made in the browser because the server cannot read what
-// goes in them: the check-in history (totals, then a sheet for each day) and
-// the list of barcodes.
+// goes in them: the families, the check-in history (totals, then a sheet for
+// each day) and the list of barcodes. import.js reads the first two back.
 //
 // A sheet is { name , rows , widths , marked }: rows of text and numbers,
 // column widths by place, and the places of rows to highlight.
 
 const ClosetExport = {
   TYPE: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  DAY_HEADERS: [ "Name" , "Time" , "Type" , "Shopping For" , "Tops" , "Bottoms" , "Dresses" , "Shoes" , "Seasonals" , "Accessories" , "Boys" , "Girls" , "Men" , "Women" , "Guests" , "Station" , "Visit ID" ],
+  DAY_HEADERS: [ "Name" , "Time" , "Type" , "Shopping For" , "Tops" , "Bottoms" , "Dresses" , "Shoes" , "Seasonals" , "Accessories" , "Boys" , "Girls" , "Men" , "Women" , "Guests" , "Station" , "Visit ID" , "Client ID" ],
   TOTAL_HEADERS: [ "Date" , "Check-Ins" , "People Shopped For" , "Manual (People)" , "Total People" ],
   BARCODE_HEADERS: [ "Barcode" , "Name" , "Assigned" , "Estimated" , "Families With This Barcode" , "Client ID" ],
+  // Where in a record each column of the families comes from. kind is how it is
+  // written, text when left out; wide is the column's width.
+  FAMILY_COLUMNS: [
+    { header: "Client ID" , kind: "id" , wide: 25 },
+    { header: "First Name" , path: "identity.first_name" , wide: 16 },
+    { header: "Middle Name" , path: "identity.middle_name" , wide: 14 },
+    { header: "Last Name" , path: "identity.last_name" , wide: 16 },
+    { header: "Phone" , path: "phone_number" , wide: 15 },
+    { header: "Email" , path: "email_address" , wide: 26 },
+    { header: "Street Number" , path: "identity.address.street_number" , wide: 14 },
+    { header: "Street Name" , path: "identity.address.street_name" , wide: 22 },
+    { header: "Address Line 2" , path: "identity.address.address_two" , wide: 14 },
+    { header: "City" , path: "identity.address.city" , wide: 14 },
+    { header: "State" , path: "identity.address.state" },
+    { header: "Zip" , path: "identity.address.zipcode" , kind: "zip" },
+    { header: "Birth Month" , path: "identity.date_of_birth.month" , wide: 12 },
+    { header: "Birth Day" , path: "identity.date_of_birth.day" , kind: "day" },
+    { header: "Birth Year" , path: "identity.date_of_birth.year" , kind: "year" },
+    { header: "Family Size" , path: "family_size" , kind: "size" , wide: 11 },
+    { header: "Barcodes" , path: "barcodes" , kind: "codes" , wide: 24 },
+    { header: "Verified" , path: "verified" , kind: "yes" },
+    { header: "Ticket Language" , path: "language" , kind: "language" , wide: 15 },
+    { header: "Name on Ticket" , path: "ticket_name" , kind: "ticket_name" , wide: 15 },
+    { header: "Registered" , path: "created_at" , kind: "time" , wide: 18 },
+  ],
+  // The people of a family: its members, and who else may shop for it. Number
+  // is a person's place among them.
+  PERSON_HEADERS: [ "Client ID" , "Family" , "Role" , "Number" ],
+  PERSON_COLUMNS: [
+    { header: "First Name" , path: "first_name" , wide: 16 },
+    { header: "Middle Name" , path: "middle_name" , wide: 14 },
+    { header: "Last Name" , path: "last_name" , wide: 16 },
+    { header: "Age" , path: "age" , kind: "age" },
+    { header: "Sex" , path: "sex" , kind: "sex" },
+    { header: "Spouse" , path: "spouse" , kind: "yes" },
+    { header: "Birth Month" , path: "date_of_birth.month" , wide: 12 },
+    { header: "Birth Day" , path: "date_of_birth.day" , kind: "day" },
+    { header: "Birth Year" , path: "date_of_birth.year" , kind: "year" },
+  ],
+  ROLES: { family_members: "Member" , authorized_aliases: "May Shop" },
+
+  // ---- the families ---------------------------------------------------------
+
+  families( index , now ) {
+    const all = Array.from( index.families.values() ).sort( ( a , b ) => ClosetText.order( ClosetText.fold( a.name ) , ClosetText.fold( b.name ) ) || ClosetText.order( a.id , b.id ) );
+    const widths = ( columns ) => columns.map( ( column ) => column.wide || 0 );
+    return [ {
+      name: "Families",
+      rows: [ this.FAMILY_COLUMNS.map( ( column ) => column.header ).concat( "" , "Generated " + ClosetDays.minuteText( now , index.zone ) ) ].concat( all.map( ( family ) => this.FAMILY_COLUMNS.map( ( column ) => ( column.kind === "id" ? family.id : this.cell( column , family.data , index.zone ) ) ) ) ),
+      widths: widths( this.FAMILY_COLUMNS ),
+    } , {
+      name: "Family Members",
+      rows: [ this.PERSON_HEADERS.concat( this.PERSON_COLUMNS.map( ( column ) => column.header ) ) ].concat( all.flatMap( ( family ) => Object.entries( this.ROLES ).flatMap( ( [ list , role ] ) => family.data[ list ].map( ( person , at ) => [ family.id , family.name , role , at + 1 ].concat( this.PERSON_COLUMNS.map( ( column ) => this.cell( column , person , index.zone ) ) ) ) ) ) ),
+      widths: [ 25 , 24 , 10 , 8 ].concat( widths( this.PERSON_COLUMNS ) ),
+    } ];
+  },
+
+  // What a column shows of a record: text or a number, "" for nothing.
+  cell( { path , kind } , record , zone ) {
+    const value = path.split( "." ).reduce( ( held , name ) => ( held === undefined || held === null ? undefined : held[ name ] ) , record );
+    if ( kind === "yes" ) return value ? "yes" : "no";
+    if ( kind === "codes" ) return value.join( ", " );
+    if ( kind === "time" ) return ClosetDays.minuteText( value , zone );
+    // -1 is an age nobody gave, and 0 no day, year or size.
+    if ( kind === "age" ) return value >= 0 ? value : "";
+    return value || "";
+  },
+
+  // ---- the history ----------------------------------------------------------
 
   // days: rows of ClosetIndex.days().
   history( index , days , now ) {
@@ -33,8 +102,10 @@ const ClosetExport = {
 
   visitRow( view ) {
     const counts = [ "shopping_for" , ...ClosetRules.ITEMS , ...ClosetRules.PEOPLE , "guests" ].map( ( name ) => view.shopping[ name ] );
-    return [ view.name , view.time.slice( 0 , 8 ) , view.type , ...counts , view.station || "" , view.ULID ];
+    return [ view.name , view.time.slice( 0 , 8 ) , view.type , ...counts , view.station || "" , view.ULID , view.uuid ];
   },
+
+  // ---- the barcodes ---------------------------------------------------------
 
   barcodes( index , now ) {
     const rows = index.barcodeRows();

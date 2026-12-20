@@ -5,7 +5,6 @@ const ClosetHistory = ClosetScreens.add( {
 
   init() {
     Dom.get( "history-order" ).addEventListener( "change" , () => this.refresh() );
-    Dom.get( "history-download" ).addEventListener( "click" , () => ClosetScreens.download( ClosetScreens.desk.exportHistory() ) );
   },
 
   open() { this.refresh(); },
@@ -33,9 +32,6 @@ const ClosetHistory = ClosetScreens.add( {
       ] } );
       return ClosetScreens.pick( day.date , pills , () => ClosetScreens.go( "day" , { day: day.date } ) );
     } ) : [ ClosetScreens.empty( ClosetScreens.text( "no_days" ) ) ] ) );
-    const calendar = ClosetScreens.values.ical_url;
-    Dom.show( Dom.get( "history-calendar" ) , calendar !== "" );
-    Dom.get( "history-calendar" ).href = calendar || "#";
   },
 } );
 

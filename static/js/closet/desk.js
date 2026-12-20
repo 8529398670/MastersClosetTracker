@@ -409,7 +409,20 @@ class ClosetDesk {
     return this.index.values;
   }
 
-  // ---- spreadsheets: { name , bytes } ---------------------------------------
+  // ---- files: { name , bytes } ----------------------------------------------
+
+  exportFamilies() {
+    return { name: "families_" + this.today().replaceAll( "-" , "" ) + ".xlsx" , bytes: ClosetExport.workbook( ClosetExport.families( this.index , this.now() ) ) };
+  }
+
+  // Everything in the closet, locked with its key (copy.js), with counts and
+  // broken beside it.
+  async exportCopy() {
+    // What other laptops saved meanwhile, when there is a server to ask.
+    await this.store.sync.sync();
+    const made = await ClosetCopy.make( this.store , this.now() );
+    return { name: "closet_copy_" + this.today().replaceAll( "-" , "" ) + ".json" , ...made };
+  }
 
   exportHistory() {
     return { name: "checkins_" + this.today().replaceAll( "-" , "" ) + ".xlsx" , bytes: ClosetExport.workbook( ClosetExport.history( this.index , this.index.days() , this.now() ) ) };

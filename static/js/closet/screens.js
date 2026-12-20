@@ -9,6 +9,7 @@
 //   refresh()     the records changed, here or on another laptop, while it
 //                 is showing. Nothing typed may be lost
 //   clear()       the closet locks: no family may stay in the page
+//   admins        optional: true when only admins have it
 //   editing()     optional: whether a reload would lose something typed
 //
 // at is kept in the browser's history, so Back and a reload find the same
@@ -27,7 +28,7 @@ const ClosetScreens = {
 
   init() {
     this.all.forEach( ( screen ) => {
-      Dom.show( document.querySelector( '.view[data-view="' + screen.view + '"]' ) , true );
+      Dom.show( document.querySelector( '.view[data-view="' + screen.view + '"]' ) , !screen.admins || this.admin );
       screen.init();
     } );
     Fresh.holdWhile( () => this.all.some( ( screen ) => Boolean( screen.editing && screen.editing() ) ) );
@@ -113,9 +114,10 @@ const ClosetScreens = {
     holder.replaceChildren( button );
   },
 
-  // A spreadsheet from the desk: { name , bytes }.
-  download( { name , bytes } ) {
-    const url = URL.createObjectURL( new Blob( [ bytes ] , { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } ) );
+  // A file from the desk: { name , bytes }, a spreadsheet unless type says
+  // otherwise.
+  download( { name , bytes , type = ClosetExport.TYPE } ) {
+    const url = URL.createObjectURL( new Blob( [ bytes ] , { type: type } ) );
     const link = Dom.el( "a" , { attrs: { href: url , download: name } } );
     document.body.append( link );
     link.click();

@@ -5,7 +5,6 @@ const ClosetBarcodes = ClosetScreens.add( {
   init() {
     Dom.get( "barcodes-search" ).addEventListener( "input" , () => this.refresh() );
     [ "barcodes-order" , "barcodes-shared" ].forEach( ( id ) => Dom.get( id ).addEventListener( "change" , () => this.refresh() ) );
-    Dom.get( "barcodes-download" ).addEventListener( "click" , () => ClosetScreens.download( ClosetScreens.desk.exportBarcodes() ) );
   },
 
   open() { this.refresh(); },

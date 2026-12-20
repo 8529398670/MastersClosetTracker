@@ -122,6 +122,22 @@ class ClosetStore {
     } );
   }
 
+  // change, for an import and its undo: change answers undefined to leave the
+  // record alone, and null to delete it. Answers { before , after } of what was
+  // saved, null for no record, or null when nothing was.
+  async swap( collection , id , change ) {
+    let done = null;
+    await this.sync.update( collection , id , ( now ) => {
+      if ( !ClosetRecords.known( now ) ) throw ClosetRecords.fail( "closet_newer" );
+      const before = now === null ? null : now.data;
+      const after = change( before );
+      done = after === undefined || DocsSync.same( after , before ) ? null : { before: before , after: after };
+      if ( !done ) return undefined;
+      return after === null ? null : { ...now , ...ClosetRecords.wrap( after ) };
+    } );
+    return done;
+  }
+
   remove( collection , id ) {
     return this.sync.delete( collection , id );
   }

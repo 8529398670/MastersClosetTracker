@@ -230,7 +230,7 @@ Build the smallest complete path first: link, PIN, save one invented record offl
 
 **Status:** rehearsed 2026-12-20 on the newest copy of the old data, into a temporary closet. Every record read back the same, and no family name tried was readable on the server. Left: the real import, into the live closet.
 
-The import is a throwaway script, kept outside this repository and deleted after the switch. The app has no import code and never reads an old format.
+The import is a throwaway script, kept outside this repository and deleted after the switch. The app never reads an old format. Its Import page takes only what the Export page makes (spreadsheets and the full closet copy) and simple lists typed by hand.
 
 - The newer hub is the source. What was deleted there stays deleted.
 - Three collection days in 2025 never fully reached the hub. Their missing families and check-ins come from the original app.
