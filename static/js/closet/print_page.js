@@ -118,10 +118,12 @@ const ClosetPrintPage = {
     each.forEach( ( { made } ) => made.setAttribute( "font-size" , size ) );
 
     // The name over the barcode. With a QR code too, that is on the left and
-    // these on the right. Only a QR code goes under the name.
+    // these on the right. Only a QR code goes under the name, and is larger
+    // without one.
     const alone = ticket.pass && !ticket.barcode;
     const [ x , max , name_y , code_y ] = alone ? [ 2 , 3.5 , 4.6 ] : ticket.pass ? [ 2.725 , 2.05 , 5.1 , 5.25 ] : [ 2 , 3.5 , 5.4 , 5.5 ];
-    const [ pass_x , pass_y ] = alone ? [ 1.4 , 4.68 ] : [ 0.3 , 4.6 ];
+    const [ pass_x , pass_y ] = alone ? ticket.name ? [ 1.4 , 4.68 ] : [ 1.3 , 4.45 ] : [ 0.3 , 4.6 ];
+    const pass_size = alone && !ticket.name ? 1.4 : 1.2;
     centered( ticket.name , 16 , 8 , name_y , x , max , false );
     if ( ticket.barcode ) {
       const widths = Array.from( this.barcode( ticket.barcode ) , Number );
@@ -135,7 +137,7 @@ const ClosetPrintPage = {
     }
     await Promise.all( [
       picture( "/img/logo.png" , 0.5 , 0.1 , 3 , 1.29 ),
-      ...( ticket.pass ? [ ClosetPass.picture( ticket.pass ).then( ( href ) => picture( href , pass_x , pass_y , 1.2 , 1.2 ) ) ] : [] ),
+      ...( ticket.pass ? [ ClosetPass.picture( ticket.pass ).then( ( href ) => picture( href , pass_x , pass_y , pass_size , pass_size ) ) ] : [] ),
     ] );
   },
 };

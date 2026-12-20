@@ -59,6 +59,13 @@ async function desks( ann , bob ) {
   const now = ann.desk.family( made.uuid );
   check( "waiting and used up" , !now.allowed_to_checkin && now.balance.shoes.available === 0 && now.check_in_count === 1 , now.balance );
   check( "still offline" , ( await ann.store.sync.status() ).state === "offline" );
+  const named = async ( choice ) => {
+    const { uuid } = await ann.desk.register( { identity: { first_name: "Ana" , last_name: "Prueba" } , ...( choice === undefined ? {} : { ticket_name: choice } ) } );
+    const name = ann.desk.ticketName( ann.desk.found( uuid ) );
+    await ann.store.remove( "clients" , uuid );
+    return name;
+  };
+  check( "a family's own choice of name" , [ await named() , await named( "" ) , await named( "last" ) , await named( "none" ) ].join( "|" ) === "Ana Prueba|Ana Prueba|Prueba|" );
   check( "a merge needs the server" , ( await refused( ann.desk.merge( made.uuid , [ ( await ann.desk.register( {} ) ).uuid ] ) ) ) === "closet_needs_server" );
   const temp = ann.desk.index.search( "temp" )[ 0 ];
   check( "no name yet" , /^Temp \d{6} \d{6}$/.test( temp.name ) , temp.name );

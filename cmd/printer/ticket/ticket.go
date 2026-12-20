@@ -148,8 +148,10 @@ func draw( on canvas , text *writer , ticket Ticket , at int ) ( err error ) {
 	name_x , name_y , name_max , code_y := center , 5.4 , centerMax , 5.5
 	if ticket.Pass != "" {
 		// Big enough for a phone's camera.
-		const size = 1.2
-		left , top := center - size / 2 , 4.68
+		size , top := 1.2 , 4.68
+		// The name's place is free without one.
+		if ticket.Name == "" && ticket.Barcode == "" { size , top = 1.4 , 4.45 }
+		left := center - size / 2
 		name_y = 4.6
 		if ticket.Barcode != "" {
 			// Two columns: the code on the left, and the name over the barcode

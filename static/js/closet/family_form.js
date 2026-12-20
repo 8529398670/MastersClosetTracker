@@ -41,12 +41,19 @@ class FamilyForm {
     } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true } );
     this.language = Dom.el( "select" , { class: "form-select" , attrs: { id: this.id + "-language" } , children: ClosetLanguages.list.map( ( each ) => Dom.el( "option" , { text: each.name , attrs: { value: each.code } } ) ) } );
     this.language.addEventListener( "change" , () => ClosetLanguages.label( holder , this.language.value ) );
+    // Their own choice for the name on their tickets, or "" for the closet's.
+    const choice = ( name ) => ClosetScreens.text( "choice_ticket_name_" + name );
+    this.ticketName = Dom.el( "select" , { class: "form-select" , attrs: { id: this.id + "-ticket-name" } , children: [
+      Dom.el( "option" , { text: ClosetScreens.text( "ticket_name_default" , { choice: choice( values[ "ticket.name" ] ) } ) , attrs: { value: "" } } ),
+      ...ClosetSettings.field( "ticket.name" ).choices.map( ( each ) => Dom.el( "option" , { text: choice( each ) , attrs: { value: each } } ) ),
+    ] } );
 
     const cell = ( children ) => Dom.el( "div" , { class: "col-sm-6 col-lg-4" , children: children } );
     const group = ( key , word , ...children ) => Dom.el( "fieldset" , { class: "col-lg-6" , children: [ this.label( "legend" , key , word ) , ...children ] } );
     holder.replaceChildren( Dom.el( "div" , { class: "row g-3 mb-3" , children: [
       ...FamilyForm.fields.map( ( field ) => cell( this.input( field ) ) ),
       cell( [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
+      cell( [ Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ),
       group( "field_family_members" , "family_members" , this.members , this.addMember , this.full ),
       group( "field_barcodes" , "barcodes" , this.codes , ClosetScreens.button( ClosetScreens.text( "add_barcode" ) , () => {
         this.codeRow( "" );
@@ -164,6 +171,7 @@ class FamilyForm {
     this.inputs.forEach( ( input , path ) => { input.value = FamilyForm.at( record , path ) || ""; } );
     this.language.value = ClosetLanguages.of( record.language ).code;
     ClosetLanguages.label( this.holder , this.language.value );
+    this.ticketName.value = record.ticket_name || "";
     this.members.replaceChildren();
     ( record.family_members || [] ).slice( 0 , this.family || !this.most ? undefined : this.most - 1 ).forEach( ( member ) => this.memberRow( member ) );
     this.codes.replaceChildren();
@@ -199,6 +207,7 @@ class FamilyForm {
     // picking another one changes it.
     const before = record.language || "";
     record.language = ClosetLanguages.of( before ).code === this.language.value && before ? before : this.language.value;
+    record.ticket_name = this.ticketName.value;
     record.verified = this.verified;
     return record;
   }

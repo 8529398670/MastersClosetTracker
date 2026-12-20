@@ -13,16 +13,18 @@ const ClosetPrinter = {
   // and one for each guest when asked for. record: the visit as it is stored.
   // Its ticket was kept with it, so printing again gives the same.
   tickets( record , values ) {
-    const { ticket , shopping_for , guests } = record;
+    const { ticket , name , shopping_for , guests } = record;
     // A visit from before tickets were kept has none.
     if ( !ticket ) return [];
     const own = ticket.print_guest_tickets;
     const pages = shopping_for ? [ this.page( ticket , { people: shopping_for , guests: own ? 0 : guests } , values ) ] : [];
-    for ( let guest = 1; own && guest <= guests; guest += 1 ) pages.push( this.page( ticket , { people: 1 , guest: guest } , values ) );
+    for ( let guest = 1; own && guest <= guests; guest += 1 ) pages.push( this.page( ticket , { people: 1 , guest: guest , numbered: ticket.family_name !== "" && ticket.family_name !== name } , values ) );
     return pages;
   },
 
-  page( ticket , { people , guests = 0 , guest = 0 } , values ) {
+  // numbered: the guest's number goes after the name too, which a ticket
+  // without the full name has.
+  page( ticket , { people , guests = 0 , guest = 0 , numbered = false } , values ) {
     const { code , rtl } = ClosetLanguages.of( ticket.language );
     const style = values[ "ticket.style" ] , site = values[ "ticket.public_url" ];
     const line = ( name , count ) => ClosetLanguages.phrase( code , name ).replace( "%d" , count );
@@ -41,8 +43,8 @@ const ClosetPrinter = {
         { text: some( "accessory" , ticket.accessories_limit ) },
         { text: some( "seasonal" , ticket.seasonal_limit ) },
       ],
-      name: guest && values[ "ticket.name" ] === "last" ? ClosetScreens.text( "ticket_guest_name" , { name: ticket.family_name , number: guest } ) : ticket.family_name,
-      // With a QR code and no barcode, the code goes under the name.
+      name: numbered ? ClosetScreens.text( "ticket_guest_name" , { name: ticket.family_name , number: guest } ) : ticket.family_name,
+      // With a QR code and no barcode, the code goes under the name, if any.
       barcode: style === "qr" ? "" : ticket.barcode || "",
       pass: style === "qr" ? ClosetPass.code( site , ticket.barcode ) : style === "both" ? ClosetPass.url( site , ticket.barcode ) : "",
     };
@@ -53,7 +55,7 @@ const ClosetPrinter = {
     const limit = ( name ) => values[ "balance." + name ];
     return this.page( {
       clothing_per_person: limit( "general.total" ) , pants_limit: limit( "general.bottoms" ) , shoes_limit: limit( "shoes" ) , accessories_limit: limit( "accessories" ) , seasonal_limit: limit( "seasonals" ),
-      family_name: I18n.get( "closet.print_sample_name" ) , language: "en" , barcode: "0123456789",
+      family_name: values[ "ticket.name" ] === "none" ? "" : I18n.get( "closet.print_sample_name" ) , language: "en" , barcode: "0123456789",
     } , { people: 1 } , values );
   },
 

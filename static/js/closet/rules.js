@@ -412,6 +412,9 @@ const ClosetRules = {
       } );
       if ( !kept.family_members.length && other.family_members.length > record.family_members.length ) record.family_members = other.family_members;
       record.verified = record.verified || other.verified;
+      // Whoever asked for less of their name on paper keeps that.
+      const less = [ "none" , "last" ].find( ( choice ) => choice === record.ticket_name || choice === other.ticket_name );
+      if ( less ) record.ticket_name = less;
       if ( other.created_at && ( !record.created_at || Date.parse( other.created_at ) < Date.parse( record.created_at ) ) ) record.created_at = other.created_at;
       Object.keys( other ).forEach( ( name ) => { if ( record[ name ] === undefined && name !== "barcode_assigned" ) record[ name ] = other[ name ]; } );
       largest = Math.max( largest , other.family_size );
@@ -601,7 +604,7 @@ const ClosetSettings = {
     // "qr": one code with the barcode in it. "barcode": the striped one.
     // "both": that, with the phone pass beside it.
     { path: "ticket.style" , section: "ticket" , kind: "choice" , def: "qr" , choices: [ "qr" , "barcode" , "both" ] },
-    { path: "ticket.name" , section: "ticket" , kind: "choice" , def: "full" , choices: [ "full" , "last" ] },
+    { path: "ticket.name" , section: "ticket" , kind: "choice" , def: "full" , choices: [ "full" , "last" , "none" ] },
     { path: "ticket.public_url" , section: "ticket" , kind: "text" , def: "" , problem: "closet_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
     { path: "printer.printer_name" , section: "laptop" , kind: "text" , laptop: true , def: "" },
     { path: "printer.speed" , section: "laptop" , kind: "int" , laptop: true , def: 2 , low: 1 , high: 20 },

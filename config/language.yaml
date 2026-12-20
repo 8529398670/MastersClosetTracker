@@ -402,10 +402,15 @@ closet:
   choice_ticket_style_barcode: "Barcode"
   choice_ticket_style_both: "Barcode and QR code"
   ticket_guest_name: "{name} - Guest {number}"
+  # In the empty name box of the check-in screen's ticket.
+  ticket_no_name: "No name on the ticket"
   setting_ticket_name: "Name on Ticket"
-  help_ticket_name: "With only the last name, a guest's own ticket says Sample - Guest 1. Tickets of earlier visits keep the name they were printed with."
+  help_ticket_name: "With only the last name, a guest's own ticket says Sample - Guest 1. A user can have their own choice, on the Users screen. Tickets of earlier visits keep the name they were printed with."
   choice_ticket_name_full: "First and last name"
   choice_ticket_name_last: "Last name only"
+  choice_ticket_name_none: "No name"
+  # A user's own choice. {choice} is the closet's setting, one of the above.
+  ticket_name_default: "Same as the closet ({choice})"
   setting_ticket_public_url: "Public Site Address"
   help_ticket_public_url: "The public website that phone passes open, like https://example.org. Empty turns phone passes off."
   setting_printer_printer_name: "Printer Name"
