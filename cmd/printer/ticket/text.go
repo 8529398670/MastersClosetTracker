@@ -11,7 +11,6 @@ import (
 	opentype "github.com/go-text/typesetting/font/opentype"
 	language "github.com/go-text/typesetting/language"
 	shaping "github.com/go-text/typesetting/shaping"
-	gofpdf "github.com/jung-kurt/gofpdf"
 	fixed "golang.org/x/image/math/fixed"
 )
 
@@ -37,7 +36,7 @@ const shapeSize = 1000
 const pointsPerInch = 72
 
 type writer struct {
-	pdf       *gofpdf.Fpdf
+	on        canvas
 	faces     []*font.Face
 	preferred *font.Face
 	segmenter shaping.Segmenter
@@ -51,8 +50,8 @@ type line struct {
 	advance float64
 }
 
-func newWriter( pdf *gofpdf.Fpdf ) ( made *writer , err error ) {
-	made = &writer{ pdf: pdf }
+func newWriter() ( made *writer , err error ) {
+	made = &writer{}
 	for _ , content := range [][]byte{ comicNeue , notoSans , notoSansArabic , notoSansDevanagari } {
 		var face *font.Face
 		if face , err = font.ParseTTF( bytes.NewReader( content ) ); err != nil { return }
@@ -155,13 +154,13 @@ func ( text *writer ) outline( outline font.GlyphOutline , scale float64 , x flo
 		cx , cy := at( segment.Args[ 2 ] )
 		switch segment.Op {
 		case opentype.SegmentOpMoveTo:
-			if index > 0 { text.pdf.ClosePath() }
-			text.pdf.MoveTo( ax , ay )
-		case opentype.SegmentOpLineTo: text.pdf.LineTo( ax , ay )
-		case opentype.SegmentOpQuadTo: text.pdf.CurveTo( ax , ay , bx , by )
-		case opentype.SegmentOpCubeTo: text.pdf.CurveBezierCubicTo( ax , ay , bx , by , cx , cy )
+			if index > 0 { text.on.ClosePath() }
+			text.on.MoveTo( ax , ay )
+		case opentype.SegmentOpLineTo: text.on.LineTo( ax , ay )
+		case opentype.SegmentOpQuadTo: text.on.CurveTo( ax , ay , bx , by )
+		case opentype.SegmentOpCubeTo: text.on.CurveBezierCubicTo( ax , ay , bx , by , cx , cy )
 		}
 	}
-	text.pdf.ClosePath()
-	text.pdf.DrawPath( "F" )
+	text.on.ClosePath()
+	text.on.fill()
 }

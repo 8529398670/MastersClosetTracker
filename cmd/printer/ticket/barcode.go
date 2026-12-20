@@ -3,8 +3,6 @@ package ticket
 import (
 	errors "errors"
 	strings "strings"
-
-	gofpdf "github.com/jung-kurt/gofpdf"
 )
 
 // Code 128, as static/js/closet/print_page.js draws it. Each entry is one
@@ -49,19 +47,5 @@ func barcodeWidths( number string ) ( widths string , err error ) {
 		widths += code128[ value ]
 	}
 	widths += code128[ check % 103 ] + code128Stop
-	return
-}
-
-func drawBarcode( pdf *gofpdf.Fpdf , number string , x float64 , y float64 , width float64 , height float64 ) ( err error ) {
-	widths , err := barcodeWidths( number )
-	if err != nil { return }
-	modules := 0
-	for _ , each := range widths { modules += int( each - '0' ) }
-	module := width / float64( modules )
-	for at , each := range widths {
-		wide := float64( each - '0' ) * module
-		if at % 2 == 0 { pdf.Rect( x , y , wide , height , "F" ) }
-		x += wide
-	}
 	return
 }

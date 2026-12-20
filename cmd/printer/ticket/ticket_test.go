@@ -2,15 +2,14 @@ package ticket
 
 import (
 	bytes "bytes"
+	image "image"
 	slices "slices"
 	testing "testing"
-
-	gofpdf "github.com/jung-kurt/gofpdf"
 )
 
 // Letters in the middle of a word join on both sides (coverage.go).
 func TestArabicForms( t *testing.T ) {
-	text , err := newWriter( gofpdf.New( "P" , "in" , "A4" , "" ) )
+	text , err := newWriter()
 	if err != nil { t.Fatal( err ) }
 	for word , want := range map[string]string{ "منتج": "uni066E.medi" , "بيت": "uni066E.medi.wide" } {
 		text.prefer( word )
@@ -30,10 +29,38 @@ func TestBarcode( t *testing.T ) {
 	if _ , err = barcodeWidths( "é" ); err == nil { t.Error( "a letter Code 128 does not have was taken" ) }
 }
 
-func TestRender( t *testing.T ) {
+func TestPDF( t *testing.T ) {
 	each := Ticket{ Family: "Family Size ( 2 )" , Total: "Total ( 12 )" , Each: "Per Person :" , Items: []Item{ { Text: "( 6 ) Clothing Items" } } , Name: "Testina Sample" , Barcode: "abC-9" , Pass: "https://example.org/#abC-9" }
 	guest := each
 	guest.Guest = "Guest ( 1 )"
-	content , err := Render( 4 , 6 , 4 , 6 , []Ticket{ each , guest , {} } )
+	content , err := PDF( 4 , 6 , 4 , 6 , []Ticket{ each , guest , {} } )
 	if err != nil || bytes.HasPrefix( content , []byte( "%PDF" ) ) == false || bytes.Contains( content , []byte( "/Count 3" ) ) == false { t.Fatalf( "%d bytes, %v" , len( content ) , err ) }
+}
+
+// Every module of a barcode is as wide as the next, and nothing is grey.
+func TestDots( t *testing.T ) {
+	each := Ticket{ Family: "Family Size ( 2 )" , Name: "Testina Sample" , Barcode: "abC-9" , Pass: "https://example.org/#abC-9" }
+	widths , _ := barcodeWidths( each.Barcode )
+	for _ , dots := range []float64{ 203 , 300 , 600 } {
+		pages := 0
+		err := Dots( 4 , 6 , dots , dots , []Ticket{ each , each } , func( page *image.Gray ) ( err error ) {
+			pages++
+			if size := page.Bounds().Size(); size != image.Pt( int( 4 * dots ) , int( 6 * dots ) ) { t.Errorf( "%g: %v" , dots , size ) }
+			for _ , dot := range page.Pix {
+				if dot != 0 && dot != 0xff { t.Fatalf( "%g: a grey dot" , dots ) }
+			}
+			runs , last := []int{} , uint8( 0xff )
+			for x := int( 1.6 * dots ); x < int( 3.9 * dots ); x++ {
+				if dot := page.GrayAt( x , int( 5.4 * dots ) ).Y; dot != last { runs , last = append( runs , 0 ) , dot }
+				if len( runs ) > 0 { runs[ len( runs ) - 1 ]++ }
+			}
+			if len( runs ) != len( widths ) + 1 { t.Fatalf( "%g: %d bars and gaps, not %d" , dots , len( runs ) - 1 , len( widths ) ) }
+			module := runs[ 0 ] / int( widths[ 0 ] - '0' )
+			for at := range widths {
+				if runs[ at ] != int( widths[ at ] - '0' ) * module { t.Errorf( "%g: bar %d is %d dots, modules are %d" , dots , at , runs[ at ] , module ) }
+			}
+			return
+		} )
+		if err != nil || pages != 2 { t.Errorf( "%g: %d pages, %v" , dots , pages , err ) }
+	}
 }

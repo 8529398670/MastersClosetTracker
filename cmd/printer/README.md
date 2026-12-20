@@ -17,7 +17,7 @@ right-click `install.command` and choose Open.
 
 Then pick the printer in the closet, under Closet settings, This laptop.
 
-On a Mac, a network printer is asked what paper is in it. A ticket goes on its
+On a Mac or Linux, a network printer is asked what paper is in it. A ticket goes on its
 own size when that is loaded, and otherwise at that size in the middle of the
 smallest loaded paper it fits on, so the printer does not stop to ask for other
 paper. A printer that does not say, such as one on a USB cable, gets the
@@ -35,6 +35,10 @@ Its log is `printer.log` in its folder: `%LOCALAPPDATA%\MastersClosetPrinter`
 or `~/Library/Application Support/MastersClosetPrinter`. It never holds a name
 or a barcode.
 
-`windows/SumatraPDF.exe` does the printing on Windows. It is SumatraPDF
-(GPLv3, https://www.sumatrapdfreader.org), unchanged. The fonts in
-`ticket/assets` are Comic Neue and Noto Sans (SIL Open Font License).
+It is one Go program and runs no other to print. On Windows it draws the ticket
+at the printer's own dots and hands it to Windows (GDI). On macOS and Linux it
+sends a PDF to the system's own printing (CUPS) over IPP. It also prints on
+Linux, but there is no installer for it: run `printer serve`.
+
+The fonts in `ticket/assets` are Comic Neue and Noto Sans (SIL Open Font
+License).

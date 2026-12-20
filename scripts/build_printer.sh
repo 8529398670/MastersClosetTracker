@@ -37,7 +37,6 @@ for TARGET in windows/amd64 darwin/arm64 darwin/amd64; do
     PROGRAM="printer.exe"
     # No console window at login.
     FLAGS="$FLAGS -H=windowsgui"
-    cp cmd/printer/windows/SumatraPDF.exe "$FOLDER/"
     # Without a console its messages are only in the log. start /wait, or cmd
     # would not wait for it.
     printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' "start \"\" /wait printer.exe install $*" \

@@ -35,10 +35,6 @@ func install( folder string , addresses []string ) ( err error ) {
 	if err != nil { return }
 	if err = stopRunning( folder ); err != nil { return }
 	if err = replace( self , program( folder ) ); err != nil { return }
-	if runtime.GOOS == "windows" {
-		// What prints on Windows (send_windows.go).
-		if err = replace( filepath.Join( filepath.Dir( self ) , "SumatraPDF.exe" ) , filepath.Join( folder , "SumatraPDF.exe" ) ); err != nil { return }
-	}
 	if err = writeSettings( folder , closets ); err != nil { return }
 	if err = startAtLogin( folder ); err != nil { return }
 	for range 50 {
@@ -57,8 +53,17 @@ func uninstall( folder string ) ( err error ) {
 	if err != nil { return }
 	log.Print( "uninstalled" )
 	// The log is still open, and Windows keeps a file that is.
-	for _ , path := range []string{ settingsPath( folder ) , program( folder ) , filepath.Join( folder , "SumatraPDF.exe" ) } {
-		if gone := os.Remove( path ); gone != nil && errors.Is( gone , os.ErrNotExist ) == false { err = errors.Join( err , gone ) }
+	for _ , path := range []string{ settingsPath( folder ) , program( folder ) } {
+		var gone error
+		for range 25 {
+			if gone = os.Remove( path ); gone == nil || errors.Is( gone , os.ErrNotExist ) {
+				gone = nil
+				break
+			}
+			// As in replace.
+			time.Sleep( 200 * time.Millisecond )
+		}
+		err = errors.Join( err , gone )
 	}
 	return
 }

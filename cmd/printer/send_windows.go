@@ -2,19 +2,68 @@ package main
 
 import (
 	errors "errors"
-	os "os"
-	exec "os/exec"
-	filepath "path/filepath"
-	syscall "syscall"
+	fmt "fmt"
+	image "image"
+	math "math"
+	runtime "runtime"
+	unsafe "unsafe"
 
+	ticket "github.com/8529398670/MastersClosetTracker/cmd/printer/ticket"
+	windows "golang.org/x/sys/windows"
 	registry "golang.org/x/sys/windows/registry"
 )
 
-// sumatra prints the PDF. It is beside this program, and found by its whole
-// path: a bare name would also be looked for in other folders.
-const sumatra = "SumatraPDF.exe"
+// Windows prints through GDI, its own drawing system: a ticket is one picture,
+// at the printer's own dots.
+var (
+	gdi           = windows.NewLazySystemDLL( "gdi32.dll" )
+	createDC      = gdi.NewProc( "CreateDCW" )
+	deleteDC      = gdi.NewProc( "DeleteDC" )
+	getDeviceCaps = gdi.NewProc( "GetDeviceCaps" )
+	startDoc      = gdi.NewProc( "StartDocW" )
+	endDoc        = gdi.NewProc( "EndDoc" )
+	abortDoc      = gdi.NewProc( "AbortDoc" )
+	startPage     = gdi.NewProc( "StartPage" )
+	endPage       = gdi.NewProc( "EndPage" )
+	stretchDIBits = gdi.NewProc( "StretchDIBits" )
+)
 
-func hideWindow( command *exec.Cmd ) { command.SysProcAttr = &syscall.SysProcAttr{ HideWindow: true } }
+// What GetDeviceCaps is asked for (wingdi.h).
+const (
+	dotsAcross  = 88 // to an inch
+	dotsDown    = 90
+	paperWide   = 110 // the whole paper, in dots
+	paperHigh   = 111
+	marginLeft  = 112 // what the printer cannot reach
+	marginTop   = 113
+	copySource  = 0x00CC0020
+	spoolFailed = math.MaxUint32
+)
+
+// docInfo is DOCINFOW.
+type docInfo struct {
+	size     int32
+	name     *uint16
+	output   *uint16
+	dataType *uint16
+	kind     uint32
+}
+
+// bitmapInfo is BITMAPINFO with two colors.
+type bitmapInfo struct {
+	size          uint32
+	width         int32
+	height        int32
+	planes        uint16
+	bits          uint16
+	compression   uint32
+	imageSize     uint32
+	across        int32
+	down          int32
+	colors        uint32
+	important     uint32
+	black , white uint32
+}
 
 // printers are the names of this account's printers, as Windows lists them for
 // older programs.
@@ -30,19 +79,78 @@ func printers() ( names []string , err error ) {
 	return
 }
 
-// loaded: Windows does not know what is in a printer. SumatraPDF prints on the
-// paper set in the printer's preferences, and shrinks a ticket too large for it.
-func loaded( string ) ( ready []paper ) { return }
+// send prints tickets on the paper set in the printer's preferences: Windows
+// does not say what is in a printer. The speed is also set there.
+func send( printer string , _ int , width float64 , height float64 , tickets []ticket.Ticket ) ( on paper , err error ) {
+	on , err = spool( printer , "" , width , height , tickets )
+	return
+}
 
-// The speed is the printer's own setting on Windows.
-func send( printer string , _ int , _ paper , content []byte ) ( err error ) {
-	self , err := os.Executable()
+// spool prints to a file when output names one, for a printer that can.
+func spool( printer string , output string , width float64 , height float64 , tickets []ticket.Ticket ) ( on paper , err error ) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	driver , err := windows.UTF16PtrFromString( "WINSPOOL" )
 	if err != nil { return }
-	program := filepath.Join( filepath.Dir( self ) , sumatra )
-	if _ , err = os.Stat( program ); err != nil { return }
-	err = asFile( content , func( path string ) ( err error ) {
-		_ , err = run( program , "-print-to" , printer , "-silent" , path )
+	device , err := windows.UTF16PtrFromString( printer )
+	if err != nil { return }
+	title , err := windows.UTF16PtrFromString( "Closet ticket" )
+	if err != nil { return }
+	page , _ , failed := createDC.Call( uintptr( unsafe.Pointer( driver ) ) , uintptr( unsafe.Pointer( device ) ) , 0 , 0 )
+	if page == 0 {
+		err = fmt.Errorf( "the printer cannot be opened: %w" , failed )
+		return
+	}
+	defer deleteDC.Call( page )
+	has := func( what uintptr ) ( dots int ) {
+		answer , _ , _ := getDeviceCaps.Call( page , what )
+		dots = int( int32( answer ) )
+		return
+	}
+	across , down := float64( has( dotsAcross ) ) , float64( has( dotsDown ) )
+	wide , high := has( paperWide ) , has( paperHigh )
+	if across <= 0 || down <= 0 || wide <= 0 || high <= 0 {
+		err = errors.New( "the printer does not say what paper it has" )
+		return
+	}
+	on = paper{ Width: float64( wide ) / across , Height: float64( high ) / down }
+	// Paper set on its side gets the ticket on its side.
+	turned := ( on.Width > on.Height ) != ( width > height )
+	if turned { width , height , across , down = math.Min( width , on.Height ) , math.Min( height , on.Width ) , down , across } else { width , height = math.Min( width , on.Width ) , math.Min( height , on.Height ) }
+
+	document := docInfo{ name: title }
+	document.size = int32( unsafe.Sizeof( document ) )
+	if output != "" {
+		if document.output , err = windows.UTF16PtrFromString( output ); err != nil { return }
+	}
+	if started , _ , failed := startDoc.Call( page , uintptr( unsafe.Pointer( &document ) ) ); int32( started ) <= 0 {
+		err = fmt.Errorf( "the printer did not take the ticket: %w" , failed )
+		return
+	}
+	err = ticket.Dots( width , height , across , down , tickets , func( drawn *image.Gray ) ( err error ) {
+		if turned { drawn = turn( drawn ) }
+		if done , _ , failed := startPage.Call( page ); int32( done ) <= 0 {
+			err = fmt.Errorf( "the page did not start: %w" , failed )
+			return
+		}
+		size := drawn.Bounds().Size()
+		left , top := ( wide - size.X ) / 2 - has( marginLeft ) , ( high - size.Y ) / 2 - has( marginTop )
+		info := bitmapInfo{ width: int32( size.X ) , height: int32( size.Y ) , planes: 1 , bits: 1 , colors: 2 , white: 0xffffff }
+		info.size = uint32( unsafe.Offsetof( info.black ) )
+		dots := bits( drawn )
+		lines , _ , failed := stretchDIBits.Call( page , uintptr( left ) , uintptr( top ) , uintptr( size.X ) , uintptr( size.Y ) ,
+			0 , 0 , uintptr( size.X ) , uintptr( size.Y ) , uintptr( unsafe.Pointer( &dots[ 0 ] ) ) , uintptr( unsafe.Pointer( &info ) ) , 0 , copySource )
+		if lines == 0 || uint32( lines ) == spoolFailed {
+			err = fmt.Errorf( "the ticket could not be drawn: %w" , failed )
+			return
+		}
+		if done , _ , failed := endPage.Call( page ); int32( done ) <= 0 { err = fmt.Errorf( "the page did not end: %w" , failed ) }
 		return
 	} )
+	if err != nil {
+		abortDoc.Call( page )
+		return
+	}
+	if ended , _ , failed := endDoc.Call( page ); int32( ended ) <= 0 { err = fmt.Errorf( "the ticket was not sent: %w" , failed ) }
 	return
 }

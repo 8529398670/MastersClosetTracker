@@ -5,6 +5,8 @@ import (
 	httptest "net/http/httptest"
 	strings "strings"
 	testing "testing"
+
+	ticket "github.com/8529398670/MastersClosetTracker/cmd/printer/ticket"
 )
 
 // Only the closet's own page may print, and only on a printer there is.
@@ -12,8 +14,7 @@ func TestWhoMayPrint( t *testing.T ) {
 	printed , stopped := 0 , false
 	helper := &helper{ settings: settings{ Closets: []string{ "https://closet.example.org" } , Secret: "secret" } , stop: func() { stopped = true } ,
 		printers: func() ( names []string , err error ) { names = []string{ "Labels" }; return } ,
-		loaded: func( string ) ( ready []paper ) { return } ,
-		send: func( string , int , paper , []byte ) ( err error ) { printed++; return } }
+		send: func( string , int , float64 , float64 , []ticket.Ticket ) ( on paper , err error ) { printed++; return } }
 	good := `{"printer":"Labels","speed":2,"width":4,"height":6,"tickets":[{"family":"Family Size ( 1 )","barcode":"123"}]}`
 	many := strings.Replace( good , `[{` , `[` + strings.Repeat( `{},` , maxTickets ) + `{` , 1 )
 	for _ , each := range []struct{ name , method , path , host , origin , kind , body string; status , printed int }{

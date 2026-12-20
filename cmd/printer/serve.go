@@ -19,6 +19,9 @@ import (
 // security policy (server/middleware).
 const address = "127.0.0.1:5961"
 
+// sendWait is how long printing may take.
+const sendWait = 45 * time.Second
+
 const (
 	maxBody = 1 << 20
 	// A mistyped number of guests must not empty the roll.
@@ -32,8 +35,7 @@ type helper struct {
 	// One ticket at a time.
 	printing sync.Mutex
 	printers func() ( []string , error )
-	loaded   func( printer string ) []paper
-	send     func( printer string , speed int , on paper , content []byte ) error
+	send     func( printer string , speed int , width float64 , height float64 , tickets []ticket.Ticket ) ( on paper , err error )
 }
 
 // order is what the page sends to /print. Nothing in it is a path or a
@@ -51,7 +53,7 @@ func serve( folder string ) ( err error ) {
 	if err != nil { return }
 	ctx , stop := context.WithCancel( context.Background() )
 	defer stop()
-	handler := &helper{ settings: found , stop: stop , printers: printers , loaded: loaded , send: send }
+	handler := &helper{ settings: found , stop: stop , printers: printers , send: send }
 	server := &http.Server{ Addr: address , Handler: handler , ReadTimeout: 10 * time.Second , IdleTimeout: time.Minute , MaxHeaderBytes: 16 << 10 }
 	ended := make( chan error , 1 )
 	go func() { ended <- server.ListenAndServe() }()
@@ -140,13 +142,8 @@ func ( helper *helper ) print( w http.ResponseWriter , r *http.Request ) {
 		refuse( w , http.StatusConflict , "printer_unknown" , "" )
 		return
 	}
-	var content []byte
 	var on paper
-	if err == nil {
-		on = choose( helper.loaded( asked.Printer ) , asked.Width , asked.Height )
-		content , err = ticket.Render( asked.Width , asked.Height , on.Width , on.Height , asked.Tickets )
-	}
-	if err == nil { err = helper.send( asked.Printer , asked.Speed , on , content ) }
+	if err == nil { on , err = helper.send( asked.Printer , asked.Speed , asked.Width , asked.Height , asked.Tickets ) }
 	if err != nil {
 		log.Printf( "print: %v" , err )
 		refuse( w , http.StatusInternalServerError , "printer_failed" , err.Error() )
