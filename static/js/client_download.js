@@ -34,9 +34,11 @@ const ClientDownload = {
   // PowerShell on Windows, which every Windows has with curl.exe; the shell of
   // Terminal on a Mac or Linux. Each fetches the helper into the temporary
   // folder, installs it from there for this closet, and removes that copy.
+  // Out-Host: PowerShell waits for a program without a window, and shows what
+  // it says, only when that is passed on.
   command( windows , url , closet ) {
     if ( windows ) {
-      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { & $f install '" + closet + "' }; Remove-Item $f -ErrorAction Ignore";
+      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { & $f install '" + closet + "' | Out-Host }; Remove-Item $f -ErrorAction Ignore";
     }
     return "f=\"${TMPDIR:-/tmp}/closet\"; curl -fLo \"$f\" \"" + url + "\" && chmod +x \"$f\" && \"$f\" install '" + closet + "'; rm -f \"$f\"";
   },

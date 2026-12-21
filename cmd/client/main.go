@@ -68,6 +68,8 @@ func main() {
 	if errors.Is( err , errUpdated ) { err = relaunch( folder ) }
 	if err != nil {
 		log.Printf( "%s: %v" , command , err )
+		// The install's command only shows what goes to Stdout on Windows.
+		if command == "install" { fmt.Printf( "The print helper was not installed: %v\n" , err ) }
 		os.Exit( 1 )
 	}
 }
