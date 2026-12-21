@@ -47,6 +47,9 @@ button:disabled{opacity:.6;cursor:default}
 `
 
 const pinScript = `( () => {
+  // The closet key set-up brought (pair.go), kept until signed in.
+  const key = location.hash.startsWith( "#k=" ) ? location.hash.slice( 3 ) : "";
+  if ( key ) history.replaceState( null , "" , location.pathname + location.search );
   const form = document.getElementById( "pin-form" );
   const input = document.getElementById( "pin" );
   const go = document.getElementById( "go" );
@@ -61,7 +64,7 @@ const pinScript = `( () => {
     try {
       const answer = await fetch( "/local/pin" , { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( { pin: pin } ) } );
       const reply = await answer.json().catch( () => ( {} ) );
-      if ( answer.ok ) return location.replace( "/" );
+      if ( answer.ok ) return location.replace( "/" + ( key ? "#k=" + key : "" ) );
       say( reply.error || "That did not work." );
       if ( reply.gone ) { input.disabled = true; return; }
       input.value = "";

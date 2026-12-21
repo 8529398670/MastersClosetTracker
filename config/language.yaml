@@ -1021,6 +1021,8 @@ account:
   client_run_windows: "On that laptop, open PowerShell (search for it in the Start menu), paste this and press Enter:"
   client_run_unix: "On that laptop, open Terminal, paste this and press Enter:"
   client_pin_step: "It installs and opens the closet in the browser. Type this PIN there:"
+  client_has_key: "This command also carries the closet key, so that laptop opens the closet with the closet PIN. Paste it only there."
+  client_no_key: "This command does not carry the closet key, because the closet is locked here. Unlock it first, or that laptop will ask for the key."
   client_once: "The command works once, for an hour. The PIN works for 7 days, and five wrong tries use it up. It signs that laptop in as you: give neither to anyone else."
   client_system_windows: "Windows"
   client_system_macos_arm64: "Mac with an Apple chip"

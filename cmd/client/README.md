@@ -39,6 +39,13 @@ the browser, and every page asks for the PIN (`pin.go`) until it is typed:
 then the program signs in as the account that made the command. The PIN works
 for 7 days; five wrong ones use the token up, and a new command is needed.
 
+When the closet was unlocked on the Account screen, the command also carries
+the closet key, after `--key`. It never reaches the server: `install` opens
+`/pair#<code>&k=<key>`, and the pages pass the key on, in the part of the
+address a browser never sends, to the closet's own page, which takes it as a
+sign-in link's (`static/js/closet/link.js`). The program keeps no copy. So the
+laptop opens the closet with the closet PIN, not by asking for the key.
+
 `install` copies itself into the account's own folder without the token,
 starts, starts again at each login, and puts Masters Closet among the
 computer's programs. No administrator is needed.

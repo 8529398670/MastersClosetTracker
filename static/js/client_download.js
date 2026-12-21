@@ -33,8 +33,12 @@ const ClientDownload = {
       return;
     }
     const windows = system === "windows";
+    // The closet key goes in the command, never to the server: the program
+    // hands it to the browser (cmd/client/pair.go), as a sign-in link does.
+    const key = ClosetLink.share;
     Dom.text( Dom.get( "client-run" ) , I18n.get( windows ? "account.client_run_windows" : "account.client_run_unix" ) );
-    Dom.text( Dom.get( "client-command" ) , this.command( windows , made.url ) );
+    Dom.text( Dom.get( "client-command" ) , this.command( windows , made.url , key ) );
+    Dom.text( Dom.get( "client-key-note" ) , I18n.get( key ? "account.client_has_key" : "account.client_no_key" ) );
     Dom.text( Dom.get( "client-pin" ) , made.pin );
     Dom.show( Dom.get( "client-ready" ) , true );
   },
@@ -42,12 +46,13 @@ const ClientDownload = {
   // PowerShell on Windows, which every Windows has with curl.exe; the shell of
   // Terminal on a Mac or Linux. Each fetches the program into the temporary
   // folder, installs it from there, and removes that copy.
-  command( windows , url ) {
+  command( windows , url , key ) {
     if ( windows ) {
-      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { $p=Start-Process $f install -Wait -PassThru;" +
+      const args = key ? "'install','--key','" + key + "'" : "install";
+      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { $p=Start-Process $f -ArgumentList " + args + " -Wait -PassThru;" +
         " if ($p.ExitCode) { Get-Content -Tail 5 \"$env:LOCALAPPDATA\\MastersCloset\\client.log\" } }; Remove-Item $f -ErrorAction Ignore";
     }
-    return "f=\"${TMPDIR:-/tmp}/closet\"; curl -fLo \"$f\" \"" + url + "\" && chmod +x \"$f\" && \"$f\" install; rm -f \"$f\"";
+    return "f=\"${TMPDIR:-/tmp}/closet\"; curl -fLo \"$f\" \"" + url + "\" && chmod +x \"$f\" && \"$f\" install" + ( key ? " --key '" + key + "'" : "" ) + "; rm -f \"$f\"";
   },
 
   // Windows, a Mac (Apple silicon: browsers do not tell the two kinds apart,

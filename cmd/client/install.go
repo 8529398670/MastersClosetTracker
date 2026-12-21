@@ -9,6 +9,7 @@ import (
 	http "net/http"
 	os "os"
 	filepath "path/filepath"
+	regexp "regexp"
 	runtime "runtime"
 	time "time"
 
@@ -24,7 +25,9 @@ func program( folder string ) ( path string ) {
 
 // install copies this program to folder, starts it now and at each login,
 // puts Masters Closet among the computer's programs, and opens it.
-func install( folder string , addresses []string ) ( err error ) {
+func install( folder string , args []string ) ( err error ) {
+	addresses , key , err := installArgs( args )
+	if err != nil { return }
 	if len( addresses ) > 1 {
 		err = errors.New( "one closet only: give its address, like https://closet.example.org" )
 		return
@@ -59,12 +62,35 @@ func install( folder string , addresses []string ) ( err error ) {
 	for range 50 {
 		if running() {
 			log.Printf( "installed %s in %s for %s" , version , folder , closet )
-			err = openCloset( folder )
+			err = openCloset( folder , key )
 			return
 		}
 		time.Sleep( 200 * time.Millisecond )
 	}
 	err = errors.New( "it is installed, but did not start" )
+	return
+}
+
+// closetKey is the closet key's form (static/js/closet/docs_crypto.js,
+// makeToken): it goes into an address as it is.
+var closetKey = regexp.MustCompile( `^e2eedb-ck\.[A-Za-z0-9_-]+$` )
+
+// installArgs splits install's arguments: the closet's address, if given, and
+// the closet key the Account screen's command carries when the closet was
+// unlocked there.
+func installArgs( args []string ) ( addresses []string , key string , err error ) {
+	for at := 0; at < len( args ); at++ {
+		if args[ at ] != "--key" {
+			addresses = append( addresses , args[ at ] )
+			continue
+		}
+		if at + 1 >= len( args ) || closetKey.MatchString( args[ at + 1 ] ) == false {
+			err = errors.New( "--key needs the closet key" )
+			return
+		}
+		at++
+		key = args[ at ]
+	}
 	return
 }
 
@@ -146,10 +172,15 @@ func stopRunning( folder string ) ( err error ) {
 }
 
 // openCloset opens the closet in the browser, connected to the running copy.
-func openCloset( folder string ) ( err error ) {
+// A closet key goes after the code, in the part of the address a browser
+// never sends: the pages pass it on to the closet's own (closet/link.js), and
+// nothing here keeps it.
+func openCloset( folder string , key string ) ( err error ) {
 	reply , err := ask( folder , "/local/pair-code" , 5 * time.Second )
 	if err != nil { return }
 	code , _ := reply[ "code" ].( string )
-	err = openBrowser( self + "/pair#" + code )
+	address := self + "/pair#" + code
+	if key != "" { address += "&k=" + key }
+	err = openBrowser( address )
 	return
 }

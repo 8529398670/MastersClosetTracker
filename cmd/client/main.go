@@ -20,8 +20,10 @@ var version = "dev"
 
 const usage = `usage: closet <command>
 
-  install [<address>]    install it, for the closet at this address or the
-                         one written into it, and open it
+  install [<address>] [--key <closet key>]
+                         install it, for the closet at this address or the
+                         one written into it, and open it, handing the
+                         browser the closet key if given
   open                   open the closet in the browser (the default when it
                          is installed and running)
   uninstall              remove it
@@ -57,7 +59,7 @@ func main() {
 		switch command {
 		case "serve": err = serve( folder , false )
 		case "serve-and-open": err = serve( folder , true )
-		case "open": err = openCloset( folder )
+		case "open": err = openCloset( folder , "" )
 		case "install": err = install( folder , rest )
 		case "uninstall": err = uninstall( folder )
 		default:

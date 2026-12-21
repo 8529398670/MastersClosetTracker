@@ -16,7 +16,8 @@ import (
 // "closet open" (the icon) asks the running copy for a code, with the secret
 // in settings.json, and opens /pair#<code> in the browser. The code is in the
 // part of the address a browser never sends; the page posts it back once, and
-// gets the cookie. A code works once, for two minutes.
+// gets the cookie. A code works once, for two minutes. After the code may come
+// "&k=" and the closet key, which the page carries on to the closet's own.
 
 const (
 	pairCookie = "closet_client"
@@ -64,13 +65,13 @@ const pairPage = `<!DOCTYPE html>
 `
 
 const pairScript = `( async () => {
-  const code = decodeURIComponent( location.hash.slice( 1 ) );
+  const [ code , key ] = decodeURIComponent( location.hash.slice( 1 ) ).split( "&k=" );
   history.replaceState( null , "" , "/pair" );
   const say = ( text ) => { document.getElementById( "say" ).textContent = text; };
   if ( !code ) return say( "Open Masters Closet from its icon to connect this browser." );
   try {
     const answer = await fetch( "/pair" , { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( { code: code } ) } );
-    if ( answer.ok ) return location.replace( "/" );
+    if ( answer.ok ) return location.replace( "/" + ( key ? "#k=" + key : "" ) );
   } catch ( error ) { /* said below */ }
   say( "That did not work: the link is used up or too old. Open Masters Closet from its icon again." );
 } )();
