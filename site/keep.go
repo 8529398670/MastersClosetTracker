@@ -23,14 +23,20 @@ var (
 	keptTicket = regexp.MustCompile( `^[A-Z2-7]+$` )
 )
 
+// ownPage is whether one of this website's own pages sent this.
+func ownPage( r *http.Request ) ( ok bool ) {
+	origin , err := url.Parse( r.Header.Get( "Origin" ) )
+	ok = err == nil && origin.Host != "" && origin.Host == r.Host && r.Header.Get( "Content-Type" ) == "application/json"
+	return
+}
+
 func keep( w http.ResponseWriter , r *http.Request ) {
 	if r.Method != http.MethodPost {
 		w.Header().Set( "Allow" , "POST" )
 		http.Error( w , "Method not allowed" , http.StatusMethodNotAllowed )
 		return
 	}
-	origin , err := url.Parse( r.Header.Get( "Origin" ) )
-	if err != nil || origin.Host == "" || origin.Host != r.Host || r.Header.Get( "Content-Type" ) != "application/json" {
+	if ownPage( r ) == false {
 		http.Error( w , "Forbidden" , http.StatusForbidden )
 		return
 	}

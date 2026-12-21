@@ -554,6 +554,58 @@
         ],
         "type": "object"
       },
+      "FamilyCard": {
+        "properties": {
+          "answers": {
+            "description": "The edit_version the desk answered: that edit is dropped, and a newer one stays.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "card": {
+            "description": "What the family may see, sealed.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "card",
+          "id",
+          "mark"
+        ],
+        "type": "object"
+      },
+      "FamilyLink": {
+        "properties": {
+          "edit": {
+            "description": "What the family changed, sealed, or empty.",
+            "type": "string"
+          },
+          "edit_version": {
+            "description": "Goes up each time the family saves.",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Worked out from the link's secret, which the server never gets.",
+            "type": "string"
+          },
+          "mark": {
+            "description": "Changes when the card does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit",
+          "edit_version",
+          "id",
+          "mark"
+        ],
+        "type": "object"
+      },
       "IPNames": {
         "properties": {
           "names": {
@@ -9596,6 +9648,149 @@
         },
         "security": [],
         "summary": "Whether a browser must delete its offline copy",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "x-feature": "closet"
+    },
+    "/api/closet/links": {
+      "get": {
+        "description": "Every link the public website knows, with what its family changed there and the desk has not answered. Sealed: only an unlocked closet opens it.",
+        "operationId": "get_api_closet_links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {
+                      "items": {
+                        "$ref": "#/components/schemas/FamilyLink"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "links"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The links on families' tickets",
+        "tags": [
+          "Closet"
+        ]
+      },
+      "post": {
+        "description": "Keeps cards and forgets links, all or nothing. Safe to send again.",
+        "operationId": "post_api_closet_links",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cards": {
+                    "items": {
+                      "$ref": "#/components/schemas/FamilyCard"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "remove": {
+                    "description": "Links that no longer open anything.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Give the website families' info",
         "tags": [
           "Closet"
         ]

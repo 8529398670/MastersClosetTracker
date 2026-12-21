@@ -5,7 +5,10 @@
 // and saves invented families. The rules themselves are checked by
 // check_rules.js.
 //
-//   node scripts/check_closet.js <app url> <login link of an admin> <login link of a user> [file]
+//   node scripts/check_closet.js <app url> <website url> <login link of an admin> <login link of a user> [file]
+//
+// The app has website.enabled on, and the website (site/) is started with
+// -closet and the app's website.sock.
 //
 // file, when given, gets the closet key in use at the end.
 const fs = require( "fs" );
@@ -145,7 +148,7 @@ async function phones( ann , bob ) {
   const pair = await PhoneCode.makeKey() , stranger = await PhoneCode.makeKey();
   check( "a website key that is not a pair is refused" , ( await refused( bob.desk.setWebsiteKey( stranger.private , pair.public ) ) ) === "closet_website_key_wrong" && bob.desk.websiteKey === null );
   await bob.desk.setWebsiteKey( pair.private , pair.public );
-  await bob.desk.saveSettings( { "ticket.public_url": "https://example.org" , max_family_size: "4" } );
+  await bob.desk.saveSettings( { "ticket.public_url": "https://example.org" , "ticket.code_holds": "info" , max_family_size: "4" } );
   await meet();
   check( "the key reaches everyone" , ann.desk.websiteKey && ann.desk.websiteKey.private === bob.desk.websiteKey.private );
 
@@ -229,11 +232,118 @@ async function phones( ann , bob ) {
   const unnamed = await phone( bob.desk );
   check( "a family without a name on theirs too" , bob.desk.checkInScreen( made.uuid ).ticket.family_name === "" && unnamed.told && unnamed.told.sheet[ "identity.first_name" ] === "Phona" , unnamed );
   await bob.desk.update( made.uuid , bob.desk.family( made.uuid ) , { ...bob.desk.family( made.uuid ) , ticket_name: "" } );
-  await bob.desk.saveSettings( { "ticket.phone_info": "off" } );
+  await bob.desk.saveSettings( { "ticket.code_holds": "number" } );
   check( "switched off" , ( await bob.desk.ticketInfo( made.uuid , barcode ) ) === "" );
   await bob.desk.remove( made.uuid );
   await bob.desk.saveSettings( before );
   await meet();
+}
+
+// Tickets whose QR code is a link, on two laptops and a phone that asks the
+// website. ann is a user's laptop, bob an admin's.
+async function links( ann , bob , site ) {
+  const { PhoneCode , ClosetPass } = ann.page;
+  const share = async ( ...laptops ) => { for ( const at of laptops ) await at.desk.shareLinks(); };
+  for ( const at of [ ann , bob ] ) { await at.sync(); await at.desk.refresh(); }
+  const before = bob.desk.settings().values;
+  await bob.desk.saveSettings( { "ticket.public_url": "https://example.org" } );
+  await share( bob , ann );
+  check( "a link is what tickets have" , ann.desk.linking() );
+
+  // The phone: what it scanned, and the two calls it can make.
+  const phone = async ( desk , id ) => {
+    const text = ClosetPass.code( "https://example.org" , desk.family( id ).barcodes[ 0 ] , 12 , await desk.ticketInfo( id , desk.family( id ).barcodes[ 0 ] ) );
+    const { secret } = ClosetPass.secret( text );
+    const keys = await PhoneCode.linkKeys( secret );
+    const ask = async ( body ) => {
+      const response = await fetch( site + "/link/" + keys.id , body ? { method: "POST" , headers: { "Content-Type": "application/json" , Origin: site } , body: JSON.stringify( body ) } : {} );
+      return { status: response.status , reply: await response.json() };
+    };
+    return {
+      text: text , secret: secret , keys: keys , ask: ask,
+      card: async () => { const { status , reply } = await ask(); return status === 200 ? PhoneCode.openCard( keys , reply.card ) : null; },
+      save: async ( edit , sheet , closed = {} ) => ask( { edit: await PhoneCode.sealEdit( keys , { sheet: sheet , edit: edit , closed: Object.keys( closed ).length ? [ await PhoneCode.closeFields( keys , closed , desk.websiteKey.public ) ] : [] } ) } ),
+      waits: async () => ( await ask() ).reply.edit !== "",
+    };
+  };
+  const register = ( first_name ) => ann.desk.register( { identity: { first_name: first_name , last_name: "Linkson" , address: { city: "Dayton" } } , phone_number: "937-555-0143" , language: "es" , family_size: 2 , family_members: [ { age: 9 , sex: "female" } ] } );
+  const made = await register( "Lina" );
+  const lina = await phone( ann.desk , made.uuid );
+  check( "nothing there before it is sent" , ( await lina.ask() ).status === 404 && ( await lina.save( "00000000000a" , { language: "en" } ) ).status === 404 );
+  await share( ann );
+  const card = await lina.card();
+  check( "the least, and what is on file" , card && card.sheet[ "identity.first_name" ] === "Lina" && card.sheet.family_members.length === 1 && card.on_file.sort().join() === "identity.address.city,phone_number" && card.barcode === made.barcodes[ 0 ] && !card.all && !JSON.stringify( card ).includes( "0143" ) , card );
+  await share( bob );
+  check( "every laptop makes the same link" , ( await phone( bob.desk , made.uuid ) ).secret === lina.secret );
+
+  // Saved twice, and found by a scan without a network.
+  await lina.save( "00000000000b" , { language: "en" } );
+  await lina.save( "00000000000c" , { language: "en" , "identity.first_name": "Lena" , family_size: 900 } , { phone_number: "937-555-0144" } );
+  const sealed = JSON.stringify( await PhoneCode.openEdit( lina.keys , ( await lina.ask() ).reply.edit ) );
+  check( "another phone cannot read a new number" , !sealed.includes( "0144" ) && sealed.includes( "Lena" ) , sealed );
+  await ann.desk.shareLinks( false );
+  ann.net.down = true;
+  const scanned = ClosetPass.secret( lina.text );
+  check( "a scan finds them offline" , scanned.number === 12 && ann.desk.byLink( scanned.secret ).id === made.uuid && ann.desk.byLink( "A".repeat( 26 ) ) === null );
+  let waiting = ann.desk.waitingEdit( made.uuid );
+  check( "what they changed, both kinds" , waiting && Object.keys( ann.desk.phoneChanges( made.uuid , waiting ) ).sort().join() === "family_size,identity.first_name,language,phone_number" , waiting && ann.desk.phoneChanges( made.uuid , waiting ) );
+  check( "the record is as it was" , ann.desk.family( made.uuid ).identity.first_name === "Lina" );
+  await ann.desk.answerPhone( made.uuid , waiting , [ "language" , "phone_number" ] );
+  check( "some accepted, some not" , ann.desk.family( made.uuid ).phone_number === "937-555-0144" && ann.desk.family( made.uuid ).identity.first_name === "Lina" && ann.desk.waitingEdit( made.uuid ) === null );
+
+  // They save again before that laptop is back.
+  await lina.save( "00000000000d" , { "identity.address.city": "Xenia" } );
+  await share( bob );
+  check( "a laptop that is behind leaves it there" , await lina.waits() );
+  ann.net.down = false;
+  await share( ann );
+  check( "the newer one still waits" , await lina.waits() && Object.keys( ann.desk.phoneChanges( made.uuid , ann.desk.waitingEdit( made.uuid ) ) ).join() === "identity.address.city" , ann.desk.waitingEdit( made.uuid ) );
+  const after = await lina.card();
+  check( "their page follows" , after.sheet.language === "en" && after.edit === "00000000000c" , after );
+  await ann.desk.answerPhone( made.uuid , ann.desk.waitingEdit( made.uuid ) , [] );
+  await share( ann );
+  check( "ignored, and gone" , !await lina.waits() && ann.desk.family( made.uuid ).identity.address.city === "Dayton" );
+  await share( bob );
+  check( "the other laptop does not ask either" , bob.desk.waitingEdit( made.uuid ) === null );
+
+  // All, minimal again, and a card that did not change is not sent again.
+  await bob.desk.saveSettings( { "ticket.link_info": "all" } );
+  await share( bob );
+  const full = await lina.card();
+  check( "all of it" , full.all && full.sheet.phone_number === "937-555-0144" && full.sheet[ "identity.address.city" ] === "Dayton" && !full.on_file.length , full );
+  await bob.desk.saveSettings( { "ticket.link_info": "minimal" } );
+  await share( bob );
+  const less = ( await lina.ask() ).reply.card;
+  await share( ann , bob );
+  check( "and the least again, once" , !( "phone_number" in ( await lina.card() ).sheet ) && ( await lina.ask() ).reply.card === less );
+
+  // Merged: both tickets open one family. A new QR code ends both.
+  const twin = await register( "Lino" );
+  await share( ann , bob );
+  const lino = await phone( ann.desk , twin.uuid );
+  await lino.save( "00000000000e" , { language: "ru" } );
+  await bob.desk.merge( made.uuid , [ twin.uuid ] );
+  await share( bob , ann );
+  check( "a merged family's old ticket" , ( await lino.card() ).sheet[ "identity.first_name" ] === "Lina" && ann.desk.byLink( lino.secret ).id === made.uuid && ( await phone( ann.desk , made.uuid ) ).secret === lina.secret );
+  waiting = ann.desk.waitingEdit( made.uuid );
+  check( "with what they sent before" , waiting && ann.desk.phoneChanges( made.uuid , waiting ).language , waiting );
+  await ann.desk.newLink( made.uuid );
+  await share( ann , bob );
+  const fresh = await phone( bob.desk , made.uuid );
+  check( "a new QR code" , fresh.secret !== lina.secret && await fresh.card() && ( await lina.ask() ).status === 404 && ( await lino.ask() ).status === 404 && ann.desk.byLink( lina.secret ) === null && ann.desk.waitingEdit( made.uuid ) === null );
+
+  // The other kinds end links, and a removed family has none.
+  await bob.desk.saveSettings( { "ticket.code_holds": "number" } );
+  await share( bob );
+  check( "only the number" , ( await fresh.ask() ).status === 404 && ( await bob.desk.ticketInfo( made.uuid , made.barcodes[ 0 ] ) ) === "" );
+  await bob.desk.saveSettings( { "ticket.code_holds": "link" } );
+  await share( bob );
+  check( "links again" , await fresh.card() !== null );
+  await bob.desk.remove( made.uuid );
+  await share( bob );
+  check( "a removed family's link" , ( await fresh.ask() ).status === 404 );
+  await bob.desk.saveSettings( before );
+  await share( bob , ann );
 }
 
 // Files out and in again, on an admin's laptop. cut() makes a laptop that has
@@ -418,8 +528,8 @@ async function files( bob , other_key ) {
 }
 
 async function main() {
-  const [ base , admin_link , user_link , key_file ] = process.argv.slice( 2 );
-  if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <admin login link> <user login link> [file for the key]" );
+  const [ base , site_url , admin_link , user_link , key_file ] = process.argv.slice( 2 );
+  if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <website url> <admin login link> <user login link> [file for the key]" );
   let text = "";
 
   const signIn = async ( page , link ) => {
@@ -612,6 +722,7 @@ async function main() {
 
   await desks( await laptop( user ) , await laptop( admin ) );
   await phones( await laptop( user ) , await laptop( admin ) );
+  await links( await laptop( user ) , await laptop( admin ) , site_url );
   await files( await laptop( admin ) , ClosetKeys.make().token );
 
   // The closet key is replaced while another laptop saves: that is kept too,

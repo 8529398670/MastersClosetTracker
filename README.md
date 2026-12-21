@@ -13,7 +13,7 @@ It is a rewrite of the original app, [0187773933/MastersCloset](https://github.c
 | Part | Where | What it does |
 |---|---|---|
 | Closet app | `main.go`, `server/`, `static/` | Sign-in, the screens, and the encrypted records |
-| Public website | `site/` | The calendar, a family's QR code on their own phone, and the form for signing up or changing their info. Optional, in a container of its own |
+| Public website | `site/` | The calendar, a family's QR code on their own phone, and the form for signing up or changing their info, which staff approve at the next check-in. Optional, in a container of its own |
 | Print helper | `cmd/client/` | Prints tickets on a laptop's label printer. Optional: without it, tickets open in the browser's print window |
 
 ## Keys

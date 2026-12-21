@@ -349,9 +349,10 @@ docker:
 
 # [scripts] Read by docker/run_site.sh, which runs the public website (site/) in
 # a container of its own. That container gets these values and nothing else: not
-# this file, not secret.key, no data.
+# this file, not secret.key, no data. It shares one socket with this server,
+# which answers what the link on a family's ticket holds, sealed.
 website:
-  # false: docker/run_site.sh does nothing.
+  # false: docker/run_site.sh does nothing, and there is no socket. [restart]
   enabled: false
   container: masters-closet-site
 

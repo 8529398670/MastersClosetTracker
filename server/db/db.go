@@ -55,6 +55,9 @@ const (
 	// BucketClosetLaptops is the browsers that keep an offline copy. See
 	// models/closet.go.
 	BucketClosetLaptops = "closet_laptops"
+	// BucketFamilyLinks is what the website shows a family through the link on
+	// their ticket, sealed in browsers. See models/family_link.go.
+	BucketFamilyLinks = "family_links"
 	// BucketRemoteBackup is the owner's access key for the remote backup,
 	// sealed on its own. See models/remote_backup.go.
 	BucketRemoteBackup = "remote_backup"
@@ -63,7 +66,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketRemoteBackup , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketFamilyLinks , BucketRemoteBackup , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

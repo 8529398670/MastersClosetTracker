@@ -13,28 +13,38 @@ const Home = {
       this.paint();
     } );
     this.paint();
+    const found = await Phone.load();
+    if ( Phone.get( "link" ) ) this.paint();
+    if ( found === "gone" ) Phone.notice( "link_gone" );
+    if ( found === "offline" && !Phone.read( "known" ) ) Phone.notice( "link_offline" );
     Phone.keep();
     // Another link opened in this tab changes only what is after the "#".
     window.addEventListener( "hashchange" , () => window.location.reload() );
   },
 
   paint() {
-    const pass = Phone.get( "pass" ) , code = Phone.get( "code" );
+    const pass = Phone.get( "pass" ) , code = Phone.get( "code" ) , link = Phone.get( "link" );
     this.pass = pass;
     // With changes waiting, the code holds the barcode too. Otherwise it is the
     // ticket's, without the number of that check-in.
     const ticket = Phone.get( "ticket" );
-    this.data = code || ( pass && ticket ? ClosetPass.code( window.location.origin , pass , 0 , ticket ) : pass );
+    this.data = link ? ClosetPass.code( window.location.origin , pass , 0 , { link: link } ) : code || ( pass && ticket ? ClosetPass.code( window.location.origin , pass , 0 , ticket ) : pass );
     Dom.show( Dom.get( "mine" ) , this.data !== "" );
     Dom.show( Dom.get( "nothing" ) , this.data === "" );
     Dom.show( Dom.get( "sign-up" ) , Phone.key !== "" );
     if ( !this.data ) return;
-    Dom.text( Dom.get( "mine-title" ) , Phone.text( pass ? "my_code" : "my_sign_up" ) );
+    Dom.text( Dom.get( "mine-title" ) , Phone.text( pass || link ? "my_code" : "my_sign_up" ) );
     Dom.text( Dom.get( "mine-waiting" ) , Phone.text( pass ? "changes_waiting" : "sign_up_waiting" ) );
     Dom.show( Dom.get( "mine-waiting" ) , code !== "" );
+    if ( link ) {
+      const draft = Phone.read( "draft" );
+      Dom.text( Dom.get( "mine-waiting" ) , draft && draft.unsent ? Phone.text( "link_unsent" ) : Phone.text( "link_saved" ) );
+      Dom.show( Dom.get( "mine-waiting" ) , Boolean( draft ) );
+    }
     Dom.show( Dom.get( "mine-tabs" ) , pass !== "" );
-    Dom.text( Dom.get( "edit" ) , Phone.text( pass ? "edit" : "edit_sign_up" ) );
-    Dom.show( Dom.get( "edit" ) , Phone.key !== "" );
+    Dom.text( Dom.get( "edit" ) , Phone.text( pass || link ? "edit" : "edit_sign_up" ) );
+    // With a link there is nothing to edit until it was loaded once.
+    Dom.show( Dom.get( "edit" ) , Phone.key !== "" && ( !link || Phone.read( "known" ) !== null ) );
     this.show( pass && Phone.get( "shown" ) === "barcode" ? "barcode" : "qr" );
   },
 

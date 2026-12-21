@@ -85,10 +85,11 @@ type site struct {
 	settings Settings
 	files    map[string]file
 	headers  map[string]string
+	links    *links
 }
 
 func newSite( settings Settings , root string ) ( made *site , err error ) {
-	made = &site{ settings: settings , files: map[string]file{} }
+	made = &site{ settings: settings , files: map[string]file{} , links: newLinks( settings.Closet ) }
 	read := func( at string , kind string , name string ) {
 		var content []byte
 		if err != nil { return }
@@ -179,6 +180,10 @@ func ( made *site ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	for name , value := range made.headers { w.Header().Set( name , value ) }
 	if r.URL.Path == "/keep" {
 		keep( w , r )
+		return
+	}
+	if strings.HasPrefix( r.URL.Path , "/link/" ) {
+		made.links.ServeHTTP( w , r )
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {

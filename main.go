@@ -35,6 +35,7 @@ import (
 	changes "github.com/8529398670/MastersClosetTracker/server/changes"
 	config "github.com/8529398670/MastersClosetTracker/server/config"
 	control "github.com/8529398670/MastersClosetTracker/server/control"
+	website "github.com/8529398670/MastersClosetTracker/server/website"
 	db "github.com/8529398670/MastersClosetTracker/server/db"
 	livereload "github.com/8529398670/MastersClosetTracker/server/livereload"
 	errorpage "github.com/8529398670/MastersClosetTracker/server/errorpage"
@@ -281,6 +282,11 @@ func run() ( err error ) {
 	handlers.Jobs = registry
 	// Jobs belong to the whole server, so every scope hears.
 	registry.OnChange = func( string ) { notifier.Tell( "jobs" ) }
+	// What the public website asks for the links on tickets. The closet works
+	// without it.
+	website_server , website_err := website.Listen( cfg.WebsiteSocketPath , store , notifier.Tell )
+	if website_err != nil { log.Printf( "[website] warning: %v" , website_err ) }
+	defer website_server.Close()
 	dispatcher := webhooks.New( store , settings )
 	registry.Register( webhooks.JobName , webhooks.JobInterval , dispatcher.Run )
 	dispatcher.Nudge = func() { registry.RunNow( webhooks.JobName ) }

@@ -20,11 +20,11 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `scanner_test.js` | The admins' Scanner Test screen: codes of different sizes, to try a scanner or a phone with |
 | `family_form.js` | The form for one family, new or edited |
 | `languages.js` | Ticket languages: their phrases and field labels |
-| `phone_code.js` | The encrypted codes between a family's phone and the desk, both ways. The public website (`site/`) uses it too |
+| `phone_code.js` | The encrypted codes between a family's phone and the desk, both ways, and the links on tickets. The public website (`site/`) uses it too |
 | `pieces.js` | Text and buttons that the screens and the public website share |
 | `printer.js` | Words a visit's tickets and prints them, through the print helper (`cmd/client`) or the browser |
 | `print_page.js` | Draws the tickets for the browser's own print window |
-| `pass.js` | The phone pass: its link and QR code |
+| `pass.js` | The phone pass and a ticket's QR code: the links and how they are drawn |
 | `docs_crypto.js`, `docs_client.js`, `docs_api.js`, `docs_sync.js` | E2EEDB's browser client |
 
 The four `docs_*.js` files began as E2EEDB's browser client and are this app's

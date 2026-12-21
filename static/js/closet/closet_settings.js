@@ -184,8 +184,8 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   },
 
   read( path ) {
-    const { input } = this.inputs.get( path );
-    return input.value;
+    const { input , cards } = this.inputs.get( path );
+    return cards ? input.querySelector( "input:checked" ).value : input.value;
   },
 
   edits() {
@@ -204,15 +204,59 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     } );
     Dom.swap( Dom.get( "closet-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
       Dom.el( "legend" , { class: "h5" , text: ClosetScreens.text( "section_" + section ) } ),
+      ...( section === "code" ? [ Dom.el( "p" , { class: "alert" , attrs: { id: "closet-code-state" , role: "status" } } ) ] : [] ),
       Dom.el( "div" , { class: "row g-3" , children: cells } ),
     ] } ) ) );
+    this.showParts();
   },
 
-  field( { path , kind , laptop , low , high , choices } , value , admin ) {
+  // Settings that belong to one choice of another show only with it.
+  showParts() {
+    ClosetSettings.fields.forEach( ( { path , when } ) => {
+      if ( when ) Dom.show( this.inputs.get( path ).input.parentElement , this.read( when[ 0 ] ) === when[ 1 ] );
+    } );
+    this.paintCodeState();
+  },
+
+  // What tickets' QR codes do with the choices on the screen, or what is still
+  // missing for them.
+  paintCodeState() {
+    const holds = this.read( "ticket.code_holds" );
+    const missing = this.read( "ticket.style" ) === "barcode" ? "code_state_no_qr"
+      : holds === "number" ? ""
+      : this.read( "ticket.public_url" ).trim() === "" ? "code_state_no_site"
+      : ClosetScreens.desk.websiteKey ? "" : "code_state_no_key";
+    const at = Dom.get( "closet-code-state" );
+    Dom.text( at , ClosetScreens.text( missing || "code_state_" + holds ) );
+    at.classList.toggle( "alert-warning" , missing !== "" );
+    at.classList.toggle( "alert-info" , missing === "" );
+  },
+
+  // A choice as cards: each with its name and, line by line, what it means.
+  cards( { path , choices , def } , name , id , help , value , disabled ) {
+    const holder = Dom.el( "fieldset" , { class: "closet-options" , children: choices.map( ( each ) => {
+      const radio = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "radio" , name: id , id: id + "-" + each , value: each , "aria-describedby": id + "-" + each + "-means" } } );
+      radio.checked = each === value;
+      radio.addEventListener( "change" , () => this.showParts() );
+      const title = Dom.el( "span" , { class: "closet-option-name" , children: [ radio , Dom.el( "span" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) } ) ] } );
+      if ( each === def ) title.append( Dom.el( "span" , { class: "closet-pill" , text: ClosetScreens.text( "choice_default" ) } ) );
+      const means = ClosetScreens.text( "means_" + name + "_" + each ).trim().split( "\n" );
+      return Dom.el( "label" , { class: "closet-option" , attrs: { for: radio.id } , children: [ title , Dom.el( "span" , { class: "closet-option-means" , attrs: { id: id + "-" + each + "-means" } , children: means.map( ( line ) => Dom.el( "span" , { text: line } ) ) } ) ] } );
+    } ) } );
+    holder.prepend( Dom.el( "legend" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) } ) , ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help } ) ] : [] ) );
+    holder.disabled = disabled;
+    this.inputs.set( path , { input: holder , start: value , cards: true } );
+    return Dom.el( "div" , { class: "col-12" , children: [ holder ] } );
+  },
+
+  field( field , value , admin ) {
+    const { path , kind , laptop , low , high , choices } = field;
     const name = path.replaceAll( "." , "_" );
     const id = "closet-setting-" + name.replaceAll( "_" , "-" );
     const help = ClosetScreens.text( "help_" + name );
     const printer = path === "printer.printer_name";
+    const disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
+    if ( field.cards ) return this.cards( field , name , id , help , value , disabled );
     let input;
     if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
     // Filled in by findPrinters, from what the print helper sees.
@@ -220,8 +264,9 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     else input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
     input.value = value;
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
-    input.disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
+    input.disabled = disabled;
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
+    if ( kind === "choice" || path === "ticket.public_url" ) input.addEventListener( kind === "choice" ? "change" : "input" , () => this.showParts() );
     this.inputs.set( path , { input: input , start: input.value } );
     const label = Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
     return Dom.el( "div" , { class: "col-md-6" , children: [
@@ -240,6 +285,9 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
       return;
     }
+    // Changes that families saved on the website go with the links.
+    if ( before[ "ticket.code_holds" ] === "link" && desk.linking() && !await Dom.confirm( ClosetScreens.text( "code_links_end_confirm" ) ) ) return;
+    if ( ClosetScreens.desk !== desk ) return;
     const set = async ( values ) => {
       await desk.saveSettings( values );
       if ( ClosetScreens.desk === desk ) this.paint();

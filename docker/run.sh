@@ -274,6 +274,7 @@ docker run -d \
   -v "${DATA_DIR}:/app/data" \
   -v "${CONFIG_FILE}:${CONTAINER_CONFIG}" \
   -v "${SECRET_FILE}:${CONTAINER_SECRET}:ro" \
+  -v "${docker_container}-website:/app/website" \
   ${CLIENTS_MOUNT[@]+"${CLIENTS_MOUNT[@]}"} \
   --read-only \
   --tmpfs "/tmp:rw,noexec,nosuid,size=${docker_tmpfs_size}" \

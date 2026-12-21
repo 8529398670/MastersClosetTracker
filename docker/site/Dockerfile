@@ -15,6 +15,7 @@ FROM alpine:3.24
 LABEL app.masters-closet.build=true
 RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app -h /app -s /sbin/nologin app
 WORKDIR /app
+RUN mkdir closet && chown app:app closet && chmod 700 closet
 COPY --from=builder /out/site ./bin/site
 # The same list as shared in site/files.go: a file missing here stops it from
 # starting.

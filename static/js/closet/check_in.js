@@ -64,7 +64,17 @@ const ClosetCheckIn = ClosetScreens.add( {
       return;
     }
     this.at = now;
+    this.takeWaiting();
     this.paintFamily();
+  },
+
+  // What the family changed on the website, unless a code from their phone is
+  // being answered.
+  takeWaiting() {
+    if ( this.code && !this.code.link ) return;
+    const next = ClosetScreens.desk.waitingEdit( this.at.user.uuid );
+    if ( ( next && next.edit ) !== ( this.code && this.code.edit ) ) this.unticked.clear();
+    this.code = next;
   },
 
   clear() {
@@ -115,7 +125,8 @@ const ClosetCheckIn = ClosetScreens.add( {
     }
     // A code still being typed does not read yet, and is left for Enter.
     if ( PhoneCode.is( text ) ) return this.fromCode( text , true );
-    const barcode = ClosetPass.barcode( text );
+    const barcode = ClosetPass.barcode( text ) , link = ClosetPass.secret( text );
+    if ( link ) return this.byLink( link );
     if ( barcode ) return this.byBarcode( barcode );
     if ( PhoneCode.started( text ) || /^https?:/i.test( text ) ) return;
     if ( /^\d{6,}(-\d+)?$/.test( text ) ) return this.byBarcode( text );
@@ -135,7 +146,8 @@ const ClosetCheckIn = ClosetScreens.add( {
     const text = this.lookup.value.trim();
     if ( !text ) return;
     if ( PhoneCode.started( text ) && text.includes( "-" ) ) return this.fromCode( text , false );
-    const barcode = ClosetPass.barcode( text );
+    const barcode = ClosetPass.barcode( text ) , link = ClosetPass.secret( text );
+    if ( link ) return this.byLink( link );
     if ( barcode ) return this.byBarcode( barcode );
     if ( scanned || /^\d+(-\d+)?$/.test( text ) ) return this.byBarcode( text );
     this.byName( text , true );
@@ -151,6 +163,18 @@ const ClosetCheckIn = ClosetScreens.add( {
     this.lookup.focus();
     this.keys = 1;
     this.keysAt = Date.now();
+  },
+
+  // The link on a ticket, or on the family's phone.
+  byLink( { secret , number } ) {
+    const { desk } = ClosetScreens;
+    const family = desk.byLink( secret );
+    if ( !family ) {
+      this.reset();
+      return this.flash( ClosetScreens.text( "link_nobody" ) , true );
+    }
+    this.load( family.id );
+    if ( number && this.at ) this.flashTicket( number , desk.index.visitsOf( family.id ).filter( ( { data: { ticket } } ) => ticket && ticket.number === number ) );
   },
 
   byBarcode( code ) {
@@ -286,6 +310,7 @@ const ClosetCheckIn = ClosetScreens.add( {
     this.at = found;
     this.touched = false;
     const { ticket , user } = found;
+    this.takeWaiting();
     Dom.get( "check-in-guest-tickets" ).checked = false;
     Dom.all( "input[data-limit]" ).forEach( ( input ) => { input.value = ticket[ input.getAttribute( "data-limit" ) ]; } );
     Dom.get( "ticket-name" ).value = ticket.family_name;

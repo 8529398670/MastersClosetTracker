@@ -2,15 +2,17 @@
 // code kept on their own phone, and the form for signing up or changing their
 // details (PLAN.md, "The public website").
 //
-// It has no database and no accounts, and it cannot reach the closet app. What
-// a family types stays on their phone, encrypted inside the QR code they show
-// at the desk. All this server does is hand out files, and give a phone back
-// its own code as a cookie (keep.go).
+// It has no database and no accounts. What a family types stays on their phone,
+// encrypted inside the QR code they show at the desk, or for a ticket that is a
+// link, goes to the closet app encrypted with a key this server never sees. It
+// hands out files, gives a phone back its own code as a cookie (keep.go), and
+// passes on what a link holds (links.go), which is all it can ask of the closet
+// app.
 //
 // Its settings are the website section of config.yaml. docker/run_site.sh reads
 // and checks them, and passes them here, so this container never has that file.
 //
-//	site [-listen 127.0.0.1:8070] [-calendar URL] [-ical URL] [-key KEY]   run it
+//	site [-listen 127.0.0.1:8070] [-calendar URL] [-ical URL] [-key KEY] [-closet SOCKET]   run it
 //	site [-listen 127.0.0.1:8070] health                                   the container's healthcheck
 package main
 
@@ -36,6 +38,9 @@ type Settings struct {
 	// Key is the website key, from the closet app's Closet settings screen.
 	// Without it there is no form.
 	Key string
+	// Closet is the closet app's socket for families' links (links.go). Without
+	// it those do not open.
+	Closet string
 }
 
 func health( listen string ) ( err error ) {
@@ -77,6 +82,7 @@ func main() {
 	flag.StringVar( &settings.Calendar , "calendar" , "" , "the calendar's address" )
 	flag.StringVar( &settings.ICal , "ical" , "" , "where /ical leads" )
 	flag.StringVar( &settings.Key , "key" , "" , "the website key" )
+	flag.StringVar( &settings.Closet , "closet" , "" , "the closet app's socket for links" )
 	listen := flag.String( "listen" , "127.0.0.1:8070" , "the address to listen on" )
 	root := flag.String( "root" , "." , "the folder that holds site/, static/ and config/" )
 	flag.Parse()

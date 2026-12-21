@@ -639,6 +639,22 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 		Feature: "closet",
 		Errors: []int{ 400 , 404 },
 	} , handlers.checkClosetLaptop , handlers.featureGuards()[ "closet" ] )
+	apidoc.Mount( app , "GET" , "/api/closet/links" , apidoc.Op{
+		Summary: "The links on families' tickets",
+		Description: "Every link the public website knows, with what its family changed there and the desk has not answered. Sealed: only an unlocked closet opens it.",
+		Tag: "Closet",
+		Access: apidoc.SessionOnly,
+		Feature: "closet",
+		Errors: []int{ 401 , 403 , 404 , 409 },
+	} , handlers.listFamilyLinks , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/closet/links" , apidoc.Op{
+		Summary: "Give the website families' info",
+		Description: "Keeps cards and forgets links, all or nothing. Safe to send again.",
+		Tag: "Closet",
+		Access: apidoc.SessionOnly,
+		Feature: "closet",
+		Errors: []int{ 400 , 401 , 403 , 404 , 409 },
+	} , handlers.putFamilyLinks , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "GET" , "/api/closet/status" , apidoc.Op{
 		Summary: "Whether the closet is set up",
 		Tag: "Closet",

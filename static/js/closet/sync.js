@@ -57,6 +57,7 @@ class ClosetStore {
     this.client.scope = scope;
     this.client.holdScope();
     this.notes = new ClosetNotes( this.name , scope.key , stores.notes );
+    this.kept = stores.notes || new VaultStore();
     this.sync = new DocsSync( {
       client: this.client,
       name: this.name,
@@ -86,6 +87,11 @@ class ClosetStore {
     if ( edit.clashes.length ) await this.notes.add( ClosetRecords.dropped( edit , result ) );
     return result;
   }
+
+  // What families sent through their tickets' links, sealed as it came:
+  // [ { id , edit } ]. Kept for check-ins without the server.
+  async heldEdits() { return await this.kept.get( "links:" + this.name ) || []; }
+  holdEdits( rows ) { return this.kept.update( "links:" + this.name , () => ( rows.length ? rows : null ) ); }
 
   start() { return this.sync.start(); }
   close() { return this.sync.close(); }
@@ -185,6 +191,7 @@ class ClosetStore {
 
   async wipe() {
     await this.notes.wipe();
+    await this.holdEdits( [] );
     await this.sync.wipe();
   }
 
@@ -205,6 +212,6 @@ class ClosetStore {
     await database.open();
     await database.change( async ( tx ) => { for ( const store of [ "docs" , "files" , "meta" , "outbox" ] ) await tx.clear( store ); } );
     database.close();
-    await new VaultStore().update( "notes:" + name , () => null );
+    for ( const each of [ "notes:" , "links:" ] ) await new VaultStore().update( each + name , () => null );
   }
 }

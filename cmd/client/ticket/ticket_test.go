@@ -75,5 +75,8 @@ func TestPassCode( t *testing.T ) {
 		if err != nil { t.Fatal( err ) }
 		seen[ code.VersionNumber ] = true
 	}
+	// A ticket's link has as many squares as in the browser (check_phone_code.js).
+	link := "HTTPS://EXAMPLE.ORG/#.ABCDEFGHIJKLMNOPQRSTUVWXYZ-12"
+	if code , err := passCode( link , passLevel( link ) ); err != nil || code.VersionNumber != 4 { t.Errorf( "a link: %v" , err ) }
 	if seen[ 7 ] || seen[ 6 ] == false || seen[ 8 ] == false { t.Errorf( "versions %v" , seen ) }
 }

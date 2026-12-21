@@ -23,11 +23,14 @@ package config
 //	                          may be unable to hold a socket (colima's cannot).
 //	                          `docker exec` shares this tmpfs; a separate
 //	                          `docker run` gets its own and finds no server
+//	/app/website/website.sock what the public website asks for families' links
+//	                          on, in a volume its container shares
 //	0.0.0.0                   inside the container's own network namespace; what
 //	                          is reachable from outside is docker.bind_address
 var pinned = layout{
 	ConfigFile:    "/app/config/config.yaml",
 	AppDir:        "/app/data",
 	ControlSocket: "/tmp/control/control.sock",
+	WebsiteSocket: "/app/website/website.sock",
 	Host:          "0.0.0.0",
 }

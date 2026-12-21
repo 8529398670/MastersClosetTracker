@@ -18,6 +18,13 @@
 // and so can anyone else who scans it. It is only ever on the laptop's screen,
 // for a minute, and never printed.
 //
+// A link on a ticket: what is after "#." in https://example.org/#.<secret>-12.
+// The secret is worked out from the website key's private half, so only an
+// unlocked closet can, and every laptop gets the same one. From it come a lookup
+// id, which the server knows, and a key, which it does not. Under that id the
+// server keeps the card, which is what the family may see, and the edit, which
+// is what they changed and nobody at the desk has answered yet.
+//
 // Inside, all are the same: protobuf, deflated when that is smaller, then
 // encrypted. Base32 in capitals because a QR code packs that tightly, and
 // because a scanner types it right whatever Caps Lock says.
@@ -38,6 +45,8 @@
 //     uint32 family_size = 16;
 //     string barcode = 17;       bytes edit = 18;        bytes sign_up = 19;
 //     uint64 on_file = 20;       // 2^n for each text field n the closet has that is not told here
+//     repeated bytes closed = 21;   // in a link's edit: details for the closet only
+//     uint32 all = 22;           // in a link's card: 1 when the phone may see every field
 //   }
 const PhoneCode = {
   PREFIX: "MC2-",
@@ -125,10 +134,10 @@ const PhoneCode = {
     return [ ...out , number ];
   },
 
-  // { sheet , barcode , edit , sign_up , on_file }. edit is this change's own
+  // { sheet , barcode , edit , sign_up , on_file , closed , all }. edit is this change's own
   // id, in hex, and sign_up that of a family without a barcode yet, the same
   // however often they change their answers. on_file: paths of text fields.
-  pack( { sheet , barcode = "" , edit = "" , sign_up = "" , on_file = [] } ) {
+  pack( { sheet , barcode = "" , edit = "" , sign_up = "" , on_file = [] , closed = [] , all = false } ) {
     const out = [];
     const number = ( field , value ) => out.push( ...this.varint( field * 8 ) , ...this.varint( value ) );
     const bytes = ( field , value ) => out.push( ...this.varint( field * 8 + 2 ) , ...this.varint( value.length ) , ...value );
@@ -147,6 +156,8 @@ const PhoneCode = {
     if ( edit ) bytes( 18 , this.unhex( edit ) );
     if ( sign_up ) bytes( 19 , this.unhex( sign_up ) );
     if ( on_file.length ) number( 20 , Object.keys( this.TEXTS ).filter( ( field ) => on_file.includes( this.TEXTS[ field ] ) ).reduce( ( sum , field ) => sum + 2 ** field , 0 ) );
+    closed.forEach( ( each ) => bytes( 21 , each ) );
+    if ( all ) number( 22 , 1 );
     return new Uint8Array( out );
   },
 
@@ -170,7 +181,7 @@ const PhoneCode = {
       throw bad();
     };
     const text = ( bytes ) => new TextDecoder( "utf-8" , { fatal: true } ).decode( bytes ).slice( 0 , this.MOST_TEXT );
-    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" , on_file: [] };
+    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" , on_file: [] , closed: [] , all: false };
     while ( at < packed.length ) {
       const tag = varint() , field = Math.floor( tag / 8 );
       if ( tag % 8 === 0 ) {
@@ -182,6 +193,7 @@ const PhoneCode = {
         if ( field === 11 ) found.sheet[ "identity.address.zipcode" ] = String( value );
         if ( field === 16 ) found.sheet[ this.SIZE ] = Math.min( value , 1000 );
         if ( field === 20 ) found.on_file = Object.keys( this.TEXTS ).filter( ( each ) => Math.floor( value / 2 ** each ) % 2 ).map( ( each ) => this.TEXTS[ each ] );
+        if ( field === 22 ) found.all = value === 1;
         continue;
       }
       if ( tag % 8 !== 2 ) throw bad();
@@ -203,6 +215,7 @@ const PhoneCode = {
       if ( field === 17 ) found.barcode = text( bytes );
       if ( field === 18 ) found.edit = this.hex( bytes.subarray( 0 , 16 ) );
       if ( field === 19 ) found.sign_up = this.hex( bytes.subarray( 0 , 16 ) );
+      if ( field === 21 ) found.closed.push( bytes.slice() );
     }
     return found;
   },
@@ -432,6 +445,81 @@ const PhoneCode = {
   // For the closet: the sheet in the sealed part, with only the fields it has.
   async openTicket( info , barcode , key ) {
     return ( await this.unwrap( this.splitTicket( info ).closed , key , "masters-closet ticket" , barcode ) ).sheet;
+  },
+
+  // ---- a link on a ticket ----------------------------------------------------
+
+  SECRET: /^[A-Z2-7]{26}$/,
+
+  // A family's own secret. private_half: the website key's. round: goes up when
+  // they get a new QR code, which ends the links before it.
+  async linkSecret( private_half , id , round ) {
+    return this.toBase32( await this.derive( this.fromBase64( private_half ) , new TextEncoder().encode( id + "\n" + round ) , "masters-closet family link" , 16 ) );
+  },
+
+  // { id , key }: id is where the server keeps the card and the edit.
+  async linkKeys( secret ) {
+    const from = this.fromBase32( secret );
+    return {
+      id: this.hex( await this.derive( from , new Uint8Array() , "masters-closet link id" , 16 ) ),
+      key: await this.derive( from , new Uint8Array() , "masters-closet link key" , 16 ),
+    };
+  },
+
+  async linkSeal( { id , key } , packed , purpose ) {
+    const iv = crypto.getRandomValues( new Uint8Array( 12 ) );
+    const { seal } = await this.cipher( key , iv , 16 , new TextEncoder().encode( purpose + "\n" + id ) );
+    return this.toBase64( new Uint8Array( [ ...iv , ...await seal( await this.squeeze( packed ) ) ] ) );
+  },
+
+  async linkOpen( { id , key } , text , purpose ) {
+    try {
+      const bytes = this.fromBase64( text );
+      const { open } = await this.cipher( key , bytes.slice( 0 , 12 ) , 16 , new TextEncoder().encode( purpose + "\n" + id ) );
+      return this.unpack( await this.unsqueeze( await open( bytes.slice( 12 ) ) ) );
+    } catch ( error ) {
+      throw this.fail( "closet_bad_code" );
+    }
+  },
+
+  // What the family may see: { card , mark }. readable: the paths of it. The
+  // mark is the same for the same card, so a laptop knows what is there
+  // already, and says nothing to anyone without the key. edit: as for sealTicket.
+  async sealCard( keys , sheet , { readable , barcode = "" , edit = "" } ) {
+    const packed = this.pack( { ...this.told( sheet , readable ) , barcode: barcode , edit: edit , all: readable.includes( "phone_number" ) } );
+    const sum = new Uint8Array( await crypto.subtle.digest( "SHA-256" , packed ) );
+    return { card: await this.linkSeal( keys , packed , "card" ) , mark: this.hex( await this.derive( keys.key , sum , "masters-closet card mark" , 12 ) ) };
+  },
+
+  // { sheet , on_file , barcode , edit , all }. The sheet is as whole gives it.
+  async openCard( keys , text ) {
+    const found = await this.linkOpen( keys , text , "card" );
+    return { ...found , sheet: this.whole( found ) };
+  },
+
+  // Fields that only the closet may read again, because whoever else has the
+  // link reads the edit too.
+  async closeFields( keys , sheet , public_key ) {
+    return new Uint8Array( await this.wrap( { sheet: sheet } , public_key , "masters-closet link edit" , keys.id ) );
+  },
+
+  // edit: names this change. closed: parts from closeFields.
+  sealEdit( keys , { sheet , edit , closed = [] } ) {
+    return this.linkSeal( keys , this.pack( { sheet: sheet , edit: edit , closed: closed } ) , "edit" );
+  },
+
+  // { sheet , edit , closed }.
+  openEdit( keys , text ) { return this.linkOpen( keys , text , "edit" ); },
+
+  // For the closet: the same with the closed parts in the sheet. One that does
+  // not open is left out.
+  async readEdit( keys , text , key ) {
+    const found = await this.openEdit( keys , text );
+    for ( const part of found.closed ) {
+      const more = await this.unwrap( part , key , "masters-closet link edit" , keys.id ).catch( () => null );
+      if ( more ) Object.assign( found.sheet , more.sheet );
+    }
+    return found;
   },
 
   // A point of the curve from its first coordinate: y² = x³ - 3x + b. A number

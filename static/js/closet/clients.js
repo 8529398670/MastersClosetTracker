@@ -19,6 +19,7 @@ const ClosetClients = ClosetScreens.add( {
     Dom.get( "client-cancel" ).addEventListener( "click" , () => this.leave() );
     Dom.get( "client-check-in" ).addEventListener( "click" , () => ClosetScreens.go( "check-in" , { family: this.id } ) );
     Dom.onPress( Dom.get( "client-delete" ) , () => this.remove() );
+    Dom.onPress( Dom.get( "client-new-code" ) , () => this.newCode() );
     ClosetPass.toggle( Dom.get( "client-pass-button" ) , Dom.get( "client-pass" ) , async () => {
       const [ barcode ] = this.form.family.barcodes;
       return { site: ClosetScreens.values[ "ticket.public_url" ] , barcode: barcode , size: 300 , info: await ClosetScreens.desk.phoneInfo( this.id , barcode ) };
@@ -196,6 +197,7 @@ const ClosetClients = ClosetScreens.add( {
     this.form = new FamilyForm( Dom.get( "client-form" ) , { family: family , badge: Dom.get( "client-verified" ) , values: ClosetScreens.values } );
     Dom.text( Dom.get( "client-heading" ) , ClosetScreens.text( "edit_heading" , { name: family.name_string } ) );
     Dom.show( Dom.get( "client-delete" ) , ClosetScreens.admin );
+    Dom.show( Dom.get( "client-new-code" ) , ClosetScreens.desk.linking() );
     // A record of a newer release is shown, not changed.
     Dom.show( Dom.get( "client-save" ) , ClosetScreens.desk.index.family( id ).readable !== false );
     Dom.show( Dom.get( "client-editor" ) , true );
@@ -236,6 +238,16 @@ const ClosetClients = ClosetScreens.add( {
     if ( this.form !== form ) return;
     if ( this.back ) return this.leave();
     this.edit( id );
+  },
+
+  // For a lost ticket.
+  async newCode() {
+    const { desk } = ClosetScreens;
+    const { id } = this;
+    if ( !await Dom.confirm( ClosetScreens.text( "new_code_confirm" , { name: this.form.family.name_string } ) ) ) return;
+    if ( ClosetScreens.desk !== desk || !await ClosetScreens.save( "" , () => desk.newLink( id ) ) ) return;
+    ClosetPass.hide( Dom.get( "client-pass-button" ) , Dom.get( "client-pass" ) );
+    Dom.toast( ClosetScreens.text( "new_code_made" ) , "ok" );
   },
 
   async remove() {

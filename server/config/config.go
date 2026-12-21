@@ -209,6 +209,15 @@ type DockerSection struct {
 	Network     string `yaml:"network"`
 }
 
+// websiteSocket is where server/website listens: in the container the volume
+// that docker/run.sh and docker/run_site.sh share, else the app directory.
+func websiteSocket( file *File , paths Paths ) ( path string ) {
+	if file.Website.Enabled == false { return }
+	path = filepath.Join( paths.AppDir , "website.sock" )
+	if pinned.WebsiteSocket != "" { path = pinned.WebsiteSocket }
+	return
+}
+
 // WebsiteSection is the public website (site/), which docker/run_site.sh runs in
 // a container of its own.
 type WebsiteSection struct {
@@ -299,6 +308,9 @@ type Config struct {
 	// while the server is stopped.
 	ControlSocketPath    string
 	ControlSocketEnabled bool
+	// WebsiteSocketPath is the unix socket the public website (site/) asks for
+	// families' links on (server/website), or empty with website.enabled off.
+	WebsiteSocketPath string
 
 	// StorageDir is for application files -- exports, generated artifacts.
 	// It exists so that features added later have an obvious, backed-up place
@@ -479,6 +491,7 @@ type layout struct {
 	ConfigFile    string
 	AppDir        string
 	ControlSocket string
+	WebsiteSocket string
 	Host          string
 }
 
@@ -1132,6 +1145,7 @@ func build( file *File , path string , paths Paths , secret_key string ) ( cfg *
 
 		ControlSocketPath:    paths.ControlSocketPath,
 		ControlSocketEnabled: file.Server.ControlSocket,
+		WebsiteSocketPath:    websiteSocket( file , paths ),
 		StorageDir:           filepath.Join( paths.AppDir , StorageDirName ),
 
 		StaticDir:    paths.StaticDir,

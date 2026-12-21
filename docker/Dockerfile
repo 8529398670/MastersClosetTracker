@@ -94,7 +94,10 @@ COPY --from=builder /out/server ./
 # /app/config is only a mount point for config.yaml and secret.key; it stays
 # root's. That is why the container rewrites config.yaml in place rather than
 # by renaming a new file over it (see writeConfigFile).
-RUN mkdir -p /app/data /app/config && chown app:app /app/data
+# /app/website is a volume that the public website's container shares, for the
+# one socket it asks this app on (server/website). A new volume takes this
+# directory's owner and mode.
+RUN mkdir -p /app/data /app/config /app/website && chown app:app /app/data /app/website && chmod 700 /app/website
 
 # Note: this ownership survives into a *named* volume, but a bind mount
 # shadows it with the host's ownership. docker/run.sh uses a bind mount, so the

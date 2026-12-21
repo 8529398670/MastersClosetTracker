@@ -104,6 +104,24 @@ const Closet = {
     document.addEventListener( "visibilitychange" , () => this.lockIfIdle() );
     window.setInterval( () => this.paintStatus() , 30 * 1000 );
     window.setInterval( () => this.sendSheet() , 5 * 60 * 1000 );
+    // A family changed their info on the website (server/website).
+    Changes.watch( "closet_links" , { refresh: () => this.shareLinks() } );
+    window.setInterval( () => this.shareLinks() , 5 * 60 * 1000 );
+  },
+
+  // Fetches what families changed on the website, and gives it what the records
+  // say now: a moment after the last change.
+  shareLinksSoon() {
+    window.clearTimeout( this.linkTimer );
+    this.linkTimer = window.setTimeout( () => this.shareLinks() , 2000 );
+  },
+
+  // Offline, or failed: the next change or the timer tries again.
+  async shareLinks() {
+    const desk = this.desk;
+    if ( !this.store || !this.ready || !desk ) return;
+    await desk.shareLinks( this.me.role !== "viewer" ).catch( () => {} );
+    if ( this.desk === desk && this.ready ) ClosetScreens.refresh();
   },
 
   // Sends the days that changed to the Google Sheet, if there is one: a
@@ -636,6 +654,7 @@ const Closet = {
       ClosetScreens.open();
       this.sendSheetSoon( 5 * 1000 );
     }
+    this.shareLinksSoon();
     Dom.show( Dom.get( "sync-broken" ) , this.desk.broken > 0 );
     Dom.text( Dom.get( "sync-broken" ) , I18n.get( "closet.broken" ).replace( "{count}" , this.desk.broken ) );
     await this.refreshSync();

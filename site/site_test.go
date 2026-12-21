@@ -1,6 +1,8 @@
 package main
 
 import (
+	io "io"
+	net "net"
 	http "net/http"
 	httptest "net/http/httptest"
 	os "os"
@@ -106,4 +108,49 @@ func TestKeep( t *testing.T ) {
 		if got := ask( made , "POST" , "/keep" , each.body , each.headers ); got.Code != each.code || len( got.Header().Values( "Set-Cookie" ) ) > 0 { t.Errorf( "%s: %d" , name , got.Code ) }
 	}
 	if got := ask( made , "GET" , "/keep" , "" , nil ); got.Code != http.StatusMethodNotAllowed { t.Error( got.Code ) }
+}
+
+// A link's two calls go to the closet app's socket and nowhere else.
+func TestLinks( t *testing.T ) {
+	folder , err := os.MkdirTemp( "" , "mct" )
+	if err != nil { t.Fatal( err ) }
+	defer os.RemoveAll( folder )
+	socket := folder + "/s"
+	listener , err := net.Listen( "unix" , socket )
+	if err != nil { t.Fatal( err ) }
+	seen := []string{}
+	closet := &http.Server{ Handler: http.HandlerFunc( func( w http.ResponseWriter , r *http.Request ) {
+		body , _ := io.ReadAll( r.Body )
+		seen = append( seen , r.Method + " " + r.URL.Path + " " + string( body ) )
+		if r.Method == "POST" { w.WriteHeader( 404 ) }
+		w.Write( []byte( `{"card":"Q2FyZA"}` ) )
+	} ) }
+	go closet.Serve( listener )
+
+	made , err := newSite( Settings{ Key: testKey , Closet: socket } , ".." )
+	if err != nil { t.Fatal( err ) }
+	good := map[string]string{ "Origin": "https://example.org" , "Content-Type": "application/json" }
+	id := strings.Repeat( "a1" , 16 )
+	got := ask( made , "GET" , "/link/" + id , "" , nil )
+	if got.Code != 200 || got.Body.String() != `{"card":"Q2FyZA"}` || got.Header().Get( "Cache-Control" ) != "no-store" { t.Errorf( "a card: %d %s" , got.Code , got.Body ) }
+	if got = ask( made , "POST" , "/link/" + id , `{"edit":"a"}` , good ); got.Code != 404 { t.Errorf( "the closet app's own answer: %d" , got.Code ) }
+	for name , each := range map[string]struct{ method string; path string; headers map[string]string; code int }{
+		"another website": { "POST" , "/link/" + id , map[string]string{ "Origin": "https://example.com" , "Content-Type": "application/json" } , 403 },
+		"no origin":       { "POST" , "/link/" + id , nil , 403 },
+		"another method":  { "DELETE" , "/link/" + id , good , 405 },
+		"another path":    { "GET" , "/link/../api/closet/links" , nil , 400 },
+		"not an id":       { "GET" , "/link/x" , nil , 400 },
+	} {
+		if got := ask( made , each.method , each.path , "" , each.headers ); got.Code != each.code { t.Errorf( "%s: %d" , name , got.Code ) }
+	}
+	if want := "GET /links/" + id + " |POST /links/" + id + ` {"edit":"a"}`; strings.Join( seen , "|" ) != want { t.Errorf( "the closet app was asked %q" , seen ) }
+
+	// Many calls from one visitor, whatever address of theirs, and not another's.
+	from := func( address string ) ( code int ) { return ask( made , "GET" , "/link/" + id , "" , map[string]string{ "CF-Connecting-IP": address } ).Code }
+	for range linkCalls { from( "2001:db8::1" ) }
+	if from( "2001:db8::2" ) != 429 || from( "2001:db8:0:1::1" ) != 200 { t.Error( "the limit for one visitor" ) }
+
+	closet.Close()
+	if got = ask( made , "GET" , "/link/" + id , "" , nil ); got.Code != 502 { t.Errorf( "a closed closet: %d" , got.Code ) }
+	if got = ask( testSite( t ) , "GET" , "/link/" + id , "" , nil ); got.Code != 503 { t.Errorf( "no socket: %d" , got.Code ) }
 }

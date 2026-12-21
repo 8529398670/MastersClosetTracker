@@ -26,6 +26,14 @@ class ClosetDesk {
     this.sheetSent = null;
     this.sending = null;
     this.reading = Promise.resolve();
+    // The links on families' tickets: secret -> family id, what was worked out
+    // for them before, and the changes families sent through them that nobody
+    // answered yet: family id -> [ what readEdit gives ].
+    this.links = new Map();
+    this.secrets = new Map();
+    this.linkKeys = new Map();
+    this.waiting = new Map();
+    this.sharing = null;
     // Family id -> when it was last checked in here.
     this.checkedIn = new Map();
   }
@@ -45,6 +53,7 @@ class ClosetDesk {
       const sheet = settings.records.find( ( record ) => record.id === ClosetDesk.GOOGLE_SHEET );
       this.googleSheet = sheet && sheet.data && sheet.data.value ? sheet.data.value : null;
       this.broken = this.index.broken + [ families , visits , tallies , settings ].reduce( ( sum , each ) => sum + each.broken , 0 );
+      await this.readLinks();
     } );
     this.reading = read.catch( () => {} );
     return read;
@@ -134,6 +143,9 @@ class ClosetDesk {
   // What was typed or scanned where a barcode goes: of a pass link or a ticket,
   // its barcode.
   barcodeIn( text ) {
+    const link = ClosetPass.secret( text.trim() );
+    const family = link && this.byLink( link.secret );
+    if ( link ) return family ? family.data.barcodes[ 0 ] || family.name : "";
     return this.index.ticketCode( ClosetPass.typed( text ) ).barcode;
   }
 
@@ -221,7 +233,11 @@ class ClosetDesk {
 
   // What a scanned code holds: { sheet , barcode , edit , sign_up }.
   async readCode( text ) {
-    const found = await PhoneCode.open( text , this.websiteKey );
+    return this.cleaned( await PhoneCode.open( text , this.websiteKey ) );
+  }
+
+  // What came from a phone, without what no form there makes.
+  cleaned( found ) {
     const { sheet } = found;
     Object.entries( sheet ).forEach( ( [ path , value ] ) => { if ( typeof value === "string" ) sheet[ path ] = value.replace( /\p{Cc}+/gu , " " ); } );
     if ( !ClosetLanguages.list.some( ( each ) => each.code === sheet.language ) ) delete sheet.language;
@@ -277,6 +293,7 @@ class ClosetDesk {
   // one in the link.
   async phoneInfo( id , barcode ) {
     const family = this.index.family( id );
+    if ( family && this.linking() ) return this.linkInfo( family );
     if ( !family || !this.websiteKey || !barcode ) return "";
     return PhoneCode.sealLink( this.phoneSheet( family ) , barcode , this.websiteKey.public , { edit: ClosetDesk.answered( family ) } );
   }
@@ -297,12 +314,130 @@ class ClosetDesk {
 
   // The same for a family that need not be on file. values: the settings.
   async familyInfo( family , barcode , values = this.index.values ) {
+    if ( values[ "ticket.code_holds" ] === "link" ) return this.linking( values ) ? this.linkInfo( family ) : "";
     const much = values[ "ticket.phone_info" ];
-    if ( much === "off" || values[ "ticket.public_url" ] === "" || !this.websiteKey || !barcode ) return "";
+    if ( values[ "ticket.code_holds" ] === "number" || values[ "ticket.public_url" ] === "" || !this.websiteKey || !barcode ) return "";
     const readable = values[ "ticket.fill_form" ] === "on" ? [ ...PhoneCode.MINIMAL , PhoneCode.TICKET_NAME ] : [];
     // Nobody needs the minimal part twice.
     const sealed = much === "all" ? PhoneCode.paths() : readable.length ? [] : PhoneCode.MINIMAL;
     return PhoneCode.sealTicket( this.phoneSheet( family ) , barcode , this.websiteKey.public , { sealed: sealed , readable: readable , edit: ClosetDesk.answered( family ) } );
+  }
+
+  // ---- links on tickets (phone_code.js) --------------------------------------
+
+  // Whether tickets have a link to the family's info on the website.
+  linking( values = this.index.values ) {
+    return values[ "ticket.code_holds" ] === "link" && values[ "ticket.public_url" ] !== "" && this.websiteKey !== null;
+  }
+
+  // What a family's links were made from: { id , round }, their own first, then
+  // those of the families merged into them.
+  static linksOf( { id , data } ) {
+    return [ { id: id , round: ClosetRules.whole( data.link_round ) } , ...( Array.isArray( data.merged_links ) ? data.merged_links : [] ) ];
+  }
+
+  // Always the same for one family and round, so it is worked out once.
+  secretOf( { id , round } ) {
+    const made = [ this.websiteKey.private , id , round ].join( "\n" );
+    if ( !this.secrets.has( made ) ) this.secrets.set( made , PhoneCode.linkSecret( this.websiteKey.private , id , round ) );
+    return this.secrets.get( made );
+  }
+
+  keysOf( secret ) {
+    if ( !this.linkKeys.has( secret ) ) this.linkKeys.set( secret , PhoneCode.linkKeys( secret ) );
+    return this.linkKeys.get( secret );
+  }
+
+  // For ClosetPass.code.
+  async linkInfo( family ) { return { link: await this.secretOf( ClosetDesk.linksOf( family )[ 0 ] ) }; }
+
+  // The family a ticket's link belongs to, or null. It works offline.
+  byLink( secret ) { return this.links.has( secret ) ? this.index.family( this.links.get( secret ) ) : null; }
+
+  async readLinks() {
+    const families = this.websiteKey ? Array.from( this.index.families.values() ) : [];
+    this.links = new Map( await Promise.all( families.flatMap( ( family ) => ClosetDesk.linksOf( family ).map( async ( each ) => [ await this.secretOf( each ) , family.id ] ) ) ) );
+    await this.readWaiting();
+  }
+
+  // Opens the changes that the last look at the server found. Answers those by
+  // the id of their link; one that does not open is left out.
+  async readWaiting() {
+    const held = await this.store.heldEdits();
+    const opened = new Map() , waiting = new Map();
+    if ( held.length && this.websiteKey ) {
+      const known = new Map( await Promise.all( Array.from( this.links , async ( [ secret , id ] ) => {
+        const keys = await this.keysOf( secret );
+        return [ keys.id , { keys: keys , family: id } ];
+      } ) ) );
+      for ( const { id , edit } of held ) {
+        const at = known.get( id );
+        const found = at && await PhoneCode.readEdit( at.keys , edit , this.websiteKey ).catch( () => null );
+        if ( !found ) continue;
+        opened.set( id , this.cleaned( found ) );
+        waiting.set( at.family , ( waiting.get( at.family ) || [] ).concat( { ...found , link: true } ) );
+      }
+    }
+    this.waiting = waiting;
+    return opened;
+  }
+
+  // The changes a family sent that still are to be answered, as phoneChanges
+  // and answerPhone take them, or null.
+  waitingEdit( id ) {
+    return ( this.waiting.get( id ) || [] ).find( ( each ) => Object.keys( this.phoneChanges( id , each ) ).length ) || null;
+  }
+
+  // Fetches what families sent, and gives the website their info as it is now.
+  // write: false for a viewer, who only looks. Once at a time.
+  shareLinks( write = true ) {
+    if ( !this.sharing ) this.sharing = this.shareNow( write ).finally( () => { this.sharing = null; } );
+    return this.sharing;
+  }
+
+  async shareNow( write ) {
+    if ( !this.websiteKey ) return;
+    // The list first: a family whose link is in it is then surely among the
+    // records fetched after it.
+    const { links: rows } = await this.store.client.api.get( "/api/links" );
+    await this.store.sync.sync();
+    const { state , pending , refused } = await this.store.sync.status();
+    await this.store.holdEdits( rows.filter( ( { edit } ) => edit ).map( ( { id , edit } ) => ( { id: id , edit: edit } ) ) );
+    await this.refresh();
+    // A laptop that is behind would put old info back.
+    if ( !write || state !== "idle" || pending > refused ) return;
+    const opened = await this.readWaiting();
+    const there = new Map( rows.map( ( row ) => [ row.id , row ] ) );
+    const all = this.index.values[ "ticket.link_info" ] === "all";
+    const cards = [];
+    if ( this.linking() ) {
+      for ( const [ secret , id ] of this.links ) {
+        const family = this.index.family( id ) , keys = await this.keysOf( secret ) , row = there.get( keys.id );
+        there.delete( keys.id );
+        if ( !family || family.readable === false ) continue;
+        const { card , mark } = await PhoneCode.sealCard( keys , this.phoneSheet( family ) , {
+          readable: all ? PhoneCode.paths() : [ ...PhoneCode.MINIMAL , PhoneCode.TICKET_NAME ] , barcode: family.data.barcodes[ 0 ] || "" , edit: ClosetDesk.answered( family ),
+        } );
+        const edit = opened.get( keys.id );
+        // Answered, the same as the record by now, or nothing that opens.
+        const done = Boolean( row && row.edit ) && ( !edit || !Object.keys( this.phoneChanges( id , edit ) ).length );
+        if ( !row || row.mark !== mark || done ) cards.push( { id: keys.id , card: card , mark: mark , answers: done ? row.edit_version : 0 } );
+      }
+    }
+    // What is left belongs to nobody. A record that did not open may be its
+    // family.
+    const gone = this.broken ? [] : Array.from( there.keys() );
+    for ( let at = 0; at < Math.max( cards.length , gone.length ); at += 50 ) {
+      await this.store.client.api.post( "/api/links" , { cards: cards.slice( at , at + 50 ) , remove: gone.slice( at , at + 50 ) } , true );
+    }
+  }
+
+  // Ends every link a family has, as for a lost ticket. The next ticket has a
+  // new one.
+  async newLink( id ) {
+    const family = this.found( id );
+    await this.store.edit( "clients" , family.id , ( now ) => ( { ...now , link_round: ClosetRules.whole( now.link_round ) + 1 , merged_links: [] } ) );
+    await this.refresh();
   }
 
   // Keeps the website key that `config website-key` made: private, the half
@@ -400,7 +535,9 @@ class ClosetDesk {
     await this.store.together( ids.map( ( id ) => ( { collection: "clients" , id: id } ) ) , ( records ) => {
       const [ kept , ...rest ] = records.map( ( each ) => ClosetRules.family( each ) );
       const merged_from = [ kept , ...rest ].flatMap( ( each ) => each.merged_from || [] ).concat( ids.slice( 1 ) );
-      return [ { ...ClosetRules.merge( kept , rest , this.about() ) , merged_from: merged_from } , ...rest.map( () => null ) ];
+      // Tickets of all of them go on opening the kept family's info.
+      const merged_links = [ ...ClosetDesk.linksOf( { id: ids[ 0 ] , data: kept } ).slice( 1 ) , ...rest.flatMap( ( each , at ) => ClosetDesk.linksOf( { id: ids[ at + 1 ] , data: each } ) ) ];
+      return [ { ...ClosetRules.merge( kept , rest , this.about() ) , merged_from: merged_from , link_round: ClosetRules.whole( kept.link_round ) , merged_links: merged_links } , ...rest.map( () => null ) ];
     } );
     await this.refresh();
     return this.family( ids[ 0 ] );

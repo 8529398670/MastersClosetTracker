@@ -1,5 +1,6 @@
 // The page with the form: signing up before a first visit (family_form.js), or
-// editing what the closet has (edit_form.js). Saving it only makes a new code.
+// editing what the closet has (edit_form.js). Saving makes a new code, or with
+// a link on their ticket, sends the changes to the closet.
 const Join = {
   // As the closet's setting allows at most. The desk applies its own limit.
   MOST: 50,
@@ -7,7 +8,9 @@ const Join = {
   async start() {
     await Phone.start();
     if ( !Phone.key ) return Phone.notice( "no_form" );
-    const editing = Phone.get( "pass" ) !== "";
+    const link = Phone.get( "link" ) !== "" , found = await Phone.load();
+    if ( link && !Phone.read( "known" ) ) return found === "gone" ? Phone.notice( "link_gone" ) : Phone.notice( "link_offline" );
+    const editing = link || Phone.get( "pass" ) !== "";
     const { sheet = null } = Phone.read( "draft" ) || {};
     this.editing = editing;
     if ( editing ) {
@@ -19,7 +22,7 @@ const Join = {
       if ( sheet ) this.form.fill( PhoneCode.record( sheet ) );
     }
     Dom.text( Dom.get( "form-title" ) , Phone.text( editing ? "edit" : "sign_up" ) );
-    Dom.text( Dom.get( "form-body" ) , Phone.text( editing ? "edit_body" : "sign_up_body" ) );
+    Dom.text( Dom.get( "form-body" ) , link ? Phone.text( "link_edit_body" ) : Phone.text( editing ? "edit_body" : "sign_up_body" ) );
     Dom.show( Dom.get( "form-card" ) , true );
     Dom.onPress( Dom.get( "form-save" ) , () => this.save() );
   },

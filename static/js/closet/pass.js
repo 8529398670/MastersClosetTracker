@@ -13,8 +13,10 @@ const ClosetPass = {
   // the barcode (ClosetIndex.ticketCode takes it off again), unless the website
   // would find that too long. info: the family's details, from
   // PhoneCode.sealTicket, or with send from PhoneCode.sealLink. An address in
-  // capitals makes a smaller QR code with it.
+  // capitals makes a smaller QR code with it. Or info is { link }, a family's
+  // secret (PhoneCode.linkSecret), and the code is that link alone.
   code( site , barcode , number = 0 , info = "" , send = false ) {
+    if ( site && info !== "" && typeof info === "object" ) return site.toUpperCase() + "/#." + info.link + ( number ? "-" + number : "" );
     const numbered = barcode && number ? barcode + "-" + number : barcode;
     const held = site && numbered && numbered.length > 32 ? barcode : numbered;
     const link = this.url( site , held );
@@ -25,6 +27,12 @@ const ClosetPass = {
   barcode( text ) {
     const found = /^https?:\/\/[^\s#]+\/#([A-Za-z0-9-]{1,32})(?:[./][A-Z2-7]+)?$/i.exec( text );
     return found ? found[ 1 ] : "";
+  },
+
+  // A ticket's link: { secret , number }, or null. number is 0 without one.
+  secret( text ) {
+    const [ , secret , number ] = /^https?:\/\/[^\s#]+\/#\.([A-Z2-7]{26})(?:-([1-9]\d{0,5}))?$/i.exec( text ) || [];
+    return secret ? { secret: secret.toUpperCase() , number: Number( number || 0 ) } : null;
   },
 
   // What was typed or scanned where a barcode goes: of a pass link, what it
@@ -48,7 +56,8 @@ const ClosetPass = {
   layout( data ) {
     const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
     const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
-    const parts = info ? [ [ address , "Alphanumeric" ] , [ barcode , "Byte" ] , [ info , "Alphanumeric" ] ] : [ [ data , whole ] ];
+    const [ , front , secret ] = /^([^#a-z]+)#(\.[A-Z2-7]{26}(?:-\d+)?)$/.exec( data ) || [];
+    const parts = secret ? [ [ front , "Alphanumeric" ] , [ "#" , "Byte" ] , [ secret , "Alphanumeric" ] ] : info ? [ [ address , "Alphanumeric" ] , [ barcode , "Byte" ] , [ info , "Alphanumeric" ] ] : [ [ data , whole ] ];
     const drawn = ( version ) => {
       const made = qrcode( version , this.level( data ) );
       parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );

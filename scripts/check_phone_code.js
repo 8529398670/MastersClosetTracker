@@ -10,6 +10,7 @@ const vm = require( "vm" );
 // Only this page's own globals, as in a browser.
 const page = vm.createContext( { crypto: require( "crypto" ).webcrypto , TextEncoder , TextDecoder , Uint8Array , CompressionStream , DecompressionStream , Blob , btoa , atob , structuredClone } );
 const run = ( file , name ) => vm.runInContext( fs.readFileSync( path.join( __dirname , ".." , "static/js/closet" , file ) , "utf8" ) + "\nglobalThis." + name + " = " + name + ";" , page , { filename: file } );
+vm.runInContext( fs.readFileSync( path.join( __dirname , "../static/vendor/qrcode.js" ) , "utf8" ) + "\nglobalThis.qrcode = qrcode;" , page );
 run( "rules.js" , "ClosetRules" );
 run( "phone_code.js" , "PhoneCode" );
 run( "pass.js" , "ClosetPass" );
@@ -119,6 +120,37 @@ const BARCODE = "9123456789";
   const naming = await PhoneCode.readTicket( await PhoneCode.sealTicket( { ...some , ticket_name: "" } , BARCODE , key.public , { sealed: [] , readable: [ ...PhoneCode.MINIMAL , "ticket_name" ] } ) , BARCODE , key.public );
   check( "a name on tickets to choose, not chosen yet" , naming.told.sheet.ticket_name === "" , naming );
   for ( const each of [ sheet , large ] ) console.log( "ticket with both parts " + ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( each , BARCODE , key.public , { readable: PhoneCode.MINIMAL } ) ).length + " letters, only the readable " + ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( each , BARCODE , key.public , { sealed: [] , readable: PhoneCode.MINIMAL } ) ).length );
+
+  // ---- a link on a ticket ----
+  const secret = await PhoneCode.linkSecret( key.private , "family-1" , 0 );
+  check( "every laptop makes the same secret" , PhoneCode.SECRET.test( secret ) && secret === await PhoneCode.linkSecret( key.private , "family-1" , 0 ) );
+  const strangers = await Promise.all( [ [ key , "family-2" , 0 ] , [ key , "family-1" , 1 ] , [ other , "family-1" , 0 ] ].map( ( [ of , id , round ] ) => PhoneCode.linkSecret( of.private , id , round ) ) );
+  check( "another family, a new code and another closet have their own" , new Set( [ secret , ...strangers ] ).size === 4 );
+  const keys = await PhoneCode.linkKeys( secret ) , wrong = await PhoneCode.linkKeys( strangers[ 1 ] );
+  check( "the server's id is not the secret" , /^[0-9a-f]{32}$/.test( keys.id ) && keys.id !== PhoneCode.hex( PhoneCode.fromBase32( secret ) ) );
+  const least = await PhoneCode.sealCard( keys , some , { readable: PhoneCode.MINIMAL , barcode: BARCODE , edit: "00ff10a2b3c4" } );
+  const seen = await PhoneCode.openCard( keys , least.card );
+  check( "a minimal card" , seen.sheet[ "identity.first_name" ] === "Maria" && same( seen.sheet.family_members , sheet.family_members ) && seen.sheet.email_address === "" && seen.barcode === BARCODE && seen.edit === "00ff10a2b3c4" && !seen.all , seen );
+  check( "without phone, email or address" , seen.on_file.includes( "phone_number" ) && !( "phone_number" in seen.sheet ) && !/Dayton|0142|Maple|45424/.test( JSON.stringify( seen ) ) , seen );
+  const most = await PhoneCode.openCard( keys , ( await PhoneCode.sealCard( keys , sheet , { readable: PhoneCode.paths() , barcode: BARCODE } ) ).card );
+  check( "a whole card" , most.all && same( PhoneCode.sheet( PhoneCode.record( most.sheet ) ) , sheet ) && !most.on_file.length , most );
+  const twin = await PhoneCode.sealCard( keys , some , { readable: PhoneCode.MINIMAL , barcode: BARCODE , edit: "00ff10a2b3c4" } );
+  check( "the same card has the same mark" , twin.mark === least.mark && twin.card !== least.card && ( await PhoneCode.sealCard( keys , { ...some , language: "en" } , { readable: PhoneCode.MINIMAL , barcode: BARCODE , edit: "00ff10a2b3c4" } ) ).mark !== least.mark );
+  const closed = await PhoneCode.closeFields( keys , { phone_number: "937-555-0199" } , key.public );
+  const kept_edit = await PhoneCode.sealEdit( keys , { sheet: { language: "en" } , edit: "00ff10a2b3c5" , closed: [ closed ] } );
+  const by_phone = await PhoneCode.openEdit( keys , kept_edit ) , by_desk = await PhoneCode.readEdit( keys , kept_edit , key );
+  check( "an edit, for another phone" , by_phone.sheet.language === "en" && !( "phone_number" in by_phone.sheet ) && by_phone.closed.length === 1 && by_phone.edit === "00ff10a2b3c5" , by_phone );
+  check( "and for the desk" , by_desk.sheet.language === "en" && by_desk.sheet.phone_number === "937-555-0199" , by_desk );
+  check( "a closed part of another closet is left out" , !( "phone_number" in ( await PhoneCode.readEdit( keys , kept_edit , other ) ).sheet ) );
+  for ( const [ name , of ] of [ [ "the wrong link" , wrong ] , [ "another id" , { ...keys , id: wrong.id } ] ] ) check( name + " opens nothing" , ( await refused( () => PhoneCode.openCard( of , least.card ) ) ) === "closet_bad_code" && ( await refused( () => PhoneCode.openEdit( of , kept_edit ) ) ) === "closet_bad_code" );
+  check( "a card is no edit" , ( await refused( () => PhoneCode.openEdit( keys , least.card ) ) ) === "closet_bad_code" );
+  const short = ClosetPass.code( "https://example.org" , BARCODE , 12 , { link: secret } );
+  check( "a ticket's link" , short === "HTTPS://EXAMPLE.ORG/#." + secret + "-12" && same( ClosetPass.secret( short.toLowerCase() ) , { secret: secret , number: 12 } ) && ClosetPass.secret( ClosetPass.code( "https://example.org" , "" , 0 , { link: secret } ) ).number === 0 , short );
+  check( "it is no barcode, and a barcode is no link" , ClosetPass.barcode( short ) === "" && ClosetPass.secret( "https://example.org/#" + BARCODE ) === null );
+  const squares = ( text ) => ClosetPass.layout( text ).getModuleCount();
+  const inside = ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( sheet , BARCODE , key.public , { sealed: [] , readable: PhoneCode.MINIMAL } ) );
+  check( "a link's code is smaller" , squares( short ) < squares( inside ) );
+  console.log( "a link's code is " + squares( short ) + " squares across, with their info inside " + squares( inside ) );
 
   // ---- what must be refused ----
   check( "no key here" , ( await refused( () => PhoneCode.open( code , null ) ) ) === "closet_no_website_key" );

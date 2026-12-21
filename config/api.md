@@ -3511,6 +3511,8 @@ Text, as `text/plain`.
 | POST | [`/api/closet/docs/get`](#post-apiclosetdocsget) | Read closet records by id | browser session only, anyone signed in |
 | POST | [`/api/closet/laptops`](#post-apiclosetlaptops) | Remember a browser that keeps an offline copy | browser session only, anyone signed in |
 | POST | [`/api/closet/laptops/check`](#post-apiclosetlaptopscheck) | Whether a browser must delete its offline copy | anyone |
+| GET | [`/api/closet/links`](#get-apiclosetlinks) | The links on families' tickets | browser session only, anyone signed in |
+| POST | [`/api/closet/links`](#post-apiclosetlinks) | Give the website families' info | browser session only, anyone signed in |
 | GET | [`/api/closet/status`](#get-apiclosetstatus) | Whether the closet is set up | browser session only, anyone signed in |
 
 ### POST /api/admin/closet
@@ -3796,6 +3798,48 @@ Whether a browser must delete its offline copy
 |---|---|---|---|---|
 | `clear` | boolean | yes |  | Delete the offline copy: the account was disabled, expired or deleted. false for anything not known. |
 
+### GET /api/closet/links
+
+The links on families' tickets
+
+Every link the public website knows, with what its family changed there and the desk has not answered. Sealed: only an unlocked closet opens it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 404, 409, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `links` | array of [`FamilyLink`](#familylink) | yes |  |  |
+
+### POST /api/closet/links
+
+Give the website families' info
+
+Keeps cards and forgets links, all or nothing. Safe to send again.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cards` | array of [`FamilyCard`](#familycard) | no |  |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `remove` | array of string | no |  | Links that no longer open anything. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
 ### GET /api/closet/status
 
 Whether the closet is set up
@@ -3945,6 +3989,24 @@ The shapes the routes above refer to by name.
 | `error` | string | yes |  |  |
 | `field` | string | no |  | On a 400 about one field: its name. |
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
+
+### FamilyCard
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `answers` | integer | no | at least 0 | The edit_version the desk answered: that edit is dropped, and a newer one stays. |
+| `card` | string | yes |  | What the family may see, sealed. |
+| `id` | string | yes |  |  |
+| `mark` | string | yes |  |  |
+
+### FamilyLink
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `edit` | string | yes |  | What the family changed, sealed, or empty. |
+| `edit_version` | integer | yes |  | Goes up each time the family saves. |
+| `id` | string | yes |  | Worked out from the link's secret, which the server never gets. |
+| `mark` | string | yes |  | Changes when the card does. |
 
 ### IPNames
 

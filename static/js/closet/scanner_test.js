@@ -5,8 +5,9 @@ const ClosetScannerTest = ClosetScreens.add( {
   view: "scanner-test",
   admins: true,
 
-  // What each column's QR codes hold (ticket.phone_info), least first.
-  HOLDS: [ "off" , "minimal" , "all" ],
+  // What each column's QR codes hold: a choice of ticket.code_holds, or with the
+  // info inside, one of ticket.phone_info. Smallest first.
+  HOLDS: [ "number" , "link" , "minimal" , "all" ],
   // In inches. A ticket's is 1.2 (print_page.js).
   WIDTHS: [ 0.8 , 1 , 1.2 , 1.4 , 1.8 , 2.4 ],
   // As on a family's twelfth ticket.
@@ -46,7 +47,7 @@ const ClosetScannerTest = ClosetScreens.add( {
   // What the codes depend on.
   settings() {
     const { desk , values } = ClosetScreens;
-    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , ...[ "public_url" , "fill_form" , "name_by_family" ].map( ( name ) => values[ "ticket." + name ] ) ] );
+    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , ...[ "public_url" , "code_holds" , "fill_form" , "name_by_family" ].map( ( name ) => values[ "ticket." + name ] ) ] );
   },
 
   clear() {
@@ -63,13 +64,14 @@ const ClosetScannerTest = ClosetScreens.add( {
   families() {
     const ages = [ 38 , 3 , 7 , 12 , 16 , 1 , 9 , 14 , 5 , 17 , 0 , 11 , 68 , 71 ];
     const made = ( people , more ) => {
+      // No family has such an id, so the link opens nothing.
       const data = {
         identity: { first_name: "Maria" , middle_name: "" , last_name: "Sample" , address: { street_number: "123" , street_name: "Maple St" , city: "Dayton" , state: "OH" , zipcode: "45424" } },
         phone_number: "937-555-0142" , email_address: "maria@example.org" , language: "en" , family_size: people,
         family_members: ages.slice( 0 , people - 1 ).map( ( age , at ) => ( { age: age , sex: at % 2 ? "female" : "male" , spouse: at === 0 } ) ),
         ...more,
       };
-      return { data: data , name: ClosetRules.name( data ) };
+      return { id: "scanner-test-" + people , data: data , name: ClosetRules.name( data ) };
     };
     return [
       { label: ClosetScreens.count( "scanner_people" , 1 ) , family: made( 1 ) },
@@ -106,7 +108,7 @@ const ClosetScannerTest = ClosetScreens.add( {
       for ( const [ at , { label , family } ] of this.families().entries() ) {
         const cells = await Promise.all( holds.map( async ( much , column ) => {
           const barcode = this.barcode( at + 1 , column + 1 );
-          const info = await desk.familyInfo( family , barcode , { ...values , "ticket.phone_info": much } );
+          const info = await desk.familyInfo( family , barcode , [ "number" , "link" ].includes( much ) ? { ...values , "ticket.code_holds": much } : { ...values , "ticket.code_holds": "info" , "ticket.phone_info": much } );
           return this.square( much , ClosetPass.code( site , barcode , this.NUMBER , info ) , wide );
         } ) );
         // Locked, or another width was picked, meanwhile.
@@ -140,7 +142,7 @@ const ClosetScannerTest = ClosetScreens.add( {
 
   async square( much , text , wide ) {
     const across = ClosetPass.layout( text ).getModuleCount();
-    const title = ClosetScreens.text( "choice_ticket_phone_info_" + much );
+    const title = ClosetScreens.text( [ "number" , "link" ].includes( much ) ? "choice_ticket_code_holds_" + much : "scanner_info_" + much );
     const picture = Dom.el( "img" , { attrs: { alt: title , src: await ClosetPass.picture( text ) } } );
     await picture.decode();
     return this.code( text , picture , wide , wide , title , ClosetScreens.text( "scanner_size" , { squares: across , letters: text.length } ) );

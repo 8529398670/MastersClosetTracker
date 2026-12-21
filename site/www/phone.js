@@ -1,6 +1,6 @@
 // What this phone keeps of a family. None of it can be read by the website's
 // server: it gets the barcode and the two encrypted codes back for cookies
-// (site/keep.go), and nothing else.
+// (site/keep.go), and what a link holds, sealed with a key it does not get.
 const Phone = {
   KEYS: {
     // Their barcode number.
@@ -11,12 +11,20 @@ const Phone = {
     // phone shows them with the barcode. Never the part it can read itself: this
     // goes to the server for a cookie.
     ticket: "mct-ticket",
+    // The secret of the link on their ticket (PhoneCode.linkSecret). With it
+    // there is no code or ticket: the closet app keeps what the family may see
+    // and what they changed.
+    link: "mct-link",
     // What the code for the desk says, to go on editing it: { sheet , edit , sign_up }.
+    // With a link, what they changed: { sheet , edit , closed , unsent , after }.
+    // closed: parts from their other phones that only the desk can read. after:
+    // the change of theirs before it, while this one is unsent.
     draft: "mct-draft",
     // Their details as far as this phone knows them, from their ticket, "Send to
     // phone" or what was typed here: { sheet , on_file }. The sheet (PhoneCode)
     // has only the fields it knows, empty where the closet has nothing. on_file:
-    // the others that the closet has.
+    // the others that the closet has. With a link, all: whether it shows every
+    // field.
     known: "mct-known",
     // Whether it last showed the QR code or the barcode.
     shown: "mct-pass-mode",
@@ -85,8 +93,18 @@ const Phone = {
     if ( !text ) return null;
     window.history.replaceState( null , "" , "/" );
     try { text = decodeURIComponent( text ); } catch ( error ) { return false; }
+    const [ , secret ] = /^\.([A-Z2-7]{26})(?:-[1-9]\d{0,5})?$/i.exec( text.trim() ) || [];
+    if ( secret ) {
+      if ( secret.toUpperCase() !== this.get( "link" ) ) {
+        this.forget();
+        this.set( "link" , secret.toUpperCase() );
+      }
+      return true;
+    }
     const [ , held , mark , info ] = /^([A-Za-z0-9-]{1,32})(?:([./])([A-Za-z2-7]+))?$/.exec( text.trim() ) || [];
     if ( !held ) return false;
+    // A code that brings its own details takes the link's place.
+    if ( info && this.get( "link" ) ) this.forget();
     if ( mark === "/" ) {
       this.belong( held );
       // Sealed for a website key from before, it still has their barcode.
@@ -112,7 +130,7 @@ const Phone = {
   belong( pass ) {
     const before = this.get( "pass" ) , draft = this.read( "draft" );
     if ( pass === before ) return;
-    [ "code" , "ticket" , "draft" , "known" ].forEach( ( name ) => this.set( name , "" ) );
+    [ "link" , "code" , "ticket" , "draft" , "known" ].forEach( ( name ) => this.set( name , "" ) );
     // A first visit after signing up here: they go on from what they typed.
     if ( !before && draft && draft.sign_up ) this.knows( draft.sheet , [] );
     this.set( "pass" , pass );
@@ -141,6 +159,74 @@ const Phone = {
     if ( Object.keys( left ).length !== Object.keys( draft.sheet ).length ) await this.propose( left , draft.edit );
   },
 
+  // ---- a link's own ---------------------------------------------------------
+
+  // How long to wait for the server.
+  WAIT_MS: 8000,
+
+  // Asks the server: { status , reply }. Throws without an answer of its own,
+  // as from a hotel's sign-in page.
+  async ask( id , body ) {
+    const how = body ? { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( body ) } : {};
+    const response = await fetch( "/link/" + id , { ...how , cache: "no-store" , signal: AbortSignal.timeout( this.WAIT_MS ) } );
+    const reply = await response.json();
+    if ( !response.ok && !( response.status === 404 && reply.error ) ) throw new Error( "unavailable" );
+    return { status: response.status , reply: reply };
+  },
+
+  // Gets what the link holds, and sends what did not get there before. Answers
+  // "gone" when it opens nothing, "offline" without an answer, or "".
+  async load() {
+    const secret = this.get( "link" );
+    if ( !secret ) return "";
+    const keys = await PhoneCode.linkKeys( secret );
+    let card = null , theirs = null;
+    try {
+      const { status , reply } = await this.ask( keys.id );
+      if ( status === 404 ) {
+        [ "known" , "draft" ].forEach( ( name ) => this.set( name , "" ) );
+        return "gone";
+      }
+      card = await PhoneCode.openCard( keys , reply.card );
+      if ( reply.edit ) theirs = await PhoneCode.openEdit( keys , reply.edit ).catch( () => null );
+    } catch ( error ) {
+      return "offline";
+    }
+    this.set( "pass" , card.barcode );
+    this.set( "known" , JSON.stringify( { sheet: card.sheet , on_file: card.on_file , all: card.all } ) );
+    const draft = this.read( "draft" );
+    // Changes from another phone, or none any more once the desk answered.
+    const closed = theirs ? theirs.closed.map( ( part ) => PhoneCode.toBase64( part ) ) : [];
+    const mine = draft && draft.edit !== card.edit && ( draft.unsent || ( theirs && theirs.edit === draft.edit ) );
+    if ( !mine ) this.set( "draft" , theirs ? JSON.stringify( { sheet: theirs.sheet , edit: theirs.edit , closed: closed } ) : "" );
+    else if ( draft.unsent ) {
+      if ( theirs && ![ draft.edit , draft.after ].includes( theirs.edit ) ) this.set( "draft" , JSON.stringify( { ...draft , closed: closed } ) );
+      await this.send();
+    }
+    return "";
+  },
+
+  // Sends the draft. Without an answer it stays unsent, for the next load.
+  async send() {
+    const { sheet , edit , closed = [] } = this.read( "draft" );
+    const { all = false } = this.known();
+    const keys = await PhoneCode.linkKeys( this.get( "link" ) );
+    // Whoever finds the ticket reads this too. What the closet does not show
+    // them, only the desk can open.
+    const open = ( path ) => all || PhoneCode.MINIMAL.includes( path ) || path === PhoneCode.TICKET_NAME;
+    const some = ( wanted ) => Object.fromEntries( Object.entries( sheet ).filter( ( [ path ] ) => open( path ) === wanted ) );
+    const parts = closed.slice( -8 ).map( ( part ) => PhoneCode.fromBase64( part ) );
+    if ( Object.keys( some( false ) ).length ) parts.push( await PhoneCode.closeFields( keys , some( false ) , this.key ) );
+    const nothing = !parts.length && !Object.keys( sheet ).length;
+    try {
+      const { status } = await this.ask( keys.id , { edit: nothing ? "" : await PhoneCode.sealEdit( keys , { sheet: some( true ) , edit: edit , closed: parts } ) } );
+      if ( status === 404 ) return;
+    } catch ( error ) {
+      return;
+    }
+    this.set( "draft" , nothing ? "" : JSON.stringify( { sheet: sheet , edit: edit , closed: closed } ) );
+  },
+
   // ---- what the form makes --------------------------------------------------
 
   // The code goes on working as theirs after they are registered, because the
@@ -156,6 +242,11 @@ const Phone = {
   // sheet: only what changed. edit: names this change, so that the desk asks
   // about it once.
   async propose( sheet , edit = PhoneCode.newId() ) {
+    if ( this.get( "link" ) ) {
+      const { closed = [] , unsent , after , edit: last } = this.read( "draft" ) || {};
+      this.set( "draft" , JSON.stringify( { sheet: sheet , edit: edit , closed: closed , unsent: true , after: unsent ? after : last } ) );
+      return this.send();
+    }
     const some = Object.keys( sheet ).length > 0;
     this.set( "code" , some ? await PhoneCode.seal( { sheet: sheet , barcode: this.get( "pass" ) , edit: edit } , this.key ) : "" );
     this.set( "draft" , some ? JSON.stringify( { sheet: sheet , edit: edit } ) : "" );

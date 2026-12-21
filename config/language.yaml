@@ -228,6 +228,10 @@ closet:
   change_accept: "Accept"
   change_ignore: "Ignore all"
   change_accepted: "The changes were saved."
+  link_nobody: "That ticket's link is no longer in use. Find the family by name."
+  new_code: "New QR code"
+  new_code_confirm: "The QR codes on {name}'s tickets stop opening their info, and changes they sent that nobody approved yet are lost. Their next ticket has the new code. Continue?"
+  new_code_made: "The old QR codes no longer work. Print a ticket again for the new one."
   change_nobody: "This code is for barcode {barcode}, which no family here has."
   change_person: "{age}, {sex}"
   change_person_spouse: "{age}, {sex}, spouse"
@@ -530,6 +534,7 @@ closet:
   section_allowance: "Allowance"
   section_check_in: "Check-In"
   section_ticket: "Ticket"
+  section_code: "QR Code and Phones"
   section_laptop: "This laptop"
   setting_max_family_size: "Max Family Size"
   help_max_family_size: "Largest family a user may have, counting the account holder. 0 means no limit."
@@ -575,21 +580,70 @@ closet:
   on_file: "On file at the closet"
   not_on_phone: "Not on this phone"
   address: "Address"
-  setting_ticket_phone_info: "Family Info in the Ticket's QR Code"
-  help_ticket_phone_info: "It is encrypted for an unlocked closet laptop. Minimal has their name, language, family size, and members with ages. All also has their phone, email and address. Starts once there is a website key, below."
-  choice_ticket_phone_info_all: "All"
-  choice_ticket_phone_info_minimal: "Minimal"
-  choice_ticket_phone_info_off: "Barcode only"
-  setting_ticket_fill_form: "Fill In the Edit Form From a Ticket"
-  help_ticket_fill_form: "A family that scans their ticket finds their name, language, and members with ages already in the form. So would anyone who finds the ticket. Phone, email and address are never readable, only whether the closet has them. This includes the full name, also when the ticket prints only the last name or none. Needs Minimal or All."
-  choice_ticket_fill_form_on: "On"
-  choice_ticket_fill_form_off: "Off"
-  setting_ticket_name_by_family: "Families Can Choose the Name on Their Ticket"
-  help_ticket_name_by_family: "Adds that choice to the form on their phone. Off, only staff can change it for a user, on the Users screen."
-  choice_ticket_name_by_family_on: "On"
-  choice_ticket_name_by_family_off: "Off"
   setting_ticket_public_url: "Public Site Address"
-  help_ticket_public_url: "The public website that phone passes open, like https://example.org. Empty turns phone passes off."
+  help_ticket_public_url: "The public website that tickets and phones open, like https://example.org. Empty: QR codes hold only the barcode number."
+  code_state_link: "With these choices, each QR code is a small link to the family's info. They change it on their phone, and you approve it at their next check-in."
+  code_state_info: "With these choices, each QR code has the family's info inside it, as it was when the ticket was printed."
+  code_state_number: "With these choices, each QR code has only the barcode number. Scanning it with a phone never shows anyone's info."
+  code_state_no_qr: "Tickets have no QR code now. Set Ticket Style above to one with a QR code to use these choices."
+  code_state_no_site: "Not working yet: fill in the Public Site Address. Until then, QR codes have only the barcode number."
+  code_state_no_key: "Not working yet: this closet needs its website key, further down this page. Until then, QR codes have only the barcode number."
+  code_links_end_confirm: "Stop using links? Links on tickets already printed will not open on phones any more, and changes that families saved but you have not approved are deleted. Printed tickets still work at the front desk."
+  choice_default: "Default"
+  setting_ticket_code_holds: "What the QR Code on a Ticket Does"
+  choice_ticket_code_holds_link: "Link to their info"
+  means_ticket_code_holds_link: |
+    Opens their info on the public website. They can change it and save as often as they like.
+    Nothing changes here until someone approves it at their next check-in.
+    Small code, easy to scan. Always shows their newest info.
+    Lost ticket: New QR code, on the Users screen, ends its link.
+  choice_ticket_code_holds_info: "Info inside the code"
+  means_ticket_code_holds_info: |
+    The code has their info in it, as it was when the ticket was printed.
+    To change it, they fill in a form on their phone and show you a new code to scan.
+    Larger code, harder to scan. Their changes reach you only when you scan that new code.
+    Lost ticket: what it shows cannot be taken back.
+  choice_ticket_code_holds_number: "Barcode number only"
+  means_ticket_code_holds_number: |
+    Finds the family at the front desk, and nothing else.
+    A phone keeps it as their pass, but shows no info.
+    Small code, easy to scan. Lost ticket: shows nobody's info.
+  setting_ticket_link_info: "What the Link Shows"
+  help_ticket_link_info: "Whoever has the ticket can open its link, so this is also what someone who finds it could see."
+  choice_ticket_link_info_minimal: "Minimal"
+  means_ticket_link_info_minimal: |
+    See and change: name, language, and family members with ages.
+    Change without seeing: phone, email and address. They say "On file at the closet".
+  choice_ticket_link_info_all: "All"
+  means_ticket_link_info_all: |
+    See and change: everything, with phone, email and address.
+    Easiest for families. A lost ticket shows where they live until you make a new QR code.
+  setting_ticket_phone_info: "What the Code Has Inside"
+  help_ticket_phone_info: "This part is encrypted. Only an unlocked closet laptop can read it."
+  choice_ticket_phone_info_minimal: "Minimal"
+  means_ticket_phone_info_minimal: |
+    Name, language, family size, and members with ages.
+  choice_ticket_phone_info_all: "All"
+  means_ticket_phone_info_all: |
+    Those, and phone, email and address.
+    The largest code.
+  setting_ticket_fill_form: "Fill In the Form on Their Phone"
+  choice_ticket_fill_form_on: "Filled in"
+  means_ticket_fill_form_on: |
+    Their name, language, and members with ages are already in the form when they scan the ticket.
+    Anyone who finds the ticket can read those too, with the full name whatever the ticket prints. Never phone, email or address.
+  choice_ticket_fill_form_off: "Empty"
+  means_ticket_fill_form_off: |
+    The form starts empty, and a lost ticket shows nothing on a phone.
+  setting_ticket_name_by_family: "Who Chooses the Name on a Ticket"
+  choice_ticket_name_by_family_off: "Only staff"
+  means_ticket_name_by_family_off: |
+    You choose it above for everyone, or for one user on the Users screen.
+  choice_ticket_name_by_family_on: "Families too"
+  means_ticket_name_by_family_on: |
+    The form on their phone also asks which name to print. You approve it like any other change.
+  scanner_info_minimal: "Info inside: Minimal"
+  scanner_info_all: "Info inside: All"
   website_key_heading: "Website key"
   website_key_body: "It encrypts what families type on the public website, so that only an unlocked closet can read it. The owner makes it on the server with docker/website-key.sh, which puts its public half in config.yaml and prints its private half once, to paste here."
   website_key_none: "There is no website key in config.yaml yet. The owner makes one on the server with docker/website-key.sh."
@@ -663,6 +717,11 @@ site:
   forget: "Remove from this phone"
   forget_confirm: "Remove your code and your info from this phone? The closet still has your record."
   bad_link: "That link could not be read. Scan the QR code on your ticket again, or ask at the front desk."
+  link_saved: "Your changes are saved. The front desk confirms them at your next visit."
+  link_unsent: "Your changes are on this phone. They are sent the next time you open this page with a signal."
+  link_offline: "Your info could not be loaded. Check your signal and open this page again. Your code still works at the front desk."
+  link_gone: "Your info is not here right now. If your ticket is new, try again in a few minutes. If not, ask for a new one at the front desk. Your code may still work there."
+  link_edit_body: "Update anything that is different, then save. You can come back and change it again."
   no_form: "The form is not available right now. Please ask at the front desk."
   failed: "That did not work. Please ask at the front desk."
 

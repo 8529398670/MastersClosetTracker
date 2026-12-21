@@ -4,7 +4,9 @@
 # Its settings are the website section of config/config.yaml, read through the
 # app's image like every other setting, so run docker/run.sh first. The website
 # gets those values alone. It shares nothing with the app's container: no
-# config.yaml, no secret.key and no data.
+# config.yaml, no secret.key and no data. The one thing they share is a volume
+# with a socket on it, where the website asks for the links on families' tickets
+# (server/website).
 #
 # With website.enabled false this does nothing, so a deploy can always call it.
 set -euo pipefail
@@ -39,8 +41,9 @@ docker run -d \
   --pids-limit 64 \
   --memory 64m \
   --cpus 0.5 \
+  -v "${docker_container}-website:/app/closet:ro" \
   "${website_container}:latest" \
-  -listen 0.0.0.0:8070 -calendar "$website_calendar" -ical "$website_ical" -key "$website_key" >/dev/null
+  -listen 0.0.0.0:8070 -calendar "$website_calendar" -ical "$website_ical" -key "$website_key" -closet /app/closet/website.sock >/dev/null
 
 for _ in $( seq 1 30 ); do
   if docker exec "$website_container" /app/bin/site -listen 127.0.0.1:8070 health >/dev/null 2>&1; then
