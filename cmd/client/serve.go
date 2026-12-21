@@ -137,6 +137,8 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	switch {
 	// Another copy of this program: is one running here, and stop.
 	case r.Method == http.MethodGet && r.URL.Path == "/health":
+		// The closet's page shows whether this runs (print_helper.js).
+		if r.Header.Get( "Origin" ) == helper.closet { header.Set( "Access-Control-Allow-Origin" , helper.closet ) }
 		answer( w , http.StatusOK , map[string]any{ "version": version } )
 	case r.Method == http.MethodPost && r.URL.Path == "/stop":
 		if helper.bySecret( r ) == false {
@@ -146,7 +148,7 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 		answer( w , http.StatusOK , map[string]any{ "stopping": true } )
 		helper.stop()
 	// The closet's own page, and no other (closet/printer.js).
-	case r.Header.Get( "Origin" ) == helper.closet && ( r.URL.Path == "/status" || r.URL.Path == "/print" ):
+	case r.Header.Get( "Origin" ) == helper.closet && ( r.URL.Path == "/status" || r.URL.Path == "/print" || r.URL.Path == "/health" ):
 		header.Set( "Cache-Control" , "no-store" )
 		header.Set( "Access-Control-Allow-Origin" , helper.closet )
 		helper.printerRoutes( w , r )
@@ -158,7 +160,7 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request ) {
 	header := w.Header()
 	switch r.Method + " " + r.URL.Path {
-	case "OPTIONS /status" , "OPTIONS /print":
+	case "OPTIONS /status" , "OPTIONS /print" , "OPTIONS /health":
 		header.Set( "Access-Control-Allow-Methods" , "GET, POST" )
 		header.Set( "Access-Control-Allow-Headers" , "Content-Type" )
 		// Some browsers ask this before a page may reach this computer.

@@ -45,6 +45,8 @@ func install( folder string , addresses []string ) ( err error ) {
 	for range 50 {
 		if running() {
 			log.Printf( "installed %s in %s for %s" , version , folder , closet )
+			// Where the install's command was typed: its last line.
+			fmt.Println( "The print helper is installed and running. You can close this window." )
 			err = openSite( closet )
 			return
 		}
@@ -138,10 +140,14 @@ func openSite( closet string ) ( err error ) {
 	return
 }
 
-// openCloset opens the installed copy's closet.
+// openCloset opens the installed copy's closet, and starts the helper when it
+// is not running.
 func openCloset( folder string ) ( err error ) {
 	found , err := readSettings( folder )
 	if err != nil { return }
+	if running() == false {
+		if failed := startAtLogin( folder ); failed != nil { log.Printf( "start: %v" , failed ) }
+	}
 	err = openSite( found.Closet )
 	return
 }

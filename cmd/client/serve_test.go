@@ -83,3 +83,12 @@ func TestClosetOrigin( t *testing.T ) {
 		if origin , err := closetOrigin( address ); origin != want || ( err == nil ) != ( want != "" ) { t.Errorf( "%q: %q, %v" , address , origin , err ) }
 	}
 }
+
+// Any page may find something answering, but only the closet's reads it.
+func TestTheClosetSeesItRuns( t *testing.T ) {
+	helper , _ , _ := testHelper( t , nil )
+	for origin , want := range map[string]string{ closetForTests: closetForTests , "https://example.com": "" , "": "" } {
+		answer := helper.try( call{ method: "GET" , path: "/health" , origin: origin } )
+		if got := answer.Header().Get( "Access-Control-Allow-Origin" ); answer.Code != 200 || got != want { t.Errorf( "%q: %d, allowed %q" , origin , answer.Code , got ) }
+	}
+}

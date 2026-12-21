@@ -21,10 +21,7 @@ func startAtLogin( folder string ) ( err error ) {
 	if err != nil { return }
 	defer key.Close()
 	if err = key.SetStringValue( runName , `"` + program( folder ) + `" serve` ); err != nil { return }
-	started := exec.Command( program( folder ) , "serve" )
-	started.Dir = folder
-	if err = started.Start(); err != nil { return }
-	err = started.Process.Release()
+	err = background( folder )
 	return
 }
 
@@ -78,11 +75,33 @@ func openBrowser( address string ) ( err error ) {
 	return
 }
 
-// relaunch starts the newer copy.
-func relaunch( folder string ) ( err error ) {
+// background starts the helper on its own, without the terminal or program
+// that started it: closing that leaves it running, and the install's command
+// does not wait for it.
+func background( folder string ) ( err error ) {
 	started := exec.Command( program( folder ) , "serve" )
 	started.Dir = folder
-	if err = started.Start(); err != nil { return }
+	started.SysProcAttr = &syscall.SysProcAttr{ HideWindow: true , CreationFlags: detachedProcess | createNewProcessGroup | createBreakawayFromJob }
+	if err = started.Start(); err != nil {
+		// A job that may not be left: started within it.
+		started = exec.Command( program( folder ) , "serve" )
+		started.Dir = folder
+		started.SysProcAttr = &syscall.SysProcAttr{ HideWindow: true , CreationFlags: detachedProcess | createNewProcessGroup }
+		if err = started.Start(); err != nil { return }
+	}
 	err = started.Process.Release()
+	return
+}
+
+// Process creation flags (winbase.h).
+const (
+	detachedProcess        = 0x00000008
+	createNewProcessGroup  = 0x00000200
+	createBreakawayFromJob = 0x01000000
+)
+
+// relaunch starts the newer copy.
+func relaunch( folder string ) ( err error ) {
+	err = background( folder )
 	return
 }

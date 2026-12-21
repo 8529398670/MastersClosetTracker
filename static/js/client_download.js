@@ -14,10 +14,14 @@ const ClientDownload = {
     select.replaceChildren( ...this.SYSTEMS.map( ( each ) => Dom.el( "option" , { text: I18n.get( "account.client_system_" + each.replace( "-" , "_" ) ) , attrs: { value: each } } ) ) );
     select.value = this.detect();
     this.show();
+    PrintHelper.init();
     if ( this.bound ) return;
     this.bound = true;
     select.addEventListener( "change" , () => this.show() );
-    Dom.onPress( Dom.get( "client-copy" ) , () => Dom.copy( Dom.get( "client-command" ) ) );
+    Dom.onPress( Dom.get( "client-copy" ) , async () => {
+      await Dom.copy( Dom.get( "client-command" ) );
+      PrintHelper.expect();
+    } );
   },
 
   show() {
@@ -32,8 +36,7 @@ const ClientDownload = {
   // folder, installs it from there for this closet, and removes that copy.
   command( windows , url , closet ) {
     if ( windows ) {
-      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { $p=Start-Process $f -ArgumentList 'install','" + closet + "' -Wait -PassThru;" +
-        " if ($p.ExitCode) { Get-Content -Tail 5 \"$env:LOCALAPPDATA\\MastersCloset\\client.log\" } }; Remove-Item $f -ErrorAction Ignore";
+      return "$f=\"$env:TEMP\\closet.exe\"; curl.exe -fLo $f \"" + url + "\"; if ($?) { & $f install '" + closet + "' }; Remove-Item $f -ErrorAction Ignore";
     }
     return "f=\"${TMPDIR:-/tmp}/closet\"; curl -fLo \"$f\" \"" + url + "\" && chmod +x \"$f\" && \"$f\" install '" + closet + "'; rm -f \"$f\"";
   },
