@@ -35,3 +35,11 @@ func TestWebsiteKeyCommandWritesThePublicHalfOnce( t *testing.T ) {
 	if err = commandWebsiteKey( []string{ "-file" , path , "-replace" } ); err != nil { t.Fatal( err ) }
 	if file , _ = ReadFile( path ); file.Website.Key == first || ValidWebsiteKey( file.Website.Key ) == false { t.Fatal( "-replace did not write a new key" ) }
 }
+
+func TestWebsiteKeyIsLive( t *testing.T ) {
+	public , _ , err := MakeWebsiteKey()
+	if err != nil { t.Fatal( err ) }
+	started , edited := &File{} , &File{}
+	edited.Website.Key = public
+	if next := liveConfig( &Config{} , started , edited ); next.WebsiteKey != public { t.Fatalf( "after a reload the running key is %q , want %q" , next.WebsiteKey , public ) }
+}

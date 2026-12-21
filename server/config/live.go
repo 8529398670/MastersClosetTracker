@@ -240,6 +240,7 @@ func liveConfig( boot *Config , boot_file *File , file *File ) ( next *Config ) 
 	next.Look = file.App.Look
 	next.ShowAbout = file.App.ShowAbout
 	next.MetricsEnabled = file.Metrics.Enabled
+	next.WebsiteKey = file.Website.Key
 
 	next.SessionTTL = seconds( file.Auth.SessionTTLSeconds )
 	next.SessionMaxAge = seconds( file.Auth.SessionMaxAgeSeconds )

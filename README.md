@@ -1,0 +1,49 @@
+# Masters Closet Tracker
+
+Checks families in at a clothing closet, from laptops with unreliable wifi. It is a web app, installed with Docker: laptops use it from the browser, and searching, registering, checking in and printing tickets keep working offline.
+
+Family records are encrypted in the browser before they are sent. The server stores them and cannot read them.
+
+**To set it up, see [INSTALL.md](INSTALL.md).**
+
+## Parts
+
+| Part | Where | What it does |
+|---|---|---|
+| Closet app | `main.go`, `server/`, `static/` | Sign-in, the screens, and the encrypted records |
+| Public website | `site/` | The calendar, a family's QR code on their own phone, and the form for signing up or changing their info. Optional, in a container of its own |
+| Print helper | `cmd/client/` | Prints tickets on a laptop's label printer. Optional: without it, tickets open in the browser's print window |
+
+## Keys
+
+| Key | Made by | Kept | If it is lost |
+|---|---|---|---|
+| Closet key | "Create the closet", in the browser | By you, in two safe places | The family records cannot be recovered |
+| Server key, `config/secret.key` | `docker/run.sh`, on its first run | On the server, and in your own backup | The database cannot be read |
+| Website key, private half | `docker/website-key.sh` | In the closet, encrypted | Make a new one: [INSTALL.md](INSTALL.md#replacing-the-website-key) |
+
+## Everyday commands
+
+Run these on the server, in the project folder.
+
+| Command | What it does |
+|---|---|
+| `scripts/login.sh --docker` | Prints a new sign-in link for the owner |
+| `docker/logs.sh` | Follows the app's log |
+| `docker/restart.sh` | Restarts the app |
+| `docker/update.sh` | Pulls the latest code and redeploys the app |
+| `docker/run_site.sh` | Rebuilds and restarts the public website |
+| `docker/restore.sh <backup.tar.gz>` | Puts a backup back |
+
+## Development
+
+`scripts/run.sh` builds and runs the app from a checkout, without Docker. `go test ./...` runs the tests, and `node scripts/check_phone_code.js` checks the QR codes between phones and the desk.
+
+This repository is public. Never commit family data, keys, configs or logs.
+
+## More
+
+- [INSTALL.md](INSTALL.md): full setup, start to finish
+- [PLAN.md](PLAN.md): design, decisions and accepted limits
+- [cmd/client/README.md](cmd/client/README.md): the print helper
+- [config/config.example.yaml](config/config.example.yaml): every setting, explained
