@@ -103,7 +103,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   // ---- the printer ----------------------------------------------------------
 
-  // Says whether the laptop client is there, and offers the printers it
+  // Says whether the print helper is there, and offers the printers it
   // knows. The one chosen keeps its place when the computer renames it: the
   // client finds it by its model and serial number (cmd/client/printers.go).
   // Asking also makes the browser ask its own question, whether the page may
@@ -199,7 +199,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const printer = path === "printer.printer_name";
     let input;
     if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
-    // Filled in by findPrinters, from what the laptop client sees.
+    // Filled in by findPrinters, from what the print helper sees.
     else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
     else input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
     input.value = value;

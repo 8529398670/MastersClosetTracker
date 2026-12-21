@@ -16,11 +16,11 @@ import (
 	ticket "github.com/8529398670/MastersClosetTracker/cmd/client/ticket"
 )
 
-// The page has this address in static/js/closet/printer.js and client.js, and
-// the app in its security policy (server/middleware).
+// The page has this address in static/js/closet/printer.js, and the app in
+// its security policy (server/middleware).
 const address = "127.0.0.1:5961"
 
-// self is this program's own pages' origin.
+// self is where another copy of this program reaches it.
 const self = "http://" + address
 
 // sendWait is how long printing may take.
@@ -28,8 +28,6 @@ const sendWait = 45 * time.Second
 
 const (
 	maxBody = 1 << 20
-	// A whole offline queue may go up at once.
-	maxRelayed = 32 << 20
 	// A mistyped number of guests must not empty the roll.
 	maxTickets = 60
 	secretHeader = "X-Client-Secret"
@@ -37,7 +35,8 @@ const (
 
 type helper struct {
 	folder string
-	// closet is the closet's server, as an origin.
+	// closet is the closet's server, as an origin: the only page it prints
+	// for.
 	closet string
 
 	mu       sync.Mutex
@@ -46,14 +45,6 @@ type helper struct {
 	stop     func()
 	// A newer copy is in place: serve ends with errUpdated.
 	updated  bool
-	pairs    pairing
-	releases *releases
-	relay    http.Handler
-	// The closet's cookies: this laptop's sign-in.
-	jar      *session
-
-	// The closet key and opened records, while it is unlocked.
-	held held
 
 	// One ticket at a time.
 	printing sync.Mutex
@@ -74,13 +65,11 @@ type order struct {
 func serve( folder string , show bool ) ( err error ) {
 	found , err := readSettings( folder )
 	if err != nil {
-		err = errors.New( "it is not installed: open the installer first" )
+		err = errors.New( "it is not installed: run the command from the closet's Account screen" )
 		return
 	}
 	ctx , stop := context.WithCancel( context.Background() )
 	defer stop()
-	// Calls to the closet's server; the live updates' stream is long, so
-	// only reaching the server is timed.
 	transport := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
 		DialContext:           ( &net.Dialer{ Timeout: 10 * time.Second , KeepAlive: 30 * time.Second } ).DialContext,
@@ -89,26 +78,18 @@ func serve( folder string , show bool ) ( err error ) {
 		IdleConnTimeout:       90 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
-	nudge := make( chan struct{} , 1 )
 	helper := &helper{ folder: folder , closet: found.Closet , settings: found , stop: stop , printers: printers , send: send }
-	helper.releases = openReleases( folder , found.Closet , &http.Client{ Transport: transport , Timeout: 2 * time.Minute } )
-	jar := openSession( folder )
-	helper.jar = jar
-	if helper.relay , err = newRelay( found.Closet , jar , transport , nudge ); err != nil { return }
-	go helper.releases.keepUp( ctx , nudge )
 	// What an update left behind on Windows.
 	_ = os.Remove( program( folder ) + ".old" )
-	go helper.keepCurrent( ctx , &http.Client{ Transport: transport , Timeout: 5 * time.Minute } , jar )
-	go helper.held.keepUp( ctx )
+	go helper.keepCurrent( ctx , &http.Client{ Transport: transport , Timeout: 5 * time.Minute } )
 
-	// Browsers send every cookie of 127.0.0.1, whatever port set it.
-	server := &http.Server{ Addr: address , Handler: helper , ReadHeaderTimeout: 10 * time.Second , IdleTimeout: 2 * time.Minute , MaxHeaderBytes: 256 << 10 }
+	server := &http.Server{ Addr: address , Handler: helper , ReadHeaderTimeout: 10 * time.Second , IdleTimeout: 2 * time.Minute , MaxHeaderBytes: 64 << 10 }
 	listener , err := net.Listen( "tcp" , address )
 	if err != nil { return }
 	ended := make( chan error , 1 )
 	go func() { ended <- server.Serve( listener ) }()
-	log.Printf( "client %s on %s for %s" , version , address , found.Closet )
-	if show { go helper.show() }
+	log.Printf( "print helper %s on %s for %s" , version , address , found.Closet )
+	if show { go openSite( found.Closet ) }
 	select {
 	case err = <-ended:
 	case <-ctx.Done():
@@ -119,11 +100,6 @@ func serve( folder string , show bool ) ( err error ) {
 		if err == nil && helper.updated { err = errUpdated }
 	}
 	return
-}
-
-// show opens the closet in the browser, letting it in.
-func ( helper *helper ) show() {
-	if err := openBrowser( self + "/pair#" + helper.pairs.make() ); err != nil { log.Printf( "open: %v" , err ) }
 }
 
 func ( helper *helper ) secret() ( secret string ) {
@@ -150,103 +126,31 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 		refuse( w , http.StatusForbidden , "client_refused" , "" )
 		return
 	}
-	origin := r.Header.Get( "Origin" )
-
-	// Another copy of this program.
-	switch r.Method + " " + r.URL.Path {
-	case "POST /stop" , "POST /local/pair-code":
+	switch {
+	// Another copy of this program: is one running here, and stop.
+	case r.Method == http.MethodGet && r.URL.Path == "/health":
+		answer( w , http.StatusOK , map[string]any{ "version": version } )
+	case r.Method == http.MethodPost && r.URL.Path == "/stop":
 		if helper.bySecret( r ) == false {
 			refuse( w , http.StatusForbidden , "client_refused" , "" )
 			return
 		}
-		if r.URL.Path == "/stop" {
-			answer( w , http.StatusOK , map[string]any{ "stopping": true } )
-			helper.stop()
-			return
-		}
-		answer( w , http.StatusOK , map[string]any{ "code": helper.pairs.make() } )
-		return
-	}
-
-	// The server's own page, printing from there (closet/printer.js).
-	if origin != "" && origin == helper.closet && ( r.URL.Path == "/status" || r.URL.Path == "/print" ) {
+		answer( w , http.StatusOK , map[string]any{ "stopping": true } )
+		helper.stop()
+	// The closet's own page, and no other (closet/printer.js).
+	case r.Header.Get( "Origin" ) == helper.closet && ( r.URL.Path == "/status" || r.URL.Path == "/print" ):
 		header.Set( "Cache-Control" , "no-store" )
-		header.Set( "Access-Control-Allow-Origin" , origin )
-		helper.printerRoutes( w , r , true )
-		return
-	}
-
-	if helper.pairRoutes( w , r ) { return }
-
-	// Everything else is for a browser that was let in, on a page of its own.
-	if helper.admitted( r ) == false {
-		if r.Method == http.MethodGet && strings.HasPrefix( r.URL.Path , "/api/" ) == false {
-			page( w , http.StatusForbidden , strangerPage )
-			return
-		}
-		refuse( w , http.StatusForbidden , "client_not_paired" , "" )
-		return
-	}
-	// A browser says where a request comes from. Another site may send a
-	// form or open an address here, but not as this origin.
-	if site := r.Header.Get( "Sec-Fetch-Site" ); site != "" && site != "same-origin" && site != "none" {
-		refuse( w , http.StatusForbidden , "client_refused" , "" )
-		return
-	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && origin != self {
-		refuse( w , http.StatusForbidden , "client_refused" , "" )
-		return
-	}
-
-	// Not signed in until the PIN is typed (pin.go).
-	if helper.pending() != "" {
-		helper.pinRoutes( w , r )
-		return
-	}
-
-	switch {
-	case r.URL.Path == "/status" || r.URL.Path == "/print":
-		header.Set( "Cache-Control" , "no-store" )
-		helper.printerRoutes( w , r , false )
-	case r.URL.Path == "/local/release/ready" && r.Method == http.MethodPost:
-		// The page asks before it moves onto a new release (closet/offline.js).
-		ctx , cancel := context.WithTimeout( r.Context() , 2 * time.Minute )
-		defer cancel()
-		ready , err := helper.releases.refresh( ctx )
-		if err != nil { log.Printf( "release: %v" , err ) }
-		answer( w , http.StatusOK , map[string]any{ "ready": ready } )
-	case r.URL.Path == "/local/held" || strings.HasPrefix( r.URL.Path , "/local/held/" ):
-		header.Set( "Cache-Control" , "no-store" )
-		helper.held.routes( w , r )
-	case helper.releases.serve( w , r ):
-	case strings.HasPrefix( r.URL.Path , "/local/" ):
-		refuse( w , http.StatusNotFound , "client_refused" , "" )
+		header.Set( "Access-Control-Allow-Origin" , helper.closet )
+		helper.printerRoutes( w , r )
 	default:
-		if r.Method == http.MethodGet && strings.HasPrefix( r.URL.Path , "/api/" ) == false && helper.releases.now() == nil {
-			page( w , http.StatusServiceUnavailable , firstPage )
-			return
-		}
-		r.Body = http.MaxBytesReader( w , r.Body , maxRelayed )
-		helper.relay.ServeHTTP( w , r )
+		refuse( w , http.StatusForbidden , "client_refused" , "" )
 	}
 }
 
-// The page before any release is here: the first start needs the network.
-const firstPage = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Masters Closet</title>
-<style>body{font-family:system-ui,sans-serif;margin:3rem auto;max-width:32rem;padding:0 1rem;color:#333}h1{color:#913C67;font-size:1.4rem}</style>
-</head><body><h1>Masters Closet</h1><p>Getting the closet ready on this laptop. It needs the internet this first time. Reload this page in a moment.</p></body></html>
-`
-
-func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request , cross bool ) {
+func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request ) {
 	header := w.Header()
 	switch r.Method + " " + r.URL.Path {
 	case "OPTIONS /status" , "OPTIONS /print":
-		if cross == false {
-			refuse( w , http.StatusNotFound , "client_refused" , "" )
-			return
-		}
 		header.Set( "Access-Control-Allow-Methods" , "GET, POST" )
 		header.Set( "Access-Control-Allow-Headers" , "Content-Type" )
 		// Some browsers ask this before a page may reach this computer.

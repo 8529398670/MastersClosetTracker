@@ -1,8 +1,7 @@
-// The laptop client: a small program on each closet laptop. It serves the
-// closet's pages from this computer (http://127.0.0.1:5961), passes the page's
-// calls on to the closet's server with its own sign-in, keeps the newest
-// release of the pages for when there is no network, and prints tickets.
-// README.md says how it is built and installed.
+// The print helper: a small program on each closet laptop. The closet's pages,
+// opened from the closet's own server in the browser, send it tickets
+// (http://127.0.0.1:5961), and it prints them on the label printer. It keeps
+// itself the closet's build. README.md says how it is built and installed.
 package main
 
 import (
@@ -15,17 +14,15 @@ import (
 	runtime "runtime"
 )
 
-// version is stamped in by scripts/build_client.sh and the Dockerfile.
+// version is stamped in by scripts/build_client.sh.
 var version = "dev"
 
 const usage = `usage: closet <command>
 
-  install [<address>] [--key <closet key>]
-                         install it, for the closet at this address or the
-                         one written into it, and open it, handing the
-                         browser the closet key if given
+  install <address>      install it for the closet at this address, like
+                         https://closet.example.org, and open the closet
   open                   open the closet in the browser (the default when it
-                         is installed and running)
+                         is installed)
   uninstall              remove it
   serve                  run it here
   version                say which build this is
@@ -59,7 +56,7 @@ func main() {
 		switch command {
 		case "serve": err = serve( folder , false )
 		case "serve-and-open": err = serve( folder , true )
-		case "open": err = openCloset( folder , "" )
+		case "open": err = openCloset( folder )
 		case "install": err = install( folder , rest )
 		case "uninstall": err = uninstall( folder )
 		default:

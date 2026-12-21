@@ -9,11 +9,9 @@ import (
 	http "net/http"
 	os "os"
 	filepath "path/filepath"
-	regexp "regexp"
 	runtime "runtime"
 	time "time"
 
-	clientstamp "github.com/8529398670/MastersClosetTracker/server/clientstamp"
 )
 
 // program is the installed copy.
@@ -23,46 +21,31 @@ func program( folder string ) ( path string ) {
 	return
 }
 
-// install copies this program to folder, starts it now and at each login,
-// puts Masters Closet among the computer's programs, and opens it.
-func install( folder string , args []string ) ( err error ) {
-	addresses , key , err := installArgs( args )
-	if err != nil { return }
-	if len( addresses ) > 1 {
-		err = errors.New( "one closet only: give its address, like https://closet.example.org" )
-		return
-	}
-	given := ""
-	if len( addresses ) == 1 { given = addresses[ 0 ] }
-	self_path , err := os.Executable()
-	if err != nil { return }
-	file , err := os.ReadFile( self_path )
-	if err != nil { return }
-	// A copy fetched with the Account screen's command carries its closet and
-	// a token. The installed copy is the program without them.
-	bare , stamp , stamped := clientstamp.Split( file )
-	if given == "" { given = stamp.Closet }
-	if given == "" {
+// install copies this program to folder, for the closet at address, starts
+// it now and at each login, puts Masters Closet among the computer's programs
+// (it opens the closet in the browser), and opens the closet.
+func install( folder string , addresses []string ) ( err error ) {
+	if len( addresses ) != 1 {
 		err = errors.New( "which closet? give its address, like https://closet.example.org" )
 		return
 	}
-	closet , err := closetOrigin( given )
+	closet , err := closetOrigin( addresses[ 0 ] )
+	if err != nil { return }
+	self_path , err := os.Executable()
+	if err != nil { return }
+	content , err := os.ReadFile( self_path )
 	if err != nil { return }
 	if err = stopRunning( folder ); err != nil { return }
 	if same , _ := filepath.EvalSymlinks( self_path ); same != program( folder ) {
-		if err = write( program( folder ) , bare ); err != nil { return }
+		if err = write( program( folder ) , content ); err != nil { return }
 	}
-	made := newSettings( folder , closet )
-	// It signs in once the browser gives the PIN (pin.go). Without a token,
-	// the closet's page asks for a sign-in link as in any browser.
-	if stamped && stamp.Closet == closet { made.Enroll = stamp.Enroll }
-	if err = saveSettings( folder , made ); err != nil { return }
+	if err = saveSettings( folder , newSettings( closet ) ); err != nil { return }
 	if err = startAtLogin( folder ); err != nil { return }
 	if err = makeLauncher( folder ); err != nil { log.Printf( "the icon: %v" , err ) }
 	for range 50 {
 		if running() {
 			log.Printf( "installed %s in %s for %s" , version , folder , closet )
-			err = openCloset( folder , key )
+			err = openSite( closet )
 			return
 		}
 		time.Sleep( 200 * time.Millisecond )
@@ -71,31 +54,7 @@ func install( folder string , args []string ) ( err error ) {
 	return
 }
 
-// closetKey is the closet key's form (static/js/closet/docs_crypto.js,
-// makeToken): it goes into an address as it is.
-var closetKey = regexp.MustCompile( `^e2eedb-ck\.[A-Za-z0-9_-]+$` )
-
-// installArgs splits install's arguments: the closet's address, if given, and
-// the closet key the Account screen's command carries when the closet was
-// unlocked there.
-func installArgs( args []string ) ( addresses []string , key string , err error ) {
-	for at := 0; at < len( args ); at++ {
-		if args[ at ] != "--key" {
-			addresses = append( addresses , args[ at ] )
-			continue
-		}
-		if at + 1 >= len( args ) || closetKey.MatchString( args[ at + 1 ] ) == false {
-			err = errors.New( "--key needs the closet key" )
-			return
-		}
-		at++
-		key = args[ at ]
-	}
-	return
-}
-
-// uninstall removes it and everything it kept: the pages, the sign-in and
-// the closet's records on this laptop.
+// uninstall removes it and its settings.
 func uninstall( folder string ) ( err error ) {
 	err = errors.Join( notAtLogin() , stopRunning( folder ) , removeLauncher() )
 	if err != nil { return }
@@ -131,7 +90,7 @@ func write( to string , content []byte ) ( err error ) {
 
 // running says whether anything answers at the client's address.
 func running() ( answers bool ) {
-	response , err := ( &http.Client{ Timeout: 2 * time.Second } ).Get( self + "/pair.js" )
+	response , err := ( &http.Client{ Timeout: 2 * time.Second } ).Get( self + "/health" )
 	if err != nil { return }
 	response.Body.Close()
 	answers = true
@@ -171,16 +130,18 @@ func stopRunning( folder string ) ( err error ) {
 	return
 }
 
-// openCloset opens the closet in the browser, connected to the running copy.
-// A closet key goes after the code, in the part of the address a browser
-// never sends: the pages pass it on to the closet's own (closet/link.js), and
-// nothing here keeps it.
-func openCloset( folder string , key string ) ( err error ) {
-	reply , err := ask( folder , "/local/pair-code" , 5 * time.Second )
+// openSite opens the closet in the browser. The closet's pages print through
+// this program.
+func openSite( closet string ) ( err error ) {
+	err = openBrowser( closet )
+	if err != nil { log.Printf( "open: %v" , err ) }
+	return
+}
+
+// openCloset opens the installed copy's closet.
+func openCloset( folder string ) ( err error ) {
+	found , err := readSettings( folder )
 	if err != nil { return }
-	code , _ := reply[ "code" ].( string )
-	address := self + "/pair#" + code
-	if key != "" { address += "&k=" + key }
-	err = openBrowser( address )
+	err = openSite( found.Closet )
 	return
 }

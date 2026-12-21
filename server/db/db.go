@@ -42,9 +42,6 @@ const (
 	BucketIPNames     = "ip_names"
 	// BucketViewLinks holds read-only links to one account. See models/view_link.go.
 	BucketViewLinks   = "view_links"
-	// BucketClientEnrollments holds the one-time tokens that sign a downloaded
-	// laptop client in. See models/client_enrollment.go.
-	BucketClientEnrollments = "client_enrollments"
 	// The closet's records, sealed in browsers: see models/closet_records.go.
 	// BucketCloset holds its one state record (which keys, the feed),
 	// BucketClosetDocs the records, BucketClosetTombs the deleted ones,
@@ -66,7 +63,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketClientEnrollments , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketRemoteBackup , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketRemoteBackup , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

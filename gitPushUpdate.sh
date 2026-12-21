@@ -17,7 +17,7 @@ else
 	git commit -m "${1:-$Next}"
 	git tag "v1.0.$Next"
 fi
-# The laptop client's programs are built here, where it takes seconds, and
+# The print helper's programs are built here, where it takes seconds, and
 # copied to the live computer's clients folder before the push deploys there
 # (docker/run.sh mounts it). Failing that, the push still goes, and the closet
 # keeps handing out the programs it has.
@@ -25,8 +25,8 @@ LiveHost="7291MastersCloset"
 LiveClients="/home/morphs/DOCKER/MastersClosetTracker/clients/"
 if scripts/build_client.sh "$( git log -1 --pretty=%s )" \
 	&& rsync -rtp --delay-updates .run/clients/ "${LiveHost}:${LiveClients}"; then
-	echo "laptop client copied to ${LiveHost}"
+	echo "print helper copied to ${LiveHost}"
 else
-	echo "WARNING: the laptop client was not copied to ${LiveHost}" >&2
+	echo "WARNING: the print helper was not copied to ${LiveHost}" >&2
 fi
 git push --atomic --tags origin master

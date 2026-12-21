@@ -259,7 +259,7 @@ fi
 
 make_network
 
-# The laptop client's programs, which gitPushUpdate.sh builds elsewhere and
+# The print helper's programs, which gitPushUpdate.sh builds elsewhere and
 # copies into ./clients (server/routes/client.go reads /app/clients). Without
 # the folder the closet says it has no program to hand out.
 CLIENTS_MOUNT=()

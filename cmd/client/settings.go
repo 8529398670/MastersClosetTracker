@@ -2,8 +2,6 @@ package main
 
 import (
 	rand "crypto/rand"
-	sha256 "crypto/sha256"
-	hex "encoding/hex"
 	json "encoding/json"
 	fmt "fmt"
 	url "net/url"
@@ -17,18 +15,9 @@ import (
 type settings struct {
 	// Closet is the closet's server, as an origin.
 	Closet string `json:"closet"`
-	// Secret lets a newer copy stop this one, and the open command ask it to
-	// let a browser in. No web page knows it.
+	// Secret lets a newer copy stop this one. No web page knows it.
 	Secret string `json:"secret"`
-	// Browsers are the hashes of the cookies of the browsers let in.
-	Browsers []string `json:"browsers,omitempty"`
-	// Enroll is the token its copy carried, until the PIN signs it in
-	// (pin.go). It signs nothing in alone.
-	Enroll string `json:"enroll,omitempty"`
 }
-
-// maxBrowsers is how many let-in browsers are remembered: the oldest goes.
-const maxBrowsers = 20
 
 func settingsPath( folder string ) ( path string ) {
 	path = filepath.Join( folder , "settings.json" )
@@ -51,29 +40,9 @@ func saveSettings( folder string , kept settings ) ( err error ) {
 	return
 }
 
-// newSettings is a fresh settings.json for closet, keeping the browsers
-// already let in when it is the same closet.
-func newSettings( folder string , closet string ) ( made settings ) {
+// newSettings is a fresh settings.json for closet.
+func newSettings( closet string ) ( made settings ) {
 	made = settings{ Closet: closet , Secret: rand.Text() }
-	if old , err := readSettings( folder ); err == nil && old.Closet == closet { made.Browsers = old.Browsers }
-	return
-}
-
-// hashOf is how a browser's cookie is kept: whoever reads settings.json
-// cannot be that browser.
-func hashOf( text string ) ( hash string ) {
-	sum := sha256.Sum256( []byte( text ) )
-	hash = hex.EncodeToString( sum[ : ] )
-	return
-}
-
-func ( kept *settings ) admit( cookie string ) {
-	kept.Browsers = append( kept.Browsers , hashOf( cookie ) )
-	if len( kept.Browsers ) > maxBrowsers { kept.Browsers = kept.Browsers[ len( kept.Browsers ) - maxBrowsers : ] }
-}
-
-func ( kept *settings ) admitted( cookie string ) ( ok bool ) {
-	ok = cookie != "" && slices.Contains( kept.Browsers , hashOf( cookie ) )
 	return
 }
 

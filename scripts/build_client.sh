@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the laptop client (cmd/client) for each kind of laptop, into
+# Builds the print helper (cmd/client) for each kind of laptop, into
 # .run/clients/, the way docker/Dockerfile builds them into the image. A
 # portable server finds them in clients/ beside itself; for one run from
 # here, copy or link that folder there.

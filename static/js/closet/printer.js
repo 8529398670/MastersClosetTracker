@@ -1,11 +1,10 @@
-// Printing tickets: through the laptop client (cmd/client), or,
+// Printing tickets: through the laptop's print helper (cmd/client), or,
 // without it, in the browser's own print window (print_page.js). Either way
 // the ticket is worded here, from the visit's record.
 const ClosetPrinter = {
-  // Also in the server's security policy and in cmd/client/serve.go.
-  // The laptop client (cmd/client): this page's own server when it came from
-  // there, which knows this browser by its cookie.
-  HELPER: ClosetClient.on ? "" : ClosetClient.ORIGIN,
+  // The print helper (cmd/client). Also in the server's security policy and
+  // in cmd/client/serve.go, which answers this closet's origin only.
+  HELPER: "http://127.0.0.1:5961",
   // Longer than the helper gives the printer.
   WAIT_MS: 60 * 1000,
 
@@ -72,7 +71,7 @@ const ClosetPrinter = {
     const ended = new AbortController();
     const timer = window.setTimeout( () => ended.abort() , this.WAIT_MS );
     try {
-      response = await fetch( this.HELPER + path , { signal: ended.signal , credentials: ClosetClient.on ? "same-origin" : "omit" , ...( body ? { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( body ) } : {} ) } );
+      response = await fetch( this.HELPER + path , { signal: ended.signal , credentials: "omit" , ...( body ? { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( body ) } : {} ) } );
       const answer = await response.json();
       if ( response.ok ) return answer;
       throw Object.assign( new Error( answer.error ) , { detail: answer.detail } );
@@ -86,7 +85,7 @@ const ClosetPrinter = {
     }
   },
 
-  // What the laptop client sees, or null without it: { printers, pinned },
+  // What the print helper sees, or null without it: { printers, pinned },
   // each printer { name, model, default, pin }, and pinned the one the pin
   // names now, or null.
   async status( pin ) {

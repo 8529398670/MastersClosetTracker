@@ -32,7 +32,7 @@ func osKey() ( key string ) {
 }
 
 // keepCurrent looks for a newer build soon after it starts, then hourly.
-func ( helper *helper ) keepCurrent( ctx context.Context , client *http.Client , jar *session ) {
+func ( helper *helper ) keepCurrent( ctx context.Context , client *http.Client ) {
 	wait := 2 * time.Minute
 	for {
 		select {
@@ -40,7 +40,7 @@ func ( helper *helper ) keepCurrent( ctx context.Context , client *http.Client ,
 		case <-time.After( wait ):
 		}
 		wait = time.Hour
-		updated , err := helper.update( ctx , client , jar )
+		updated , err := helper.update( ctx , client )
 		if err != nil { log.Printf( "update: %v" , err ) }
 		if updated {
 			helper.updated = true
@@ -52,7 +52,7 @@ func ( helper *helper ) keepCurrent( ctx context.Context , client *http.Client ,
 
 // update puts the closet's build of this program in place of this one, when
 // it has another. Only the installed copy updates itself.
-func ( helper *helper ) update( ctx context.Context , client *http.Client , jar *session ) ( updated bool , err error ) {
+func ( helper *helper ) update( ctx context.Context , client *http.Client ) ( updated bool , err error ) {
 	key := osKey()
 	if version == "dev" || key == "" { return }
 	path := program( helper.folder )
@@ -64,7 +64,7 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client , jar 
 		Version string            `json:"version"`
 		Files   map[string]string `json:"files"`
 	}
-	if err = helper.fetch( ctx , client , nil , "/api/client/version" , func( body io.Reader ) error { return json.NewDecoder( io.LimitReader( body , 64 << 10 ) ).Decode( &listed ) } ); err != nil { return }
+	if err = helper.fetch( ctx , client , "/api/client/version" , func( body io.Reader ) error { return json.NewDecoder( io.LimitReader( body , 64 << 10 ) ).Decode( &listed ) } ); err != nil { return }
 	// The closet's build is told by its hash, not its version: the programs
 	// are built apart from the server (gitPushUpdate.sh) and carry their own.
 	want := listed.Files[ key ]
@@ -74,7 +74,7 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client , jar 
 		if hex.EncodeToString( sum[ : ] ) == want { return }
 	}
 	var content []byte
-	if err = helper.fetch( ctx , client , jar , "/api/client/binary?os=" + key , func( body io.Reader ) ( failed error ) {
+	if err = helper.fetch( ctx , client , "/api/client/binary?os=" + key , func( body io.Reader ) ( failed error ) {
 		content , failed = io.ReadAll( io.LimitReader( body , maxProgram ) )
 		return
 	} ); err != nil { return }
@@ -95,11 +95,10 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client , jar 
 	return
 }
 
-// fetch asks the closet's server, with the laptop's sign-in when jar is given.
-func ( helper *helper ) fetch( ctx context.Context , client *http.Client , jar *session , path string , read func( io.Reader ) error ) ( err error ) {
+// fetch asks the closet's server, which needs no sign-in for these.
+func ( helper *helper ) fetch( ctx context.Context , client *http.Client , path string , read func( io.Reader ) error ) ( err error ) {
 	request , err := http.NewRequestWithContext( ctx , http.MethodGet , helper.closet + path , nil )
 	if err != nil { return }
-	if jar != nil { jar.attach( request ) }
 	response , err := client.Do( request )
 	if err != nil { return }
 	defer response.Body.Close()

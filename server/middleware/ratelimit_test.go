@@ -166,12 +166,12 @@ func statusFrom( t *testing.T , app *fiber.App , target string , header string ,
 	return
 }
 
-func TestClientEnrollmentSpendsTheSignInBudget( t *testing.T ) {
+func TestClientProgramSpendsTheSignInBudget( t *testing.T ) {
 	app := limitedApp( 10 , 2 )
 	for count := 0; count < 2; count++ {
-		if code := status( t , app , http.MethodPost , "/api/client/enroll" ); code != 200 { t.Fatalf( "enroll %d: %d" , count , code ) }
+		if code := status( t , app , http.MethodGet , "/api/client/binary" ); code != 200 { t.Fatalf( "program %d: %d" , count , code ) }
 	}
-	if code := status( t , app , http.MethodPost , "/api/client/enroll" ); code != 429 { t.Fatalf( "past the sign-in budget: %d" , code ) }
+	if code := status( t , app , http.MethodGet , "/api/client/binary" ); code != 429 { t.Fatalf( "past the sign-in budget: %d" , code ) }
 	if code := status( t , app , http.MethodPost , "/api/login" ); code != 429 { t.Fatalf( "shares it with sign-in: %d" , code ) }
 	if code := status( t , app , http.MethodGet , "/api/client/version" ); code != 200 { t.Fatalf( "the version check is general: %d" , code ) }
 }

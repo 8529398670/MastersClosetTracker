@@ -1,4 +1,4 @@
-// The ticket without the laptop client: the browser's own print window, with
+// The ticket without the print helper: the browser's own print window, with
 // pages drawn here. The same layout as cmd/client/ticket/ticket.go: change
 // both together.
 const ClosetPrintPage = {

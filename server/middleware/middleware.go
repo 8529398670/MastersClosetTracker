@@ -42,7 +42,7 @@ func SecurityHeaders( settings *config.Holder ) ( handler fiber.Handler ) {
 	return
 }
 
-// contentSecurityPolicy allows this origin only, the laptop client on the
+// contentSecurityPolicy allows this origin only, the print helper on the
 // laptop itself (cmd/client), and the closet's Google Sheet script, which
 // answers through script.googleusercontent.com (static/google_sheet.txt).
 // 'wasm-unsafe-eval' lets the closet's crypto (static/vendor/sodium.js) run as
@@ -116,7 +116,6 @@ const (
 var signInPaths = map[string]bool{
 	"/api/login":            true,
 	"/api/view":             true,
-	"/api/client/enroll":    true,
 	"/api/login/two-factor": true,
 	"/api/join/info":        true,
 	"/api/join/match":       true,
@@ -152,8 +151,8 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 	switch {
 	case method == fiber.MethodPost && signInPaths[ normalised ]:
 		budget = budgetSignIn
-	// A laptop client's link, which a terminal fetches once.
-	case strings.HasPrefix( normalised , "/api/client/get/" ):
+	// The print helper's program: large, and needs no sign-in.
+	case normalised == "/api/client/binary":
 		budget = budgetSignIn
 	// Replacing the closet key sends every record again.
 	case strings.HasPrefix( normalised , "/api/closet/" ) || strings.HasPrefix( normalised , "/api/admin/closet/" ):

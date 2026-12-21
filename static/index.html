@@ -754,26 +754,16 @@
             </div>
           </section>
 
-          <!-- The laptop client: the closet from this computer, quick to open,
-               and printing (static/js/client_download.js). -->
+          <!-- The print helper for a closet laptop (static/js/client_download.js). -->
           <section id="client-panel" class="card" data-write data-sign-in hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="account.client_heading"></h3>
               <p class="text-body-secondary" data-i18n="account.client_description"></p>
-              <p id="client-here" class="small" data-i18n="account.client_here" hidden></p>
-              <div class="row-actions">
-                <select id="client-os" class="form-select w-auto" data-i18n-attr="aria-label:account.client_for"></select>
-                <button id="client-make" type="button" class="btn btn-primary" data-i18n="account.client_make"></button>
-              </div>
-              <div id="client-ready" class="mt-3" hidden>
-                <p id="client-run" class="mb-2"></p>
-                <pre id="client-command" class="client-command"></pre>
-                <p id="client-key-note" class="small text-body-secondary mb-2"></p>
-                <button id="client-copy" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="ui.copy"></button>
-                <p class="mt-3 mb-1" data-i18n="account.client_pin_step"></p>
-                <p id="client-pin" class="client-pin-code"></p>
-                <p class="small text-body-secondary mb-0" data-i18n="account.client_once"></p>
-              </div>
+              <select id="client-os" class="form-select w-auto" data-i18n-attr="aria-label:account.client_for"></select>
+              <p id="client-run" class="mt-3 mb-2"></p>
+              <pre id="client-command" class="client-command"></pre>
+              <button id="client-copy" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="ui.copy"></button>
+              <p class="small text-body-secondary mt-3 mb-0" data-i18n="account.client_after"></p>
             </div>
           </section>
 
@@ -1803,7 +1793,6 @@
   <script src="/js/closet/import.js"></script>
   <script src="/js/closet/google_sheet.js"></script>
   <script src="/js/closet/desk.js"></script>
-  <script src="/js/closet/client.js"></script>
   <script src="/js/closet/offline.js"></script>
   <script src="/js/closet/languages.js"></script>
   <script src="/js/closet/phone_code.js"></script>

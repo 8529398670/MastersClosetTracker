@@ -75,7 +75,7 @@ type Handlers struct {
 	// Webhooks is how a route says something happened (server/webhooks), set
 	// by main.go. Nil is fine: nothing is sent.
 	Webhooks *webhooks.Dispatcher
-	// ClientsDir is where the laptop client programs are. Empty means a
+	// ClientsDir is where the print helper programs are. Empty means a
 	// clients folder beside the server program (see clientsDir).
 	ClientsDir string
 	// Metrics counts requests for /metrics, set by main.go.

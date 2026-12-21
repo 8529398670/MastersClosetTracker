@@ -54,16 +54,6 @@ const Closet = {
     }
     await this.takeLink();
     ClosetLink.onKey = () => this.takeLink();
-    if ( ClosetClient.on && this.state === "locked" ) await this.openHeld();
-  },
-
-  // The laptop client still holds the key from a page opened before: no PIN.
-  async openHeld() {
-    const token = await ClosetClient.held();
-    const scope = token ? DocsCrypto.parseToken( token ) : null;
-    if ( !scope || !ClosetStore.usable( scope ) ) return;
-    if ( ClosetStore.nameOf( scope ) !== await this.kept.get( this.copyName() ) || this.state !== "locked" ) return;
-    await this.openWith( token );
   },
 
   // Whether the page has heard from the server since it loaded.
@@ -113,7 +103,6 @@ const Closet = {
     window.setInterval( () => this.lockIfIdle() , 15 * 1000 );
     document.addEventListener( "visibilitychange" , () => this.lockIfIdle() );
     window.setInterval( () => this.paintStatus() , 30 * 1000 );
-    if ( ClosetClient.on ) window.setInterval( () => { if ( this.store ) ClosetClient.seen( ClosetLink.share ); } , 30 * 1000 );
     window.setInterval( () => this.sendSheet() , 5 * 60 * 1000 );
   },
 
@@ -300,7 +289,6 @@ const Closet = {
     this.newKey = "";
     this.notice = "";
     ClosetLink.share = token;
-    if ( ClosetClient.on ) await ClosetClient.hold( token , store.sync );
     await store.start();
     this.become( "open" );
     this.registerLaptop();
@@ -310,7 +298,6 @@ const Closet = {
   // Every tab forgets the key and what it opened.
   async lock( everywhere ) {
     if ( everywhere ) this.say( "lock" );
-    if ( everywhere && ClosetClient.on ) ClosetClient.lock();
     const store = this.store;
     if ( !store ) return;
     this.ready = false;
@@ -338,7 +325,6 @@ const Closet = {
     if ( !now && Date.now() - this.lastUsed < 10 * 1000 ) return;
     this.lastUsed = Date.now();
     try { window.localStorage.setItem( this.activeKey , String( this.lastUsed ) ); } catch ( error ) { /* this tab still knows */ }
-    if ( ClosetClient.on ) ClosetClient.used();
   },
 
   lockIfIdle() {
@@ -405,7 +391,6 @@ const Closet = {
 
   // The key, the offline copy and who was here, whatever state it is in.
   async wipe() {
-    if ( ClosetClient.on ) await ClosetClient.lock();
     const kept = new VaultStore();
     const name = await kept.get( "copy" );
     await new ClosetVault( kept ).erase();
