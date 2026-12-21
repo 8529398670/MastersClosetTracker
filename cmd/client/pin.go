@@ -64,7 +64,12 @@ const pinScript = `( () => {
     try {
       const answer = await fetch( "/local/pin" , { method: "POST" , headers: { "Content-Type": "application/json" } , body: JSON.stringify( { pin: pin } ) } );
       const reply = await answer.json().catch( () => ( {} ) );
-      if ( answer.ok ) return location.replace( "/" + ( key ? "#k=" + key : "" ) );
+      // The page is at "/" already, so going to "/#k=..." would only change
+      // the address: load it again instead.
+      if ( answer.ok ) {
+        history.replaceState( null , "" , "/" + ( key ? "#k=" + key : "" ) );
+        return location.reload();
+      }
       say( reply.error || "That did not work." );
       if ( reply.gone ) { input.disabled = true; return; }
       input.value = "";
@@ -107,6 +112,7 @@ func ( helper *helper ) pinRoutes( w http.ResponseWriter , r *http.Request ) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/pin.js":
 		w.Header().Set( "Content-Type" , "text/javascript; charset=utf-8" )
+		w.Header().Set( "Cache-Control" , "no-store" )
 		_ , _ = w.Write( []byte( pinScript ) )
 	case r.Method == http.MethodPost && r.URL.Path == "/local/pin":
 		var asked struct{ PIN string `json:"pin"` }

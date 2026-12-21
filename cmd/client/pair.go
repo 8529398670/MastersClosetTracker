@@ -92,6 +92,7 @@ func ( helper *helper ) pairRoutes( w http.ResponseWriter , r *http.Request ) ( 
 		page( w , http.StatusOK , pairPage )
 	case "GET /pair.js":
 		w.Header().Set( "Content-Type" , "text/javascript; charset=utf-8" )
+		w.Header().Set( "Cache-Control" , "no-store" )
 		_ , _ = w.Write( []byte( pairScript ) )
 	case "POST /pair":
 		var asked struct{ Code string `json:"code"` }
