@@ -173,9 +173,10 @@ async function phones( ann , bob ) {
   check( "all, and only the closet reads it" , ( await phone( bob.desk ) ).told === null && ( await told( bob.desk ) ).phone_number === "937-555-0142" );
   await bob.desk.saveSettings( { "ticket.fill_form": "on" , "ticket.name": "last" } );
   const last = await phone( bob.desk );
-  check( "no more of the name than is printed" , last.told.sheet[ "identity.last_name" ] === "Sample" && !( "identity.first_name" in last.told.sheet ) && last.told.on_file.includes( "identity.first_name" ) , last );
+  check( "the whole name, with only the last printed" , last.told.sheet[ "identity.last_name" ] === "Sample" && last.told.sheet[ "identity.first_name" ] === "Phona" , last );
   await bob.desk.saveSettings( { "ticket.name": "none" } );
-  check( "no name, nothing to read" , ( await phone( bob.desk ) ).told === null );
+  const nameless = await phone( bob.desk );
+  check( "no name printed, and still filled in" , nameless.told && nameless.told.sheet[ "identity.first_name" ] === "Phona" && nameless.told.sheet.family_size === 2 && !( "phone_number" in nameless.told.sheet ) , nameless );
   await bob.desk.saveSettings( { "ticket.name": "full" } );
   await bob.desk.saveSettings( { "ticket.phone_info": "all" } );
   await meet();
@@ -222,10 +223,11 @@ async function phones( ann , bob ) {
   check( "a family can when an admin says so" , ( await bob.desk.readCode( naming ) ).sheet.ticket_name === "last" && ( await phone( bob.desk ) ).told.sheet.ticket_name === "last" );
   await bob.desk.saveSettings( { "ticket.name_by_family": "off" } );
 
-  // Who gets no details on paper.
+  // A family with no name on its tickets, and no details on paper at all.
   const shown = bob.desk.family( made.uuid );
   await bob.desk.update( made.uuid , shown , { ...shown , ticket_name: "none" } );
-  check( "no name, no details" , ( await bob.desk.ticketInfo( made.uuid , barcode ) ) === "" && ( await bob.desk.phoneInfo( made.uuid , barcode ) ) !== "" );
+  const unnamed = await phone( bob.desk );
+  check( "a family without a name on theirs too" , bob.desk.checkInScreen( made.uuid ).ticket.family_name === "" && unnamed.told && unnamed.told.sheet[ "identity.first_name" ] === "Phona" , unnamed );
   await bob.desk.update( made.uuid , bob.desk.family( made.uuid ) , { ...bob.desk.family( made.uuid ) , ticket_name: "" } );
   await bob.desk.saveSettings( { "ticket.phone_info": "off" } );
   check( "switched off" , ( await bob.desk.ticketInfo( made.uuid , barcode ) ) === "" );

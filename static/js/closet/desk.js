@@ -286,10 +286,10 @@ class ClosetDesk {
     return ( data.phone_edits || [] ).slice( -1 )[ 0 ] || "";
   }
 
-  // Their details for a printed ticket: as much as the settings say, and nothing
-  // of a family that is set to have no name on theirs. Only an unlocked closet can open them,
-  // but with ticket.fill_form whoever scans the ticket reads the minimal part.
-  // That never has more of their name than is printed.
+  // Their details for a printed ticket: as much as the settings say. Only an
+  // unlocked closet can open them, but with ticket.fill_form whoever scans the
+  // ticket reads the minimal part. The name on the ticket is about the paper
+  // only: without one, the form is filled in all the same.
   async ticketInfo( id , barcode ) {
     const family = this.index.family( id );
     return family ? this.familyInfo( family , barcode ) : "";
@@ -298,10 +298,8 @@ class ClosetDesk {
   // The same for a family that need not be on file. values: the settings.
   async familyInfo( family , barcode , values = this.index.values ) {
     const much = values[ "ticket.phone_info" ];
-    if ( much === "off" || values[ "ticket.public_url" ] === "" || !this.websiteKey || !barcode || family.data.ticket_name === "none" ) return "";
-    const choice = this.nameChoice( family );
-    const hidden = choice === "last" ? [ "identity.first_name" , "identity.middle_name" ] : [];
-    const readable = values[ "ticket.fill_form" ] === "on" && choice !== "none" ? [ ...PhoneCode.MINIMAL.filter( ( path ) => !hidden.includes( path ) ) , PhoneCode.TICKET_NAME ] : [];
+    if ( much === "off" || values[ "ticket.public_url" ] === "" || !this.websiteKey || !barcode ) return "";
+    const readable = values[ "ticket.fill_form" ] === "on" ? [ ...PhoneCode.MINIMAL , PhoneCode.TICKET_NAME ] : [];
     // Nobody needs the minimal part twice.
     const sealed = much === "all" ? PhoneCode.paths() : readable.length ? [] : PhoneCode.MINIMAL;
     return PhoneCode.sealTicket( this.phoneSheet( family ) , barcode , this.websiteKey.public , { sealed: sealed , readable: readable , edit: ClosetDesk.answered( family ) } );

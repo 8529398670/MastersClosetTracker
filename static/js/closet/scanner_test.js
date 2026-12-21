@@ -46,7 +46,7 @@ const ClosetScannerTest = ClosetScreens.add( {
   // What the codes depend on.
   settings() {
     const { desk , values } = ClosetScreens;
-    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , ...[ "public_url" , "name" , "fill_form" , "name_by_family" ].map( ( name ) => values[ "ticket." + name ] ) ] );
+    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , ...[ "public_url" , "fill_form" , "name_by_family" ].map( ( name ) => values[ "ticket." + name ] ) ] );
   },
 
   clear() {
