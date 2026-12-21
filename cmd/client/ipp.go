@@ -32,6 +32,7 @@ const (
 	ippOperation     = 0x01
 	ippJob           = 0x02
 	ippEnd           = 0x03
+	ippInteger       = 0x21
 	ippBoolean       = 0x22
 	ippName          = 0x42
 	ippKeyword       = 0x44

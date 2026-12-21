@@ -71,6 +71,11 @@ on a USB cable, which does not say, gets the ticket's own size. On Windows,
 the paper is the one set in the printer's preferences: set it to 4x6 for a
 label printer.
 
+Every ticket goes on its own sheet, on one side, even when the printer is set
+to print on both. The printer's own setting is not changed. A laptop without
+the helper prints from the browser, which follows the print window's own
+two-sided setting.
+
 On Windows it draws the ticket at the printer's own dots and hands it to
 Windows (GDI). On macOS and Linux it sends a PDF to CUPS over IPP. It runs no
 other program to print.

@@ -74,9 +74,22 @@ func send( printer string , speed int , width float64 , height float64 , tickets
 	// A ticket that is stuck must not hold up the next one.
 	_ , _ = ippAsk( cups , address , ippRequest( ippCancelMyJobs , about , nil , nil ) )
 	about = append( about , attribute{ ippName , "job-name" , "Closet ticket" } , attribute{ ippMimeType , "document-format" , "application/pdf" } )
-	// Other paper than the ticket's is named, and the page is already its size.
-	job := []attribute{ { ippName , "PrintSpeed" , fmt.Sprint( speed ) } , { ippBoolean , "fit-to-page" , "\x01" } }
-	if on.Name != "" { job[ 1 ] = attribute{ ippKeyword , "media" , on.Name } }
+	job := jobSettings( speed , on )
 	_ , err = ippAsk( cups , address , ippRequest( ippPrintJob , about , job , content ) )
+	return
+}
+
+// jobSettings are how the tickets are to be printed. Each gets its own sheet,
+// whatever the printer is set to: many print on both sides unless told not to.
+func jobSettings( speed int , on paper ) ( job []attribute ) {
+	job = []attribute{
+		{ ippName , "PrintSpeed" , fmt.Sprint( speed ) } ,
+		{ ippKeyword , "sides" , "one-sided" } ,
+		{ ippInteger , "number-up" , "\x00\x00\x00\x01" } ,
+	}
+	// Other paper than the ticket's is named, and the page is already its size.
+	if on.Name != "" {
+		job = append( job , attribute{ ippKeyword , "media" , on.Name } )
+	} else { job = append( job , attribute{ ippBoolean , "fit-to-page" , "\x01" } ) }
 	return
 }

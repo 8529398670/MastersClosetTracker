@@ -2,6 +2,7 @@ package main
 
 import (
 	bytes "bytes"
+	binary "encoding/binary"
 	os "os"
 	filepath "path/filepath"
 	testing "testing"
@@ -24,4 +25,14 @@ func TestSpool( t *testing.T ) {
 	if err != nil || bytes.HasPrefix( content , []byte( "%PDF" ) ) == false { t.Errorf( "%d bytes, %v" , len( content ) , err ) }
 	t.Logf( "paper %.2fx%.2f, %d bytes" , on.Width , on.Height , len( content ) )
 	if _ , err = spool( "No such printer" , path , 4 , 6 , []ticket.Ticket{ each } ); err == nil { t.Error( "printed on a printer there is not" ) }
+}
+
+// A printer set to both sides is told one side, and keeps its other settings.
+func TestOneSide( t *testing.T ) {
+	preferences := make( []byte , preferencesLeast )
+	binary.LittleEndian.PutUint32( preferences[ fieldsAt: ] , 0x2 )
+	binary.LittleEndian.PutUint16( preferences[ duplexAt: ] , 2 )
+	oneSide( preferences )
+	if fields := binary.LittleEndian.Uint32( preferences[ fieldsAt: ] ); fields != 0x1002 { t.Errorf( "fields %x" , fields ) }
+	if sides := binary.LittleEndian.Uint16( preferences[ duplexAt: ] ); sides != 1 { t.Errorf( "sides %d" , sides ) }
 }

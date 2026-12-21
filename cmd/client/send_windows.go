@@ -2,6 +2,7 @@ package main
 
 import (
 	strings "strings"
+	binary "encoding/binary"
 	errors "errors"
 	fmt "fmt"
 	image "image"
@@ -27,6 +28,24 @@ var (
 	startPage     = gdi.NewProc( "StartPage" )
 	endPage       = gdi.NewProc( "EndPage" )
 	stretchDIBits = gdi.NewProc( "StretchDIBits" )
+
+	spooler            = windows.NewLazySystemDLL( "winspool.drv" )
+	openPrinter        = spooler.NewProc( "OpenPrinterW" )
+	closePrinter       = spooler.NewProc( "ClosePrinter" )
+	documentProperties = spooler.NewProc( "DocumentPropertiesW" )
+)
+
+// What DocumentProperties is asked to do, and where a printer's preferences
+// (DEVMODEW, wingdi.h) keep which sides are printed.
+const (
+	preferencesOut   = 2 // DM_OUT_BUFFER
+	preferencesIn    = 8 // DM_IN_BUFFER
+	preferencesOK    = 1 // IDOK
+	preferencesLeast = 220 // the size of DEVMODEW, without the driver's own part
+	fieldsAt         = 72 // dmFields
+	duplexAt         = 94 // dmDuplex
+	duplexField      = 0x1000 // DM_DUPLEX
+	oneSided         = 1 // DMDUP_SIMPLEX
 )
 
 // What GetDeviceCaps is asked for (wingdi.h).
@@ -181,6 +200,43 @@ func paperIn( printer string ) ( ready []paper ) {
 	return
 }
 
+// oneSide sets a printer's preferences, as Windows hands them out, to print on
+// one side. The rest of them stays.
+func oneSide( preferences []byte ) {
+	fields := binary.LittleEndian.Uint32( preferences[ fieldsAt: ] )
+	binary.LittleEndian.PutUint32( preferences[ fieldsAt: ] , fields | duplexField )
+	binary.LittleEndian.PutUint16( preferences[ duplexAt: ] , oneSided )
+}
+
+// separately is a printer's preferences with each ticket on its own sheet,
+// whatever the printer is set to: many print on both sides unless told not to.
+// Only this job has them.
+func separately( device *uint16 ) ( preferences []byte , err error ) {
+	var opened uintptr
+	if done , _ , failed := openPrinter.Call( uintptr( unsafe.Pointer( device ) ) , uintptr( unsafe.Pointer( &opened ) ) , 0 ); done == 0 {
+		err = fmt.Errorf( "the printer cannot be opened: %w" , failed )
+		return
+	}
+	defer closePrinter.Call( opened )
+	size , _ , failed := documentProperties.Call( 0 , opened , uintptr( unsafe.Pointer( device ) ) , 0 , 0 , 0 )
+	if int32( size ) < preferencesLeast {
+		err = fmt.Errorf( "the printer's preferences cannot be read: %w" , failed )
+		return
+	}
+	preferences = make( []byte , int32( size ) )
+	at := uintptr( unsafe.Pointer( &preferences[ 0 ] ) )
+	if done , _ , failed := documentProperties.Call( 0 , opened , uintptr( unsafe.Pointer( device ) ) , at , 0 , preferencesOut ); int32( done ) != preferencesOK {
+		err = fmt.Errorf( "the printer's preferences cannot be read: %w" , failed )
+		return
+	}
+	oneSide( preferences )
+	// The driver brings its own part in line.
+	if done , _ , failed := documentProperties.Call( 0 , opened , uintptr( unsafe.Pointer( device ) ) , at , at , preferencesIn | preferencesOut ); int32( done ) != preferencesOK {
+		err = fmt.Errorf( "the printer did not take one-sided printing: %w" , failed )
+	}
+	return
+}
+
 // send prints tickets on the paper set in the printer's preferences: Windows
 // does not say what is in a printer. The speed is also set there.
 func send( printer string , _ int , width float64 , height float64 , tickets []ticket.Ticket ) ( on paper , err error ) {
@@ -198,7 +254,9 @@ func spool( printer string , output string , width float64 , height float64 , ti
 	if err != nil { return }
 	title , err := windows.UTF16PtrFromString( "Closet ticket" )
 	if err != nil { return }
-	page , _ , failed := createDC.Call( uintptr( unsafe.Pointer( driver ) ) , uintptr( unsafe.Pointer( device ) ) , 0 , 0 )
+	preferences , err := separately( device )
+	if err != nil { return }
+	page , _ , failed := createDC.Call( uintptr( unsafe.Pointer( driver ) ) , uintptr( unsafe.Pointer( device ) ) , 0 , uintptr( unsafe.Pointer( &preferences[ 0 ] ) ) )
 	if page == 0 {
 		err = fmt.Errorf( "the printer cannot be opened: %w" , failed )
 		return
