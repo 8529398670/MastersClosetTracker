@@ -45,8 +45,10 @@ func SecurityHeaders( settings *config.Holder ) ( handler fiber.Handler ) {
 // contentSecurityPolicy allows this origin only, the laptop client on the
 // laptop itself (cmd/client), and the closet's Google Sheet script, which
 // answers through script.googleusercontent.com (static/google_sheet.txt).
+// 'wasm-unsafe-eval' lets the closet's crypto (static/vendor/sodium.js) run as
+// WebAssembly; it allows no JavaScript eval.
 const contentSecurityPolicy = "default-src 'self'; " +
-	"script-src 'self'; " +
+	"script-src 'self' 'wasm-unsafe-eval'; " +
 	"style-src 'self'; " +
 	"img-src 'self' data:; " +
 	"font-src 'self'; " +

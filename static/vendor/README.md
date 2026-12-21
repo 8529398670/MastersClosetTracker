@@ -39,7 +39,7 @@ Commit what lands here. It is part of the app, not a build artifact.
 | `qr-code-styling.min.js` | qr-code-styling 1.9.2 (MIT), for the phone pass QR code |
 | `marked/marked.min.js` | marked 15.0.12 (MIT): Markdown to HTML for the /docs pages |
 | `dompurify/purify.min.js` | DOMPurify 3.2.6: sanitises that HTML before it touches the page |
-| `sodium.js` | libsodium.js 0.8.4 (ISC) without its WebAssembly copy, copied unchanged from E2EEDB `7b762a7` with `../js/closet/docs_*.js` |
+| `sodium.js` | libsodium.js 0.8.4 (ISC), sumo, unchanged from `dist/browsers-sumo/sodium.js` of its 0.8.4 release. It runs as WebAssembly, which the CSP allows with `'wasm-unsafe-eval'` |
 
 The icon stylesheet loads its font from `fonts/` next to it, so keep that
 layout. To upgrade, delete these files and fetch the new version:

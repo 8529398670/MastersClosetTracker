@@ -12,12 +12,11 @@
 // opens. A collection's keys reach its subtree; an access token carries one
 // collection's keys, read-only or with the write half.
 //
-// No WebAssembly is used. static/vendor/sodium.js is libsodium.js with its
-// WebAssembly copy cut out (misc/vendor_sodium.sh), leaving the plain-JS build
-// it ships as a backup; the page's CSP (script-src 'self') would refuse to
-// compile WebAssembly anyway. The loader is told, through the module object it
-// reads from window.libsodium_mod, that WebAssembly is not available, so it
-// goes straight to the plain-JS module without trying.
+// static/vendor/sodium.js is libsodium.js as released, and runs as
+// WebAssembly: the page's CSP allows that ('wasm-unsafe-eval', and still no
+// JavaScript eval). Its plain-JavaScript backup checks a signature about fifty
+// times slower, which made opening a closet of a few thousand records take
+// seconds.
 //
 // sodium.js is about a megabyte, so it is only fetched the first time this
 // screen needs it.
@@ -45,15 +44,6 @@ const DocsCrypto = {
   load() {
     if ( this.loading ) return this.loading;
     this.loading = new Promise( ( resolve , reject ) => {
-      const module = {
-        // Called by the loader instead of compiling WebAssembly. Aborting
-        // here is what sends it to its plain-JS module.
-        instantiateWasm: function () {
-          module.onAbort( "WebAssembly is not used here" );
-          return {};
-        },
-      };
-      window.libsodium_mod = module;
       const script = document.createElement( "script" );
       script.src = this.SODIUM_PATH;
       script.onload = () => {

@@ -26,8 +26,10 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `pass.js` | The phone pass: its link and QR code |
 | `docs_crypto.js`, `docs_client.js`, `docs_api.js`, `docs_sync.js` | E2EEDB's browser client |
 
-The four `docs_*.js` files and `vendor/sodium.js` are copied unchanged from
-E2EEDB at commit `7b762a7`. Fix a problem in them there, then copy them again.
+The four `docs_*.js` files began as E2EEDB's browser client and are this app's
+own now: change them here. Keep the format of what they seal as it is, so the
+remote E2EEDB backup still reads it. `vendor/sodium.js` is libsodium.js 0.8.4
+(sumo) as released, run as WebAssembly.
 
 The public website also loads `pieces.js`, `languages.js`, `pass.js`,
 `print_page.js` and `family_form.js`, so those run without the other files. The
