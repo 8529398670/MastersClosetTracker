@@ -1,7 +1,7 @@
 package routes
 
 import (
-	sha256 "crypto/sha256"
+	sha512 "crypto/sha512"
 	hex "encoding/hex"
 	io "io"
 	http "net/http"
@@ -45,7 +45,7 @@ func TestTheClientVersionAndBinary( t *testing.T ) {
 	status , reply := fixture.browser().do( t , http.MethodGet , "/api/client/version" , nil )
 	if status != fiber.StatusOK || reply[ "version" ] != "test" { t.Fatalf( "%d %v" , status , reply ) }
 	files := reply[ "files" ].( map[string]any )
-	sum := sha256.Sum256( []byte( "program for windows" ) )
+	sum := sha512.Sum512( []byte( "program for windows" ) )
 	if len( files ) != 3 || files[ "windows" ] != hex.EncodeToString( sum[ : ] ) || files[ "macos-intel" ] != nil { t.Fatalf( "%v" , files ) }
 
 	// A changed file is hashed again.
@@ -53,7 +53,7 @@ func TestTheClientVersionAndBinary( t *testing.T ) {
 	os.WriteFile( path , []byte( "a newer program" ) , 0755 )
 	os.Chtimes( path , time.Now().Add( time.Hour ) , time.Now().Add( time.Hour ) )
 	_ , reply = fixture.browser().do( t , http.MethodGet , "/api/client/version" , nil )
-	sum = sha256.Sum256( []byte( "a newer program" ) )
+	sum = sha512.Sum512( []byte( "a newer program" ) )
 	if reply[ "files" ].( map[string]any )[ "windows" ] != hex.EncodeToString( sum[ : ] ) { t.Fatalf( "stale hash: %v" , reply )}
 }
 

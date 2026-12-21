@@ -95,6 +95,9 @@ const Api = {
   addClosetLaptop()           { return this.post( "/api/closet/laptops" ); },
   checkClosetLaptop( laptop ) { return this.request( "/api/closet/laptops/check" , { method: "POST" , body: { laptop: laptop } } ); },
 
+  // The print helper's programs: { version , files: { system: sha512 } }.
+  clientVersion()             { return this.request( "/api/client/version" ); },
+
   // The one POST with no CSRF token: there is no session yet to hold one.
   // The server guards it by requiring this JSON body instead -- see the
   // login route on the server side.

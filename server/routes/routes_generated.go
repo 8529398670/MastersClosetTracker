@@ -579,7 +579,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.downloadClientBinary )
 	apidoc.Mount( app , "GET" , "/api/client/version" , apidoc.Op{
 		Summary: "The print helper's current version",
-		Description: "The server's version and the sha256 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary. Needs no sign-in.",
+		Description: "The server's version and the sha512 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.",
 		Tag: "Sign-in",
 		Access: apidoc.Public,
 	} , handlers.clientVersion )

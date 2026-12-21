@@ -2,7 +2,7 @@ package main
 
 import (
 	context "context"
-	sha256 "crypto/sha256"
+	sha512 "crypto/sha512"
 	hex "encoding/hex"
 	json "encoding/json"
 	http "net/http"
@@ -16,7 +16,7 @@ import (
 func TestUpdateTakesOnlyTheListedBuild( t *testing.T ) {
 	if osKey() == "" { t.Skip( "no build for this kind of computer" ) }
 	newer := []byte( "the newer program" )
-	sum := sha256.Sum256( newer )
+	sum := sha512.Sum512( newer )
 	listed := hex.EncodeToString( sum[ : ] )
 	sent := newer
 	closet := httptest.NewServer( http.HandlerFunc( func( w http.ResponseWriter , r *http.Request ) {
@@ -41,7 +41,7 @@ func TestUpdateTakesOnlyTheListedBuild( t *testing.T ) {
 	version = "1"
 	// The installed copy is the listed one: nothing to take.
 	mine , _ := os.ReadFile( running )
-	same := sha256.Sum256( mine )
+	same := sha512.Sum512( mine )
 	listed = hex.EncodeToString( same[ : ] )
 	if updated , err := made.update( ctx , closet.Client() ); updated || err != nil { t.Errorf( "the same build was taken again: %v" , err ) }
 	listed = hex.EncodeToString( sum[ : ] )

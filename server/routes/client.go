@@ -1,7 +1,7 @@
 package routes
 
 import (
-	sha256 "crypto/sha256"
+	sha512 "crypto/sha512"
 	hex "encoding/hex"
 	errors "errors"
 	io "io"
@@ -23,6 +23,9 @@ import (
 // browser's download checks see, and installs it. It holds nothing secret and
 // signs nothing in, so the program is public, as is the list of its hashes it
 // updates itself by.
+//
+// The page puts the program's sha512 in that command, which installs only a
+// download that has it.
 //
 // The programs are built apart from the server (scripts/build_client.sh) and
 // put in a clients folder beside it.
@@ -77,7 +80,7 @@ func ( handlers *Handlers ) clientProgram( kind *clientOS ) ( program []byte , e
 	return
 }
 
-// clientHash is a program's sha256, kept until its size or time changes.
+// clientHash is a program's sha512, kept until its size or time changes.
 type clientHash struct {
 	size int64
 	mod  time.Time
@@ -89,7 +92,7 @@ var (
 	clientHashesMutex sync.Mutex
 )
 
-// fileHash answers the sha256 of the file at path, in hex, or "" when it is
+// fileHash answers the sha512 of the file at path, in hex, or "" when it is
 // not there.
 func fileHash( path string ) ( hash string ) {
 	info , err := os.Stat( path )
@@ -104,7 +107,7 @@ func fileHash( path string ) ( hash string ) {
 	file , err := os.Open( path )
 	if err != nil { return }
 	defer file.Close()
-	digest := sha256.New()
+	digest := sha512.New()
 	if _ , err = io.Copy( digest , file ); err != nil { return }
 	hash = hex.EncodeToString( digest.Sum( nil ) )
 	clientHashesMutex.Lock()
@@ -134,15 +137,16 @@ func ( handlers *Handlers ) clientSessionRefusal( c fiber.Ctx ) ( refused *refus
 
 type clientVersionReply struct {
 	Version string            `json:"version" jsonschema_description:"The server's build version. A program older than it can update itself."`
-	Files   map[string]string `json:"files" jsonschema_description:"sha256 in hex of each program this server has, by os."`
+	Files   map[string]string `json:"files" jsonschema_description:"sha512 in hex of each program this server has, by os."`
 }
 
-// clientVersion is what the program asks to learn whether it is current.
+// clientVersion is what the program asks to learn whether it is current, and
+// the Account screen for the hash its command checks.
 //
 // @route("GET /api/client/version", summary="The print helper's current version",
 //     tag="Sign-in", access=PUBLIC,
-//     description="The server's version and the sha256 of each program it holds, so a client can tell "
-//         "whether to fetch a new one from /api/client/binary. Needs no sign-in.",
+//     description="The server's version and the sha512 of each program it holds, so a client can tell "
+//         "whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.",
 // )
 func ( handlers *Handlers ) clientVersion( c fiber.Ctx , in *apidoc.None ) ( reply *clientVersionReply , err error ) {
 	reply = &clientVersionReply{ Version: handlers.Version , Files: map[string]string{} }

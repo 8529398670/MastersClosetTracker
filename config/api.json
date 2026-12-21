@@ -8956,7 +8956,7 @@
     },
     "/api/client/version": {
       "get": {
-        "description": "The server's version and the sha256 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary. Needs no sign-in.",
+        "description": "The server's version and the sha512 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.",
         "operationId": "get_api_client_version",
         "responses": {
           "200": {
@@ -8968,7 +8968,7 @@
                       "additionalProperties": {
                         "type": "string"
                       },
-                      "description": "sha256 in hex of each program this server has, by os.",
+                      "description": "sha512 in hex of each program this server has, by os.",
                       "type": "object"
                     },
                     "version": {

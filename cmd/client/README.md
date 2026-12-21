@@ -9,16 +9,21 @@ records.
 
 It keeps itself the closet's build: it checks hourly, downloads the build the
 server lists for this kind of computer (`/api/client/version`,
-`/api/client/binary`, both public), checks its hash, and restarts.
+`/api/client/binary`, both public), checks its SHA-512, and restarts.
 
 A laptop without it still works: tickets open in the browser's print window.
 
 ## Getting it
 
-On Account, Print helper, pick the computer. It shows a one-line command to
+On Account, Print helper, are the numbered steps, from what to have ready to a
+test ticket. Pick the computer, and it shows a one-line command to
 paste into PowerShell (Windows) or Terminal (macOS, Linux) on that laptop. It
-fetches the program with curl, runs `install` with the closet's address, and
-removes the fetched copy. A file fetched with curl is not marked as
+fetches the program with curl, checks its SHA-512 against the one the page got
+from `/api/client/version`, runs `install` with the closet's address, and
+removes the fetched copy. A download that does not match is never run: it was
+cut short or changed on the way, or the closet has a newer build than the page,
+which a reload of Account fixes. The hash and the program come from the same
+server, so this does not guard against the server itself being taken over. A file fetched with curl is not marked as
 downloaded, so neither the browser's download checks nor Windows SmartScreen
 or macOS Gatekeeper stop it. Nothing in the command is secret.
 

@@ -692,7 +692,7 @@ Raw bytes, as `application/octet-stream`.
 
 The print helper's current version
 
-The server's version and the sha256 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary. Needs no sign-in.
+The server's version and the sha512 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.
 
 |  |  |
 |---|---|
@@ -703,7 +703,7 @@ The server's version and the sha256 of each program it holds, so a client can te
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `files` | map of string | yes |  | sha256 in hex of each program this server has, by os. |
+| `files` | map of string | yes |  | sha512 in hex of each program this server has, by os. |
 | `version` | string | yes |  | The server's build version. A program older than it can update itself. |
 
 ### POST /api/login

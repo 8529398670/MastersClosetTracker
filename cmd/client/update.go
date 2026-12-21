@@ -2,7 +2,7 @@ package main
 
 import (
 	context "context"
-	sha256 "crypto/sha256"
+	sha512 "crypto/sha512"
 	hex "encoding/hex"
 	json "encoding/json"
 	errors "errors"
@@ -66,7 +66,7 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client ) ( up
 	want := listed.Files[ key ]
 	if want == "" { return }
 	if have , read_err := os.ReadFile( path ); read_err == nil {
-		sum := sha256.Sum256( have )
+		sum := sha512.Sum512( have )
 		if hex.EncodeToString( sum[ : ] ) == want { return }
 	}
 	var content []byte
@@ -74,7 +74,7 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client ) ( up
 		content , failed = io.ReadAll( io.LimitReader( body , maxProgram ) )
 		return
 	} ); err != nil { return }
-	sum := sha256.Sum256( content )
+	sum := sha512.Sum512( content )
 	if hex.EncodeToString( sum[ : ] ) != want {
 		err = fmt.Errorf( "the build of %s that came is not the one listed" , listed.Version )
 		return
