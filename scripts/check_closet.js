@@ -161,15 +161,30 @@ async function phones( ann , bob ) {
   // Changes, from what the laptop gave the phone.
   const [ barcode ] = made.barcodes;
   const told = async ( desk ) => PhoneCode.openTicket( await desk.ticketInfo( made.uuid , barcode ) , barcode , desk.websiteKey );
-  const less = await told( ann.desk );
-  check( "a ticket has the least by itself" , less[ "identity.first_name" ] === "Phona" && less.family_size === 2 && !( "phone_number" in less ) && !( "identity.address.city" in less ) , less );
+  const phone = async ( desk ) => PhoneCode.readTicket( await desk.ticketInfo( made.uuid , barcode ) , barcode , desk.websiteKey.public );
+  const less = await phone( ann.desk );
+  check( "a ticket fills in the least by itself" , less.told.sheet[ "identity.first_name" ] === "Phona" && less.told.sheet.family_size === 2 && less.told.on_file.sort().join() === "identity.address.city,phone_number" && !( "phone_number" in less.told.sheet ) && !( "ticket_name" in less.told.sheet ) && less.rest === "" , less );
   ann.net.down = false;
+  await bob.desk.saveSettings( { "ticket.fill_form": "off" } );
+  await meet();
+  const locked = await told( ann.desk );
+  check( "or only the closet reads it" , ( await phone( ann.desk ) ).told === null && locked[ "identity.first_name" ] === "Phona" && !( "phone_number" in locked ) , locked );
+  await bob.desk.saveSettings( { "ticket.phone_info": "all" } );
+  check( "all, and only the closet reads it" , ( await phone( bob.desk ) ).told === null && ( await told( bob.desk ) ).phone_number === "937-555-0142" );
+  await bob.desk.saveSettings( { "ticket.fill_form": "on" , "ticket.name": "last" } );
+  const last = await phone( bob.desk );
+  check( "no more of the name than is printed" , last.told.sheet[ "identity.last_name" ] === "Sample" && !( "identity.first_name" in last.told.sheet ) && last.told.on_file.includes( "identity.first_name" ) , last );
+  await bob.desk.saveSettings( { "ticket.name": "none" } );
+  check( "no name, nothing to read" , ( await phone( bob.desk ) ).told === null );
+  await bob.desk.saveSettings( { "ticket.name": "full" } );
   await bob.desk.saveSettings( { "ticket.phone_info": "all" } );
   await meet();
   ann.net.down = true;
   const info = await ann.desk.ticketInfo( made.uuid , barcode );
   const all = await told( ann.desk );
   check( "a ticket can have all their details" , all.phone_number === "937-555-0142" && all.family_members.length === 1 , all );
+  const part = await phone( ann.desk );
+  check( "and the phone still reads only the least" , part.told.sheet.family_size === 2 && !JSON.stringify( part.told ).includes( "0142" ) && !JSON.stringify( part.told ).includes( "Dayton" ) , part );
   check( "which the website cannot open" , ( await refused( PhoneCode.openLink( info , barcode , ann.desk.websiteKey.public ) ) ) === "closet_bad_code" );
   const { sheet: known } = await PhoneCode.openLink( await ann.desk.phoneInfo( made.uuid , barcode ) , barcode , ann.desk.websiteKey.public );
   check( "a phone gets them from the laptop" , known.phone_number === "937-555-0142" && known.email_address === "" && known.family_members.length === 1 , known );
@@ -186,7 +201,7 @@ async function phones( ann , bob ) {
   check( "undone, and asked again" , ann.desk.family( made.uuid ).phone_number === "937-555-0142" && Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length === 4 );
   await ann.desk.answerPhone( made.uuid , edited , [ "identity.address.city" ] );
   check( "all but what was unticked" , ann.desk.family( made.uuid ).identity.address.city === "Xenia" && ann.desk.family( made.uuid ).family_size === 2 && ann.desk.family( made.uuid ).phone_number === "937-555-0142" && !Object.keys( ann.desk.phoneChanges( made.uuid , edited ) ).length );
-  check( "a ticket says it was answered" , PhoneCode.ticketEdit( await ann.desk.ticketInfo( made.uuid , barcode ) ) === edited.edit );
+  check( "a ticket says it was answered" , PhoneCode.splitTicket( await ann.desk.ticketInfo( made.uuid , barcode ) ).edit === edited.edit );
   ann.net.down = false;
   await meet();
   check( "the other laptop does not ask either" , !Object.keys( bob.desk.phoneChanges( made.uuid , edited ) ).length && bob.desk.signedUp( code ).id === made.uuid );
@@ -196,6 +211,16 @@ async function phones( ann , bob ) {
   check( "an odd code" , !( "language" in odd.sheet ) && !( "ticket_name" in odd.sheet ) && odd.sheet[ "identity.first_name" ] === "A B" , odd );
   const large = await bob.desk.answerPhone( made.uuid , odd , [ "family_size" ] );
   check( "the family size has its limit" , large.after.family_size === 4 , large.after.family_size );
+
+  // The name on their tickets: staff's to choose, or theirs too.
+  const naming = await seal( { sheet: { ticket_name: "last" } , barcode: barcode , edit: "000000000004" } );
+  check( "a family cannot choose it" , !( "ticket_name" in ( await bob.desk.readCode( naming ) ).sheet ) );
+  const plain = bob.desk.family( made.uuid );
+  await bob.desk.update( made.uuid , plain , { ...plain , ticket_name: "last" } );
+  check( "staff can" , bob.desk.checkInScreen( made.uuid ).ticket.family_name === "Sample" );
+  await bob.desk.saveSettings( { "ticket.name_by_family": "on" } );
+  check( "a family can when an admin says so" , ( await bob.desk.readCode( naming ) ).sheet.ticket_name === "last" && ( await phone( bob.desk ) ).told.sheet.ticket_name === "last" );
+  await bob.desk.saveSettings( { "ticket.name_by_family": "off" } );
 
   // Who gets no details on paper.
   const shown = bob.desk.family( made.uuid );

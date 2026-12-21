@@ -50,10 +50,10 @@ func TestFiles( t *testing.T ) {
 func TestWords( t *testing.T ) {
 	made := testSite( t )
 	language := string( made.files[ "/api/language" ].content )
-	for _ , name := range []string{ "site/www/index.html" , "site/www/join.html" , "site/www/home.js" , "site/www/join.js" , "static/js/closet/family_form.js" } {
+	for _ , name := range []string{ "site/www/index.html" , "site/www/join.html" , "site/www/home.js" , "site/www/join.js" , "site/www/edit_form.js" , "static/js/closet/family_form.js" } {
 		content , err := os.ReadFile( "../" + name )
 		if err != nil { t.Fatal( err ) }
-		for _ , found := range regexp.MustCompile( `(?:i18n(?:-attr)?="[^"]*site\.|text\( (?:pass|known|editing) \? "|Phone\.(?:text|notice)\( "|ClosetPieces\.text\( "|word\( ")([a-z_]+)"` ).FindAllStringSubmatch( string( content ) , -1 ) {
+		for _ , found := range regexp.MustCompile( `(?:i18n(?:-attr)?="[^"]*site\.|text\( (?:pass|kept|editing) \? "|Phone\.(?:text|notice)\( "|ClosetPieces\.text\( "|word\( ")([a-z_]+)"` ).FindAllStringSubmatch( string( content ) , -1 ) {
 			if strings.HasSuffix( found[ 1 ] , "_" ) == false && strings.Contains( language , `"` + found[ 1 ] + `":"` ) == false &&
 				strings.Contains( "barcode add_barcode remove_barcode remove_barcode_confirm ticket_name_default" , found[ 1 ] ) == false { t.Errorf( "%s: no words for %s" , name , found[ 1 ] ) }
 		}

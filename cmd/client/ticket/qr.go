@@ -44,6 +44,14 @@ func passLevel( data string ) ( level qrcode.RecoveryLevel ) {
 	return
 }
 
+// passCode is the smallest code for data but version 7. The cross covers the
+// mark in the middle of that one, and some scanners then cannot read it.
+func passCode( data string , level qrcode.RecoveryLevel ) ( code *qrcode.QRCode , err error ) {
+	if code , err = qrcode.New( data , level ); err != nil || code.VersionNumber != 7 { return }
+	code , err = qrcode.NewWithForcedVersion( data , 8 , level )
+	return
+}
+
 // ecShare is how much of the code each error-correction level can lose,
 // as qr-code-styling budgets it for the image.
 var ecShare = map[qrcode.RecoveryLevel]float64{
@@ -152,7 +160,7 @@ func inExtraRoundedRing(x, y float64) bool {
 
 // passPNG renders url as the styled, black-and-white phone pass code.
 func passPNG(url string, level qrcode.RecoveryLevel) ([]byte, error) {
-	qr, err := qrcode.New(url, level)
+	qr, err := passCode(url, level)
 	if err != nil {
 		return nil, err
 	}

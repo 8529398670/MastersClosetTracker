@@ -89,17 +89,19 @@ It has two halves. The public half goes in `config.yaml`. The private half goes 
    | Choice | What the code has, encrypted |
    |---|---|
    | All | Everything in Minimal, and their phone, email and address |
-   | Minimal | Their name, family size, and members with ages |
-   | Off | Nothing but the barcode and check-in number |
+   | Minimal | Their name, language, family size, and members with ages |
+   | Barcode only | Nothing but the barcode and check-in number |
+
+6. **Fill In the Edit Form From a Ticket**, beside it, is on. A phone that scans a ticket then reads the Minimal part and fills in the form with it. So can anyone who finds the ticket. Phone, email and address are never readable, only whether the closet has them. The code has no more of the name than the ticket prints. Turn it off to keep everything readable only by the closet; the form then starts empty.
 
 ### Check it with a phone
 
-1. Print a new ticket, or reprint one, for a family that has a name on their tickets. Tickets printed before the key do not have the info. Families who chose no name on their tickets never get it.
+1. Print a new ticket, or reprint one, for a family that has a name on their tickets. Tickets printed before the key do not have the info. Users set to have no name on their tickets never get it.
 2. Scan the ticket's QR code with a phone. The website opens with their code and **Edit my info**.
-3. Change something small, and save.
+3. Press **Edit my info**. Their name and family members are filled in. What the closet does not have is an **Add** button, and what it has but the ticket does not show says **On file at the closet**. Change something small, and save.
 4. Scan the phone's code at the desk. The change comes up beside the family, to accept or ignore.
 
-**Edit my info** starts empty after scanning a ticket, because a phone cannot read the encrypted info. Empty means no change. To fill in a family's current info, use **Send to phone** on the laptop.
+To fill in everything, also their phone, email and address, use **Send to phone** on the laptop.
 
 ### If something is not right
 

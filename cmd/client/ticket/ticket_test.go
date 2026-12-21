@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	strings "strings"
 	bytes "bytes"
 	image "image"
 	slices "slices"
@@ -63,4 +64,16 @@ func TestDots( t *testing.T ) {
 		} )
 		if err != nil || pages != 2 { t.Errorf( "%g: %d pages, %v" , dots , pages , err ) }
 	}
+}
+
+// The cross would cover the middle mark of a version 7 code.
+func TestPassCode( t *testing.T ) {
+	seen := map[int]bool{}
+	for size := 20; size < 400; size++ {
+		data := strings.Repeat( "A" , size )
+		code , err := passCode( data , passLevel( data ) )
+		if err != nil { t.Fatal( err ) }
+		seen[ code.VersionNumber ] = true
+	}
+	if seen[ 7 ] || seen[ 6 ] == false || seen[ 8 ] == false { t.Errorf( "versions %v" , seen ) }
 }

@@ -7,13 +7,16 @@ const Phone = {
     pass: "mct-pass",
     // The encrypted code for the desk: a sign-up, or changes.
     code: "mct-code",
-    // The family's details from their ticket, which only the closet can open.
-    // The phone shows them with the barcode.
+    // The family's details from their ticket that only the closet can open. The
+    // phone shows them with the barcode. Never the part it can read itself: this
+    // goes to the server for a cookie.
     ticket: "mct-ticket",
     // What the code for the desk says, to go on editing it: { sheet , edit , sign_up }.
     draft: "mct-draft",
-    // Their details as far as this phone knows them, from "Send to phone" or from
-    // what was typed here: a sheet (PhoneCode), with only those fields.
+    // Their details as far as this phone knows them, from their ticket, "Send to
+    // phone" or what was typed here: { sheet , on_file }. The sheet (PhoneCode)
+    // has only the fields it knows, empty where the closet has nothing. on_file:
+    // the others that the closet has.
     known: "mct-known",
     // Whether it last showed the QR code or the barcode.
     shown: "mct-pass-mode",
@@ -47,6 +50,12 @@ const Phone = {
 
   read( name ) {
     try { return JSON.parse( this.get( name ) ); } catch ( error ) { return null; }
+  },
+
+  known() { return { sheet: {} , on_file: [] , ...this.read( "known" ) }; },
+
+  knows( sheet , on_file ) {
+    this.set( "known" , JSON.stringify( { sheet: sheet , on_file: on_file.filter( ( path ) => !( path in sheet ) ) } ) );
   },
 
   cookie( key ) {
@@ -88,8 +97,14 @@ const Phone = {
     // A ticket has the number of the check-in after the barcode: "9123456789-12".
     const plain = held.replace( /-[1-9]\d{0,5}$/ , "" );
     this.belong( /^\d+$/.test( plain ) ? plain : held );
-    this.set( "ticket" , ( info || "" ).toUpperCase() );
-    if ( info ) await this.answered( PhoneCode.ticketEdit( info ) );
+    if ( !info ) {
+      this.set( "ticket" , "" );
+      return true;
+    }
+    const { edit , told , rest } = await PhoneCode.readTicket( info , plain , this.key );
+    this.set( "ticket" , rest );
+    await this.answered( edit );
+    if ( told ) await this.learn( told );
     return true;
   },
 
@@ -99,7 +114,7 @@ const Phone = {
     if ( pass === before ) return;
     [ "code" , "ticket" , "draft" , "known" ].forEach( ( name ) => this.set( name , "" ) );
     // A first visit after signing up here: they go on from what they typed.
-    if ( !before && draft && draft.sign_up ) this.set( "known" , JSON.stringify( PhoneCode.filled( draft.sheet ) ) );
+    if ( !before && draft && draft.sign_up ) this.knows( draft.sheet , [] );
     this.set( "pass" , pass );
   },
 
@@ -108,19 +123,21 @@ const Phone = {
   async answered( edit ) {
     const draft = this.read( "draft" );
     if ( !edit || !draft || draft.edit !== edit ) return;
-    this.set( "known" , JSON.stringify( { ...this.read( "known" ) , ...draft.sheet } ) );
+    const { sheet , on_file } = this.known();
+    this.knows( { ...sheet , ...draft.sheet } , on_file );
     await this.propose( {} );
   },
 
-  // The closet's details are newer than what this phone knew. Of changes still
-  // waiting, those the closet has by now are done, and all of them when the desk
-  // answered them.
-  async learn( { sheet , edit } ) {
-    const draft = this.read( "draft" );
-    this.set( "known" , JSON.stringify( sheet ) );
+  // The closet's details are newer than what this phone knew. What they leave
+  // out stays as the phone has it. Of changes still waiting, those the closet has
+  // by now are done, and all of them when the desk answered them.
+  async learn( { sheet , on_file , edit } ) {
+    const draft = this.read( "draft" ) , before = this.known().sheet;
+    const now = { ...Object.fromEntries( on_file.filter( ( path ) => path in before ).map( ( path ) => [ path , before[ path ] ] ) ) , ...sheet };
+    this.knows( now , on_file );
     if ( !draft || draft.sign_up ) return;
-    if ( draft.edit === edit ) return this.propose( {} );
-    const left = PhoneCode.changes( sheet , draft.sheet );
+    if ( edit && draft.edit === edit ) return this.propose( {} );
+    const left = PhoneCode.changes( now , draft.sheet );
     if ( Object.keys( left ).length !== Object.keys( draft.sheet ).length ) await this.propose( left , draft.edit );
   },
 

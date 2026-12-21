@@ -41,6 +41,9 @@ const ClosetPass = {
   // (passLevel in cmd/client/ticket/qr.go does the same). And the details in
   // a link are in letters a QR code packs tighter, which
   // qr-code-styling only does for a whole text, so the code is worked out here.
+  //
+  // Never version 7: the cross covers the mark in its middle, and some scanners
+  // then cannot read it (passCode in qr.go does the same).
   styled( data , size , color ) {
     const level = data.length > 64 ? "M" : "Q";
     const code = new QRCodeStyling( {
@@ -52,15 +55,17 @@ const ClosetPass = {
       imageOptions: { margin: 8 },
     } );
     const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
-    if ( info ) {
-      const mixed = qrcode( 0 , level );
-      mixed.addData( address , "Alphanumeric" );
-      mixed.addData( barcode , "Byte" );
-      mixed.addData( info , "Alphanumeric" );
-      mixed.make();
-      const paint = code._setupCanvas;
-      code._setupCanvas = function () { this._qr = mixed; return paint.call( this ); };
-    }
+    const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
+    const parts = info ? [ [ address , "Alphanumeric" ] , [ barcode , "Byte" ] , [ info , "Alphanumeric" ] ] : [ [ data , whole ] ];
+    const drawn = ( version ) => {
+      const made = qrcode( version , level );
+      parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );
+      made.make();
+      return made;
+    };
+    const smallest = drawn( 0 ) , best = smallest.getModuleCount() === 45 ? drawn( 8 ) : smallest;
+    const paint = code._setupCanvas;
+    code._setupCanvas = function () { this._qr = best; return paint.call( this ); };
     code.update( { data: data } );
     return code;
   },

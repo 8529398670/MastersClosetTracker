@@ -11,3 +11,17 @@ body.site { display: flex; flex-direction: column; min-height: 100vh; min-height
 .site-bars { width: 100%; height: 7rem; fill: #000; }
 .site-number { margin-bottom: 0.25rem; font-family: var(--bs-font-monospace); font-size: 1.25rem; letter-spacing: 0.1em; overflow-wrap: anywhere; }
 .site-calendar { flex: 1 1 auto; width: 100%; min-height: 600px; border: 0; background: #fff; }
+/* The form for editing (edit_form.js): one column, as on a phone. */
+.site-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: 1rem 0; border-top: 1px solid var(--app-border); }
+.site-section > *, .site-grid > * { width: 100%; padding: 0; }
+.site-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; }
+/* A person fits one line: "Age" is in the empty box, and a child has no spouse. */
+.site-section .closet-member { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto auto; gap: 0.5rem; }
+.site-section .closet-member .closet-age, .site-section .closet-member .closet-sex { width: 100%; }
+.site-section .closet-member label:first-child span { display: none; }
+.site-section .closet-member label:has(input:disabled) { visibility: hidden; }
+.site-section .btn [data-label-word]:not(:empty) { margin-left: 0.3rem; }
+.site-kept { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.site-kept .form-label { margin-bottom: 0; }
+.site-kept .bi { margin-right: 0.3rem; }
+.site-size { float: right; font-size: 0.875rem; font-weight: 400; color: var(--bs-secondary-color); }

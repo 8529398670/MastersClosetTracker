@@ -6,9 +6,12 @@
 // it as a QR code and the desk's scanner types it.
 //
 // On a ticket: what is after the dot in a pass link,
-// https://example.org/#<barcode>.<base32>. Sealed the same way, so whoever
-// finds a ticket, the family's phone and the website can read none of it. The
-// phone keeps it and shows it again with the barcode.
+// https://example.org/#<barcode>.<base32>. It has up to two parts. One is
+// sealed the same way, so only an unlocked closet can read it; the phone keeps
+// it and shows it again with the barcode. The other fills in the edit form, and
+// whoever scans the ticket can read it, so it never has a phone number, an email
+// or an address: only that the closet has one. The phone takes that part out
+// before it keeps the rest (readTicket).
 //
 // Desk to phone ("Send to phone"): what is after the slash in a link,
 // https://example.org/#<barcode>/<base32>. The family's phone has to open it,
@@ -34,6 +37,7 @@
 //     repeated uint32 people = 15;  // (age + 1) * 8 + spouse * 4 + sex (1 male, 2 female)
 //     uint32 family_size = 16;
 //     string barcode = 17;       bytes edit = 18;        bytes sign_up = 19;
+//     uint64 on_file = 20;       // 2^n for each text field n the closet has that is not told here
 //   }
 const PhoneCode = {
   PREFIX: "MC2-",
@@ -51,8 +55,12 @@ const PhoneCode = {
   },
   PEOPLE: "family_members",
   SIZE: "family_size",
-  // What a ticket has with the "minimal" choice of ticket.phone_info.
-  MINIMAL: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" , "family_size" , "family_members" ],
+  // What a ticket has with the "minimal" choice of ticket.phone_info, and the
+  // most that a phone can read on one. The ticket is printed in the language.
+  MINIMAL: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" , "language" , "family_size" , "family_members" ],
+  // Only in what a phone gets when families may choose it: having it, also
+  // empty, is what shows it on their form.
+  TICKET_NAME: "ticket_name",
 
   fail( code ) { return Object.assign( new Error( code ) , { code: code } ); },
 
@@ -117,10 +125,10 @@ const PhoneCode = {
     return [ ...out , number ];
   },
 
-  // { sheet , barcode , edit , sign_up }. edit is this change's own id, in hex,
-  // and sign_up that of a family without a barcode yet, the same however often
-  // they change their answers.
-  pack( { sheet , barcode = "" , edit = "" , sign_up = "" } ) {
+  // { sheet , barcode , edit , sign_up , on_file }. edit is this change's own
+  // id, in hex, and sign_up that of a family without a barcode yet, the same
+  // however often they change their answers. on_file: paths of text fields.
+  pack( { sheet , barcode = "" , edit = "" , sign_up = "" , on_file = [] } ) {
     const out = [];
     const number = ( field , value ) => out.push( ...this.varint( field * 8 ) , ...this.varint( value ) );
     const bytes = ( field , value ) => out.push( ...this.varint( field * 8 + 2 ) , ...this.varint( value.length ) , ...value );
@@ -138,6 +146,7 @@ const PhoneCode = {
     if ( barcode ) bytes( 17 , new TextEncoder().encode( barcode ) );
     if ( edit ) bytes( 18 , this.unhex( edit ) );
     if ( sign_up ) bytes( 19 , this.unhex( sign_up ) );
+    if ( on_file.length ) number( 20 , Object.keys( this.TEXTS ).filter( ( field ) => on_file.includes( this.TEXTS[ field ] ) ).reduce( ( sum , field ) => sum + 2 ** field , 0 ) );
     return new Uint8Array( out );
   },
 
@@ -161,7 +170,7 @@ const PhoneCode = {
       throw bad();
     };
     const text = ( bytes ) => new TextDecoder( "utf-8" , { fatal: true } ).decode( bytes ).slice( 0 , this.MOST_TEXT );
-    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" };
+    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" , on_file: [] };
     while ( at < packed.length ) {
       const tag = varint() , field = Math.floor( tag / 8 );
       if ( tag % 8 === 0 ) {
@@ -172,6 +181,7 @@ const PhoneCode = {
         }
         if ( field === 11 ) found.sheet[ "identity.address.zipcode" ] = String( value );
         if ( field === 16 ) found.sheet[ this.SIZE ] = Math.min( value , 1000 );
+        if ( field === 20 ) found.on_file = Object.keys( this.TEXTS ).filter( ( each ) => Math.floor( value / 2 ** each ) % 2 ).map( ( each ) => this.TEXTS[ each ] );
         continue;
       }
       if ( tag % 8 !== 2 ) throw bad();
@@ -320,9 +330,9 @@ const PhoneCode = {
     if ( !key ) throw this.fail( "closet_no_website_key" );
     try {
       const site = this.fromBase64( key.public ) , sent = bytes.slice( 0 , 32 );
-      const point = ( of ) => ( { x: this.toBase64( of.slice( 1 , 33 ) ) , y: this.toBase64( of.slice( 33 ) ) } );
-      const mine = await crypto.subtle.importKey( "jwk" , { kty: "EC" , crv: "P-256" , ...point( site ) , d: key.private } , this.CURVE , false , [ "deriveBits" ] );
-      const theirs = await crypto.subtle.importKey( "raw" , this.whole( sent ) , this.CURVE , false , [] );
+      const halves = ( of ) => ( { x: this.toBase64( of.slice( 1 , 33 ) ) , y: this.toBase64( of.slice( 33 ) ) } );
+      const mine = await crypto.subtle.importKey( "jwk" , { kty: "EC" , crv: "P-256" , ...halves( site ) , d: key.private } , this.CURVE , false , [ "deriveBits" ] );
+      const theirs = await crypto.subtle.importKey( "raw" , this.point( sent ) , this.CURVE , false , [] );
       const { open } = await this.exchange( mine , theirs , sent , site , purpose , more );
       return this.unpack( await this.unsqueeze( await open( bytes.slice( 32 ) ) ) );
     } catch ( error ) {
@@ -343,33 +353,90 @@ const PhoneCode = {
     return this.unwrap( this.fromBase32( found[ 1 ] ) , key , "masters-closet phone to desk" );
   },
 
+  // ---- what a phone can read -------------------------------------------------
+
+  // What to pack of a sheet so that whole gives it back: only the paths, without
+  // the empty ones, and which others the closet has.
+  told( sheet , paths ) {
+    const part = Object.fromEntries( paths.filter( ( path ) => path in sheet ).map( ( path ) => [ path , sheet[ path ] ] ) );
+    const small = this.filled( part );
+    if ( this.TICKET_NAME in part ) small[ this.TICKET_NAME ] = part[ this.TICKET_NAME ];
+    return { sheet: small , on_file: Object.values( this.TEXTS ).filter( ( path ) => path !== this.TICKET_NAME && !paths.includes( path ) && sheet[ path ] ) };
+  },
+
+  // Every field again: empty where the closet has nothing, and absent where it
+  // has something that was not told.
+  whole( { sheet , on_file } ) {
+    const all = this.sheet( {} );
+    [ this.TICKET_NAME , ...on_file ].forEach( ( path ) => delete all[ path ] );
+    return { ...all , ...sheet };
+  },
+
+  // Sealed with a key made from the public half, which the website's pages
+  // have. That keeps it from other apps that read QR codes, and from nobody who
+  // opens the link. purpose: as for exchange. barcode: the one in the same link.
+  async linkCipher( public_key , barcode , iv , purpose ) {
+    const key = await this.derive( this.fromBase64( public_key ) , new Uint8Array() , purpose , 16 );
+    return this.cipher( key , iv , 12 , new TextEncoder().encode( barcode ) );
+  },
+
+  async wrapOpen( details , barcode , public_key , purpose ) {
+    const iv = crypto.getRandomValues( new Uint8Array( 12 ) );
+    const { seal } = await this.linkCipher( public_key , barcode , iv , purpose );
+    return [ ...iv , ...await seal( await this.squeeze( this.pack( details ) ) ) ];
+  },
+
+  // { sheet , on_file , edit }. The sheet is as whole gives it.
+  async unwrapOpen( bytes , barcode , public_key , purpose ) {
+    try {
+      const { open } = await this.linkCipher( public_key , barcode , bytes.slice( 0 , 12 ) , purpose );
+      const found = this.unpack( await this.unsqueeze( await open( bytes.slice( 12 ) ) ) );
+      return { sheet: this.whole( found ) , on_file: found.on_file , edit: found.edit };
+    } catch ( error ) {
+      throw this.fail( "closet_bad_code" );
+    }
+  },
+
   // ---- on a ticket ----------------------------------------------------------
 
+  // sealed: the paths only the closet can read, readable: those the phone can.
   // barcode: the one in the same link, so that neither fits another. edit: the
   // change from a phone that the desk answered last. It is a random number that
-  // only the phone that made the change knows, and stands in front of what is
-  // sealed, after its length: the phone then knows that it is done.
-  async sealTicket( sheet , barcode , public_key , { minimal = false , edit = "" } = {} ) {
-    const meant = minimal ? Object.fromEntries( this.MINIMAL.map( ( path ) => [ path , sheet[ path ] ] ) ) : sheet;
+  // only the phone that made the change knows, and stands in front, after its
+  // length: the phone then knows that it is done. Then the readable part, after
+  // its length in two bytes, and the sealed one.
+  async sealTicket( sheet , barcode , public_key , { sealed = this.paths() , readable = [] , edit = "" } = {} ) {
     const answered = this.unhex( edit );
-    return this.toBase32( new Uint8Array( [ answered.length , ...answered , ...await this.wrap( { sheet: this.filled( meant ) } , public_key , "masters-closet ticket" , barcode ) ] ) );
+    const open = readable.length ? await this.wrapOpen( this.told( sheet , readable ) , barcode , public_key , "masters-closet ticket for a phone" ) : [];
+    const meant = Object.fromEntries( sealed.map( ( path ) => [ path , sheet[ path ] ] ) );
+    const closed = sealed.length ? await this.wrap( { sheet: this.filled( meant ) } , public_key , "masters-closet ticket" , barcode ) : [];
+    return this.toBase32( new Uint8Array( [ answered.length , ...answered , open.length >> 8 , open.length & 255 , ...open , ...closed ] ) );
   },
 
-  // All that a phone can tell of it: that change, or "".
-  ticketEdit( info ) {
+  splitTicket( info ) {
     const bytes = this.fromBase32( this.clean( info ) );
-    return this.hex( bytes.slice( 1 , 1 + Math.min( bytes[ 0 ] || 0 , 16 ) ) );
+    const at = 1 + Math.min( bytes[ 0 ] || 0 , 16 ) , size = ( bytes[ at ] || 0 ) * 256 + ( bytes[ at + 1 ] || 0 );
+    return { edit: this.hex( bytes.slice( 1 , at ) ) , open: bytes.slice( at + 2 , at + 2 + size ) , closed: bytes.slice( at + 2 + size ) };
   },
 
-  // The sheet in it, with only the fields it has.
+  // For the phone: { edit , told , rest }. told: { sheet , on_file }, or null
+  // when it can read nothing. rest: the ticket's info without the readable
+  // part, or "", for the phone to keep: the website's server gets that back as
+  // a cookie, and it could read the other.
+  async readTicket( info , barcode , public_key ) {
+    const { edit , open , closed } = this.splitTicket( info );
+    const told = open.length ? await this.unwrapOpen( open , barcode , public_key , "masters-closet ticket for a phone" ).catch( () => null ) : null;
+    return { edit: edit , told: told , rest: closed.length ? this.toBase32( new Uint8Array( [ 0 , 0 , 0 , ...closed ] ) ) : "" };
+  },
+
+  // For the closet: the sheet in the sealed part, with only the fields it has.
   async openTicket( info , barcode , key ) {
-    const bytes = this.fromBase32( this.clean( info ) );
-    return ( await this.unwrap( bytes.slice( 1 + bytes[ 0 ] ) , key , "masters-closet ticket" , barcode ) ).sheet;
+    return ( await this.unwrap( this.splitTicket( info ).closed , key , "masters-closet ticket" , barcode ) ).sheet;
   },
 
   // A point of the curve from its first coordinate: y² = x³ - 3x + b. A number
   // that is on no point is refused by the browser.
-  whole( sent ) {
+  point( sent ) {
     const p = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
     const b = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
     const x = Array.from( sent ).reduce( ( sum , byte ) => sum * 256n + BigInt( byte ) , 0n );
@@ -383,30 +450,13 @@ const PhoneCode = {
 
   // ---- desk to phone --------------------------------------------------------
 
-  // Sealed with a key made from the public half, which the website's pages
-  // have. That keeps it from other apps that read QR codes, and from nobody who
-  // opens the link. barcode: the one in the same link.
-  async linkCipher( public_key , barcode , iv ) {
-    const key = await this.derive( this.fromBase64( public_key ) , new Uint8Array() , "masters-closet desk to phone" , 16 );
-    return this.cipher( key , iv , 12 , new TextEncoder().encode( barcode ) );
-  },
-
-  // edit: as for sealTicket.
+  // Everything in the sheet. edit: as for sealTicket.
   async sealLink( sheet , barcode , public_key , { edit = "" } = {} ) {
-    const iv = crypto.getRandomValues( new Uint8Array( 12 ) );
-    const { seal } = await this.linkCipher( public_key , barcode , iv );
-    return this.toBase32( new Uint8Array( [ ...iv , ...await seal( await this.squeeze( this.pack( { sheet: this.filled( sheet ) , edit: edit } ) ) ) ] ) );
+    return this.toBase32( new Uint8Array( await this.wrapOpen( { ...this.told( sheet , this.paths() ) , edit: edit } , barcode , public_key , "masters-closet desk to phone" ) ) );
   },
 
-  // { sheet , edit }. The sheet has every field: one that was left out is empty.
+  // { sheet , on_file , edit }.
   async openLink( info , barcode , public_key ) {
-    try {
-      const bytes = this.fromBase32( this.clean( info ) );
-      const { open } = await this.linkCipher( public_key , barcode , bytes.slice( 0 , 12 ) );
-      const { sheet , edit } = this.unpack( await this.unsqueeze( await open( bytes.slice( 12 ) ) ) );
-      return { sheet: { ...this.sheet( {} ) , ...sheet } , edit: edit };
-    } catch ( error ) {
-      throw this.fail( "closet_bad_code" );
-    }
+    return this.unwrapOpen( this.fromBase32( this.clean( info ) ) , barcode , public_key , "masters-closet desk to phone" );
   },
 };

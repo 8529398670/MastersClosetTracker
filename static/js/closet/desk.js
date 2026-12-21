@@ -137,12 +137,21 @@ class ClosetDesk {
     return this.index.ticketCode( ClosetPass.typed( text ) ).barcode;
   }
 
-  // The name on a family's tickets: as they chose, or else as the closet does.
-  ticketName( { name , data } ) {
+  // How a family's name is on their tickets, "full", "last" or "none": as
+  // chosen for them, or else as the closet does.
+  nameChoice( { data } ) {
     const { choices } = ClosetSettings.field( "ticket.name" );
     const choice = choices.includes( data.ticket_name ) ? data.ticket_name : this.index.values[ "ticket.name" ];
-    return choice === "none" ? "" : ( choice === "last" && data.identity.last_name ) || name;
+    return choice === "last" && !data.identity.last_name ? "full" : choice;
   }
+
+  ticketName( family ) {
+    const choice = this.nameChoice( family );
+    return choice === "none" ? "" : choice === "last" ? family.data.identity.last_name : family.name;
+  }
+
+  // Whether families choose that on their own phones.
+  namesByFamily() { return this.index.values[ "ticket.name_by_family" ] === "on"; }
 
   // One row for each collection day, newest first.
   days() {
@@ -216,7 +225,7 @@ class ClosetDesk {
     const { sheet } = found;
     Object.entries( sheet ).forEach( ( [ path , value ] ) => { if ( typeof value === "string" ) sheet[ path ] = value.replace( /\p{Cc}+/gu , " " ); } );
     if ( !ClosetLanguages.list.some( ( each ) => each.code === sheet.language ) ) delete sheet.language;
-    if ( ![ "" , ...ClosetSettings.field( "ticket.name" ).choices ].includes( sheet.ticket_name ) ) delete sheet.ticket_name;
+    if ( !this.namesByFamily() || ![ "" , ...ClosetSettings.field( "ticket.name" ).choices ].includes( sheet.ticket_name ) ) delete sheet.ticket_name;
     return found;
   }
 
@@ -256,13 +265,20 @@ class ClosetDesk {
     return now.map( ( each , at ) => ( { ...( exact[ at ] || ( old.length === now.length && left[ at ] ) || {} ) , ...each } ) );
   }
 
+  // Their details as their phone may have them.
+  phoneSheet( { data } ) {
+    const sheet = PhoneCode.sheet( data );
+    if ( !this.namesByFamily() ) delete sheet.ticket_name;
+    return sheet;
+  }
+
   // A family's details for "Send to phone", or "" when there is no website key
   // yet. Whoever scans it can read them, so it is never printed. barcode: the
   // one in the link.
   async phoneInfo( id , barcode ) {
     const family = this.index.family( id );
     if ( !family || !this.websiteKey || !barcode ) return "";
-    return PhoneCode.sealLink( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { edit: ClosetDesk.answered( family ) } );
+    return PhoneCode.sealLink( this.phoneSheet( family ) , barcode , this.websiteKey.public , { edit: ClosetDesk.answered( family ) } );
   }
 
   // The change from a phone that was answered last, or "".
@@ -270,14 +286,20 @@ class ClosetDesk {
     return ( data.phone_edits || [] ).slice( -1 )[ 0 ] || "";
   }
 
-  // Their details for a printed ticket, which only an unlocked closet can open:
-  // as much as the setting says, and nothing of a family that wants no name on
-  // theirs.
+  // Their details for a printed ticket: as much as the settings say, and nothing
+  // of a family that is set to have no name on theirs. Only an unlocked closet can open them,
+  // but with ticket.fill_form whoever scans the ticket reads the minimal part.
+  // That never has more of their name than is printed.
   async ticketInfo( id , barcode ) {
     const family = this.index.family( id ) , { values } = this.index;
     const much = values[ "ticket.phone_info" ];
     if ( much === "off" || values[ "ticket.public_url" ] === "" || !family || !this.websiteKey || !barcode || family.data.ticket_name === "none" ) return "";
-    return PhoneCode.sealTicket( PhoneCode.sheet( family.data ) , barcode , this.websiteKey.public , { minimal: much === "minimal" , edit: ClosetDesk.answered( family ) } );
+    const choice = this.nameChoice( family );
+    const hidden = choice === "last" ? [ "identity.first_name" , "identity.middle_name" ] : [];
+    const readable = values[ "ticket.fill_form" ] === "on" && choice !== "none" ? [ ...PhoneCode.MINIMAL.filter( ( path ) => !hidden.includes( path ) ) , PhoneCode.TICKET_NAME ] : [];
+    // Nobody needs the minimal part twice.
+    const sealed = much === "all" ? PhoneCode.paths() : readable.length ? [] : PhoneCode.MINIMAL;
+    return PhoneCode.sealTicket( this.phoneSheet( family ) , barcode , this.websiteKey.public , { sealed: sealed , readable: readable , edit: ClosetDesk.answered( family ) } );
   }
 
   // Keeps the website key that `config website-key` made: private, the half

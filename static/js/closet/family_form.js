@@ -22,8 +22,6 @@ class FamilyForm {
   static ADULT = 18;
   // The choices of the ticket.name setting (rules.js).
   static TICKET_NAMES = [ "full" , "last" , "none" ];
-  // Picked in a list where leaving it alone means no change.
-  static UNCHANGED = "-";
   static count = 0;
 
   // Paints the form into holder. family: the one to edit, as desk.family
@@ -31,18 +29,19 @@ class FamilyForm {
   // closet's settings.
   //
   // phone: on the family's own phone, which has neither barcodes nor the
-  // verified mark. blank: there, when it does not know all that the closet has,
-  // so a field it was not told stays as it is when left empty.
-  constructor( holder , { family , badge , values , phone = false , blank = false } ) {
+  // verified mark. names: whether the name on their tickets can be chosen.
+  constructor( holder , { family , badge , values , phone = false , names = !phone } ) {
     this.holder = holder;
     this.badge = badge;
     this.family = family || null;
     this.values = values;
     this.phone = phone;
-    this.blank = blank;
+    this.names = names;
     this.most = values.max_family_size;
     this.id = "family-form-" + ( FamilyForm.count += 1 );
     this.inputs = new Map();
+    // Path -> what holds that field, with its label.
+    this.cells = new Map();
     this.members = Dom.el( "div" );
     this.codes = Dom.el( "div" );
     this.full = Dom.el( "p" , { class: "form-text mb-0" , attrs: { role: "status" } } );
@@ -52,25 +51,27 @@ class FamilyForm {
       this.members.lastElementChild.querySelector( "input" ).focus();
     } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true } );
     const option = ( text , value ) => Dom.el( "option" , { text: text , attrs: { value: value } } );
-    const unchanged = blank ? [ option( ClosetPieces.text( "unchanged" ) , FamilyForm.UNCHANGED ) ] : [];
-    this.language = Dom.el( "select" , { class: "form-select" , attrs: { id: this.id + "-language" } , children: [ ...unchanged.map( ( each ) => each.cloneNode( true ) ) , ...ClosetLanguages.list.map( ( each ) => option( each.name , each.code ) ) ] } );
+    this.language = Dom.el( "select" , { class: "form-select" , attrs: { id: this.id + "-language" } , children: ClosetLanguages.list.map( ( each ) => option( each.name , each.code ) ) } );
     this.language.addEventListener( "change" , () => ClosetLanguages.label( holder , this.language.value ) );
-    // Their own choice for the name on their tickets, or "" for the closet's.
+    // The choice for the name on their tickets, or "" for the closet's.
     const choice = ( name ) => ClosetPieces.text( "choice_ticket_name_" + name );
     const closets = values[ "ticket.name" ];
     this.ticketName = Dom.el( "select" , { class: "form-select" , attrs: { id: this.id + "-ticket-name" } , children: [
-      ...unchanged,
       option( closets ? ClosetPieces.text( "ticket_name_default" , { choice: choice( closets ) } ) : ClosetPieces.text( "ticket_name_closets" ) , "" ),
       ...FamilyForm.TICKET_NAMES.map( ( each ) => option( choice( each ) , each ) ),
     ] } );
 
-    const cell = ( children ) => Dom.el( "div" , { class: "col-sm-6 col-lg-4" , children: children } );
+    const cell = ( path , children ) => {
+      this.cells.set( path , Dom.el( "div" , { class: "col-sm-6 col-lg-4" , children: children } ) );
+      return this.cells.get( path );
+    };
     const group = ( key , word , ...children ) => Dom.el( "fieldset" , { class: "col-lg-6" , children: [ this.label( "legend" , key , word ) , ...children ] } );
+    this.people = group( "field_family_members" , "family_members" , this.members , this.addMember , this.full );
     holder.replaceChildren( Dom.el( "div" , { class: "row g-3 mb-3" , children: [
-      ...FamilyForm.fields.map( ( field ) => cell( this.input( field ) ) ),
-      cell( [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
-      cell( [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ),
-      group( "field_family_members" , "family_members" , this.members , this.addMember , this.full ),
+      ...FamilyForm.fields.map( ( field ) => cell( field.path , this.input( field ) ) ),
+      cell( "language" , [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
+      ...( names ? [ cell( "ticket_name" , [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ) ] : [] ),
+      this.people,
       ...( phone ? [] : [ group( "field_barcodes" , "barcodes" , this.codes , ClosetPieces.button( ClosetPieces.text( "add_barcode" ) , () => {
         this.codeRow( "" );
         this.codes.lastElementChild.querySelector( "input" ).focus();
@@ -95,7 +96,7 @@ class FamilyForm {
   input( { path , word , type , required , fill } ) {
     const id = this.id + "-" + word;
     const input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: type || "text" , autocomplete: this.phone ? fill || "off" : "closet-family" } } );
-    if ( required && !this.family && !this.blank ) input.required = true;
+    if ( required && !this.family ) input.required = true;
     const parts = [ this.label( "label" , "field_" + path.replaceAll( "." , "_" ) , word , id ) , input ];
     if ( path === "family_size" ) {
       input.min = 1;
@@ -108,7 +109,6 @@ class FamilyForm {
       }
     } else {
       input.maxLength = 200;
-      if ( this.blank && FamilyForm.at( this.family , path ) === undefined ) input.placeholder = ClosetPieces.text( "unchanged" );
     }
     this.inputs.set( path , input );
     return parts;
@@ -123,6 +123,7 @@ class FamilyForm {
     const number = this.rows().length + 1;
     const age = Dom.el( "input" , { class: "form-control closet-age" , attrs: { type: "number" , min: "0" , max: "130" , "aria-label": ClosetPieces.text( "member_age" , { number: number } ) } } );
     if ( member.age >= 0 ) age.value = member.age;
+    if ( this.phone ) age.placeholder = word( "age" );
     const sexes = [ "" , "male" , "female" ].map( ( sex ) => Dom.el( "option" , { attrs: { value: sex } } ) );
     const sex = Dom.el( "select" , { class: "form-select closet-sex" , attrs: { "aria-label": ClosetPieces.text( "member_sex" , { number: number } ) } , children: sexes } );
     sex.value = member.sex || "";
@@ -158,8 +159,7 @@ class FamilyForm {
   // Every row is a person, also one with nothing filled in. Called when rows
   // come or go, not on opening: a family may be larger than the people listed.
   countMembers() {
-    const people = this.rows().length;
-    this.inputs.get( "family_size" ).value = this.blank && !this.family && !people ? "" : people + 1;
+    this.inputs.get( "family_size" ).value = this.rows().length + 1;
     this.showFull();
   }
 
@@ -189,10 +189,9 @@ class FamilyForm {
   // Shows a whole family, or what a phone's code holds.
   fill( record ) {
     this.inputs.forEach( ( input , path ) => { input.value = FamilyForm.at( record , path ) || ""; } );
-    const kept = ( value ) => ( this.blank && value === undefined ? FamilyForm.UNCHANGED : value );
-    this.language.value = kept( record.language ) === FamilyForm.UNCHANGED ? FamilyForm.UNCHANGED : ClosetLanguages.of( record.language ).code;
+    this.language.value = ClosetLanguages.of( record.language ).code;
     ClosetLanguages.label( this.holder , this.language.value );
-    this.ticketName.value = kept( record.ticket_name ) || "";
+    this.ticketName.value = record.ticket_name || "";
     this.members.replaceChildren();
     ( record.family_members || [] ).slice( 0 , this.family || !this.most ? undefined : this.most - 1 ).forEach( ( member ) => this.memberRow( member ) );
     this.codes.replaceChildren();
@@ -222,8 +221,7 @@ class FamilyForm {
     this.inputs.forEach( ( input , path ) => {
       const names = path.split( "." ) , last = names.pop();
       const holder = names.reduce( ( value , name ) => ( value[ name ] = value[ name ] || {} ) , record );
-      // 0: not said, which only a blank form on a phone can leave.
-      holder[ last ] = path === "family_size" ? this.blank && !input.value ? 0 : Math.max( Math.trunc( Number( input.value ) ) || 1 , 1 ) : input.value.trim();
+      holder[ last ] = path === "family_size" ? Math.max( Math.trunc( Number( input.value ) ) || 1 , 1 ) : input.value.trim();
     } );
     record.family_members = this.rows().map( ( row ) => row.read() );
     if ( !this.phone ) record.barcodes = Array.from( this.codes.querySelectorAll( "input" ) , ( input ) => ClosetScreens.desk.barcodeIn( input.value ) ).filter( Boolean );
@@ -231,9 +229,16 @@ class FamilyForm {
     // picking another one changes it.
     const before = record.language || "";
     record.language = ClosetLanguages.of( before ).code === this.language.value && before ? before : this.language.value;
-    record.ticket_name = this.ticketName.value;
+    if ( this.names ) record.ticket_name = this.ticketName.value;
     if ( !this.phone ) record.verified = this.verified;
     return record;
+  }
+
+  // The same as a sheet (phone_code.js), with only what the form asks.
+  sheet() {
+    const sheet = PhoneCode.sheet( this.read() );
+    if ( !this.names ) delete sheet.ticket_name;
+    return sheet;
   }
 
   text() { return JSON.stringify( this.read() ); }

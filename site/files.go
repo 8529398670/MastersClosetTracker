@@ -48,6 +48,7 @@ var own = map[string]string{
 	"/site/phone.js":        "text/javascript; charset=utf-8",
 	"/site/home.js":         "text/javascript; charset=utf-8",
 	"/site/join.js":         "text/javascript; charset=utf-8",
+	"/site/edit_form.js":    "text/javascript; charset=utf-8",
 	"/site/touch-icon.png":  "image/png",
 	"/manifest.webmanifest": "application/manifest+json",
 }
@@ -56,7 +57,8 @@ var own = map[string]string{
 // and these of the closet app's, which are the form's. A name ending in _ is
 // every key that starts with it.
 var words = []string{
-	"field_" , "choice_ticket_name_" , "ticket_name_closets" , "setting_ticket_name" , "unchanged" , "add_member" , "remove_member",
+	"field_" , "choice_ticket_name_" , "ticket_name_closets" , "setting_ticket_name" , "add_member" , "remove_member",
+	"add_field" , "change_this" , "on_file" , "not_on_phone" , "address",
 	"member_age" , "member_sex" , "age" , "sex" , "male" , "female" , "boy" , "girl" , "man" , "woman" , "spouse",
 	"size_hint" , "size_full" , "name_needed" , "pass_label" , "logo",
 }

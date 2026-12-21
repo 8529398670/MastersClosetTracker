@@ -75,7 +75,7 @@ const BARCODE = "9123456789";
     identity: { first_name: "Maximiliana-Alexandria" , middle_name: "Guadalupe Esperanza" , last_name: "Sample-Fernández de la Invented" , address: { street_number: "123456" , street_name: "North Meadowbrook Crossing Boulevard Building 12 Apartment 2145" , city: "West Carrollton City" , state: "Ohio" , zipcode: "45424-1234" } } } ) );
   for ( const each of [ sheet , large , PhoneCode.sheet( {} ) ] ) {
     const info = await PhoneCode.sealLink( each , BARCODE , key.public );
-    check( "a link comes back whole" , same( ( await PhoneCode.openLink( info , BARCODE , key.public ) ).sheet , each ) );
+    check( "a link comes back whole" , same( PhoneCode.sheet( PhoneCode.record( ( await PhoneCode.openLink( info , BARCODE , key.public ) ).sheet ) ) , each ) );
     const link = ClosetPass.code( "https://example.org" , BARCODE , 12 , info );
     const sent = ClosetPass.code( "https://example.org" , BARCODE , 0 , info , true );
     check( "a link for a phone has its own mark" , sent === "HTTPS://EXAMPLE.ORG/#" + BARCODE + "/" + info && ClosetPass.barcode( sent ) === BARCODE , sent );
@@ -95,11 +95,30 @@ const BARCODE = "9123456789";
   check( "the website cannot" , ( await refused( () => PhoneCode.openLink( ticket , BARCODE , key.public ) ) ) === "closet_bad_code" && ( await refused( () => PhoneCode.openTicket( ticket , BARCODE , null ) ) ) === "closet_no_website_key" );
   check( "nor another closet, nor with another barcode" , ( await refused( () => PhoneCode.openTicket( ticket , BARCODE , other ) ) ) === "closet_bad_code" && ( await refused( () => PhoneCode.openTicket( ticket , "9123456780" , key ) ) ) === "closet_bad_code" );
   check( "nothing readable on it" , !Buffer.from( PhoneCode.fromBase32( ticket ) ).toString( "latin1" ).includes( "Sample" ) );
-  check( "it is no code from a phone" , ( await refused( () => PhoneCode.open( "MC2-" + PhoneCode.toBase32( PhoneCode.fromBase32( ticket ).slice( 1 ) ) , key ) ) ) === "closet_bad_code" );
-  const small = await PhoneCode.sealTicket( sheet , BARCODE , key.public , { minimal: true , edit: "00ff10a2b3c4" } );
+  check( "it is no code from a phone" , ( await refused( () => PhoneCode.open( "MC2-" + PhoneCode.toBase32( PhoneCode.splitTicket( ticket ).closed ) , key ) ) ) === "closet_bad_code" );
+  const small = await PhoneCode.sealTicket( sheet , BARCODE , key.public , { sealed: PhoneCode.MINIMAL , edit: "00ff10a2b3c4" } );
   const less = await PhoneCode.openTicket( small , BARCODE , key );
   check( "a minimal ticket" , same( Object.keys( less ).sort() , PhoneCode.MINIMAL.filter( ( name ) => name !== "identity.middle_name" ).sort() ) && less.family_members[ 0 ].age === 38 , less );
-  check( "a phone can tell what was answered" , PhoneCode.ticketEdit( small.toLowerCase() ) === "00ff10a2b3c4" && PhoneCode.ticketEdit( ticket ) === "" && PhoneCode.ticketEdit( "A" ) === "" );
+  check( "a phone can tell what was answered" , PhoneCode.splitTicket( small.toLowerCase() ).edit === "00ff10a2b3c4" && PhoneCode.splitTicket( ticket ).edit === "" && PhoneCode.splitTicket( "A" ).edit === "" );
+  check( "and read nothing" , ( await PhoneCode.readTicket( ticket , BARCODE , key.public ) ).told === null );
+
+  // ---- the part of it that a phone can read ----
+  const some = { ...sheet , email_address: "" };
+  for ( const sealed of [ [] , PhoneCode.paths() ] ) {
+    const both = await PhoneCode.sealTicket( some , BARCODE , key.public , { sealed: sealed , readable: PhoneCode.MINIMAL , edit: "00ff10a2b3c4" } );
+    const { edit , told , rest } = await PhoneCode.readTicket( both.toLowerCase() , BARCODE , key.public );
+    check( "a phone reads its part" , edit === "00ff10a2b3c4" && told.sheet[ "identity.first_name" ] === "Maria" && told.sheet.language === "es" && same( told.sheet.family_members , sheet.family_members ) && told.sheet.family_size === 4 , told );
+    check( "nothing on file is empty, not missing" , told.sheet[ "identity.middle_name" ] === "" && told.sheet.email_address === "" , told );
+    const kept = [ "phone_number" , ...[ "street_number" , "street_name" , "city" , "state" , "zipcode" ].map( ( name ) => "identity.address." + name ) ];
+    check( "what it cannot read it only hears of" , same( told.on_file.slice().sort() , kept.sort() ) && kept.every( ( path ) => !( path in told.sheet ) ) && !/Dayton|0142|Maple|45424/.test( JSON.stringify( told ) ) , told );
+    check( "no name on tickets to choose" , !( "ticket_name" in told.sheet ) );
+    check( "not for another barcode or website" , ( await PhoneCode.readTicket( both , "9123456780" , key.public ) ).told === null && ( await PhoneCode.readTicket( both , BARCODE , other.public ) ).told === null );
+    check( "nor as a link from the desk" , ( await refused( () => PhoneCode.openLink( PhoneCode.toBase32( PhoneCode.splitTicket( both ).open ) , BARCODE , key.public ) ) ) === "closet_bad_code" );
+    check( "what the phone keeps has no readable part" , sealed.length ? PhoneCode.splitTicket( rest ).open.length === 0 && ( await PhoneCode.readTicket( rest , BARCODE , key.public ) ).told === null && ( await PhoneCode.openTicket( rest , BARCODE , key ) ).phone_number === "937-555-0142" : rest === "" , rest );
+  }
+  const naming = await PhoneCode.readTicket( await PhoneCode.sealTicket( { ...some , ticket_name: "" } , BARCODE , key.public , { sealed: [] , readable: [ ...PhoneCode.MINIMAL , "ticket_name" ] } ) , BARCODE , key.public );
+  check( "a name on tickets to choose, not chosen yet" , naming.told.sheet.ticket_name === "" , naming );
+  for ( const each of [ sheet , large ] ) console.log( "ticket with both parts " + ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( each , BARCODE , key.public , { readable: PhoneCode.MINIMAL } ) ).length + " letters, only the readable " + ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( each , BARCODE , key.public , { sealed: [] , readable: PhoneCode.MINIMAL } ) ).length );
 
   // ---- what must be refused ----
   check( "no key here" , ( await refused( () => PhoneCode.open( code , null ) ) ) === "closet_no_website_key" );
