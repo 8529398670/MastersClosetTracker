@@ -291,9 +291,14 @@ class ClosetDesk {
   // but with ticket.fill_form whoever scans the ticket reads the minimal part.
   // That never has more of their name than is printed.
   async ticketInfo( id , barcode ) {
-    const family = this.index.family( id ) , { values } = this.index;
+    const family = this.index.family( id );
+    return family ? this.familyInfo( family , barcode ) : "";
+  }
+
+  // The same for a family that need not be on file. values: the settings.
+  async familyInfo( family , barcode , values = this.index.values ) {
     const much = values[ "ticket.phone_info" ];
-    if ( much === "off" || values[ "ticket.public_url" ] === "" || !family || !this.websiteKey || !barcode || family.data.ticket_name === "none" ) return "";
+    if ( much === "off" || values[ "ticket.public_url" ] === "" || !this.websiteKey || !barcode || family.data.ticket_name === "none" ) return "";
     const choice = this.nameChoice( family );
     const hidden = choice === "last" ? [ "identity.first_name" , "identity.middle_name" ] : [];
     const readable = values[ "ticket.fill_form" ] === "on" && choice !== "none" ? [ ...PhoneCode.MINIMAL.filter( ( path ) => !hidden.includes( path ) ) , PhoneCode.TICKET_NAME ] : [];

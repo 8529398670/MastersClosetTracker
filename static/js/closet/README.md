@@ -17,6 +17,7 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `closet.js` | The key and PIN screens, unlocking, locking, the Sync screen and the setup screen |
 | `screens.js` | What the screens below share, and what each one must have |
 | `check_in.js`, `new_user.js`, `clients.js`, `history.js`, `barcodes.js`, `closet_settings.js` | One screen each; `history.js` also has the Day screen |
+| `scanner_test.js` | The admins' Scanner Test screen: codes of different sizes, to try a scanner or a phone with |
 | `family_form.js` | The form for one family, new or edited |
 | `languages.js` | Ticket languages: their phrases and field labels |
 | `phone_code.js` | The encrypted codes between a family's phone and the desk, both ways. The public website (`site/`) uses it too |

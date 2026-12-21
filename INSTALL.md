@@ -53,6 +53,8 @@ Run server commands in the project folder on the server.
 
 Without the print helper, tickets open in the browser's print window.
 
+To check the laptop's scanner, scan the codes on **Scanner Test**, under **Admin**. The [scanner manuals](misc/scanner-manuals/README.md) have the codes that change its settings.
+
 ## 5. Start the public website
 
 1. In `config/config.yaml`, under `website`:

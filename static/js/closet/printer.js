@@ -52,13 +52,13 @@ const ClosetPrinter = {
     };
   },
 
-  // One of nobody, to try the printer with.
-  sample( values ) {
+  // One of nobody, to try the printer or a scanner with.
+  sample( values , { name = I18n.get( "closet.print_sample_name" ) , people = 1 , barcode = "0123456789" , number = 0 , info = "" } = {} ) {
     const limit = ( name ) => values[ "balance." + name ];
     return this.page( {
       clothing_per_person: limit( "general.total" ) , pants_limit: limit( "general.bottoms" ) , shoes_limit: limit( "shoes" ) , accessories_limit: limit( "accessories" ) , seasonal_limit: limit( "seasonals" ),
-      family_name: values[ "ticket.name" ] === "none" ? "" : I18n.get( "closet.print_sample_name" ) , language: "en" , barcode: "0123456789",
-    } , { people: 1 } , values );
+      family_name: values[ "ticket.name" ] === "none" ? "" : name , language: "en" , barcode: barcode , number: number,
+    } , { people: people , info: info } , values );
   },
 
   // ---- the helper -----------------------------------------------------------

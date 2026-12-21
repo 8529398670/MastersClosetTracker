@@ -30,20 +30,39 @@ const ClosetPrintPage = {
     return [ start , ...values , check ].map( ( value ) => this.CODE[ value ] ).join( "" ) + this.STOP;
   },
 
+  // The same as a path one unit to a module across and ten down, and how many
+  // modules that is.
+  bars( number ) {
+    let at = 0 , path = "";
+    Array.from( this.barcode( number ) , Number ).forEach( ( wide , index ) => {
+      if ( index % 2 === 0 ) path += "M" + at + " 0h" + wide + "v10h" + -wide + "z";
+      at += wide;
+    } );
+    return { path: path , across: at };
+  },
+
   // Opens the print window with tickets on it, as ClosetPrinter.tickets makes
-  // them. Done once the window is closed: the browser does not say whether
-  // anything was printed.
-  async open( tickets , { width , height } ) {
+  // them.
+  open( tickets , { width , height } ) {
+    return this.show( async ( sheet ) => {
+      for ( const ticket of tickets ) await this.page( sheet , ticket , width , height );
+    } , width + "in " + height + "in" , "0" );
+  },
+
+  // Opens the print window with what fill puts on the sheet. Done once the
+  // window is closed: the browser does not say whether anything was printed.
+  // paper and margin: as CSS's @page has them.
+  async show( fill , paper , margin ) {
     this.close();
     const sheet = Dom.el( "div" , { class: "closet-print" , attrs: { "aria-hidden": "true" } } );
     this.sheet = sheet;
     document.body.append( sheet );
     try {
-      for ( const ticket of tickets ) await this.page( sheet , ticket , width , height );
+      await fill( sheet );
       // The closet locked meanwhile.
       if ( this.sheet !== sheet ) return;
       const size = new CSSStyleSheet();
-      size.replaceSync( "@page { size: " + width + "in " + height + "in; margin: 0; }" );
+      size.replaceSync( "@page { size: " + paper + "; margin: " + margin + "; }" );
       this.size = size;
       document.adoptedStyleSheets = [ ...document.adoptedStyleSheets , size ];
       document.body.classList.add( "closet-printing" );
@@ -126,14 +145,8 @@ const ClosetPrintPage = {
     const pass_size = alone && !ticket.name ? 1.4 : 1.2;
     centered( ticket.name , 16 , 8 , name_y , x , max , false );
     if ( ticket.barcode ) {
-      const widths = Array.from( this.barcode( ticket.barcode ) , Number );
-      const module = 1.5 * INCH / widths.reduce( ( sum , wide ) => sum + wide , 0 );
-      let at = ( x - 0.75 ) * INCH , path = "";
-      widths.forEach( ( wide , index ) => {
-        if ( index % 2 === 0 ) path += "M" + at + " " + code_y * INCH + "h" + wide * module + "v" + 0.4 * INCH + "h" + -wide * module + "z";
-        at += wide * module;
-      } );
-      svg.append( this.node( "path" , { d: path } ) );
+      const { path , across } = this.bars( ticket.barcode );
+      svg.append( this.node( "path" , { d: path , transform: "translate( " + ( x - 0.75 ) * INCH + " " + code_y * INCH + " ) scale( " + 1.5 * INCH / across + " " + 0.04 * INCH + " )" } ) );
     }
     await Promise.all( [
       picture( "/img/logo.png" , 0.5 , 0.1 , 3 , 1.29 ),

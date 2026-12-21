@@ -108,6 +108,7 @@
             <a class="nav-link" href="/admin/invite-links" data-nav="invite-links"><i class="bi bi-link-45deg" aria-hidden="true"></i><span data-i18n="nav.invite_links"></span></a>
             <a class="nav-link" href="/admin/api-keys" data-nav="all-keys"><i class="bi bi-shield-lock" aria-hidden="true"></i><span data-i18n="nav.all_keys"></span></a>
             <a class="nav-link" href="/admin/closet" data-nav="closet-setup"><i class="bi bi-key" aria-hidden="true"></i><span data-i18n="nav.closet_setup"></span></a>
+            <a class="nav-link" href="/admin/scanner-test" data-nav="scanner-test"><i class="bi bi-qr-code-scan" aria-hidden="true"></i><span data-i18n="nav.scanner_test"></span></a>
             <a class="nav-link" href="/admin/logs" data-nav="logs"><i class="bi bi-journal-text" aria-hidden="true"></i><span data-i18n="nav.logs"></span></a>
             <a class="nav-link" href="/admin/jobs" data-nav="jobs"><i class="bi bi-clock-history" aria-hidden="true"></i><span data-i18n="nav.jobs"></span></a>
             <a class="nav-link" href="/admin/webhooks" data-nav="webhooks"><i class="bi bi-broadcast" aria-hidden="true"></i><span data-i18n="nav.webhooks"></span></a>
@@ -517,6 +518,20 @@
             <label class="closet-inline"><input id="barcodes-shared" type="checkbox" class="form-check-input" /><span data-i18n="closet.duplicates_only"></span></label>
           </div>
           <div id="barcodes-list" class="list-group"></div>
+        </section>
+
+        <section class="view" data-view="scanner-test" data-path="/admin/scanner-test" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.scanner_heading"></h2>
+          <p class="text-body-secondary" data-i18n="closet.scanner_body"></p>
+          <div class="closet-tools">
+            <input id="scanner-test-field" type="text" class="form-control closet-search" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:closet.scanner_field,aria-label:closet.scanner_field" />
+            <select id="scanner-test-width" class="form-select" data-i18n-attr="aria-label:closet.scanner_width_label"></select>
+            <button id="scanner-test-print" type="button" class="btn btn-outline-secondary" data-i18n="closet.scanner_print"></button>
+            <button id="scanner-test-tickets" type="button" class="btn btn-outline-secondary" data-i18n="closet.scanner_print_tickets"></button>
+          </div>
+          <p id="scanner-test-state" class="fw-semibold text-break" role="status"></p>
+          <p id="scanner-test-note" class="text-body-secondary"></p>
+          <div id="scanner-test-codes"></div>
         </section>
 
         <section class="view" data-view="import" data-path="/import" data-closet data-no-track hidden>
@@ -1823,6 +1838,7 @@
   <script src="/js/closet/clients.js"></script>
   <script src="/js/closet/history.js"></script>
   <script src="/js/closet/barcodes.js"></script>
+  <script src="/js/closet/scanner_test.js"></script>
   <script src="/js/closet/import_page.js"></script>
   <script src="/js/closet/export_page.js"></script>
   <script src="/js/closet/closet_settings.js"></script>

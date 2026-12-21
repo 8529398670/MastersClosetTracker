@@ -35,35 +35,41 @@ const ClosetPass = {
 
   // ---- the QR code ----------------------------------------------------------
 
-  // Every QR code here is in this one style, with the cross in the middle.
-  //
   // A long one corrects fewer errors, which keeps its dots large enough to scan
-  // (passLevel in cmd/client/ticket/qr.go does the same). And the details in
-  // a link are in letters a QR code packs tighter, which
-  // qr-code-styling only does for a whole text, so the code is worked out here.
+  // (passLevel in cmd/client/ticket/qr.go does the same).
+  level( data ) { return data.length > 64 ? "M" : "Q"; },
+
+  // The code's squares, from vendor/qrcode.js. The details in a link are in
+  // letters a QR code packs tighter, which qr-code-styling only does for a
+  // whole text, so the code is worked out here.
   //
   // Never version 7: the cross covers the mark in its middle, and some scanners
   // then cannot read it (passCode in qr.go does the same).
+  layout( data ) {
+    const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
+    const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
+    const parts = info ? [ [ address , "Alphanumeric" ] , [ barcode , "Byte" ] , [ info , "Alphanumeric" ] ] : [ [ data , whole ] ];
+    const drawn = ( version ) => {
+      const made = qrcode( version , this.level( data ) );
+      parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );
+      made.make();
+      return made;
+    };
+    const smallest = drawn( 0 );
+    return smallest.getModuleCount() === 45 ? drawn( 8 ) : smallest;
+  },
+
+  // Every QR code here is in this one style, with the cross in the middle.
   styled( data , size , color ) {
-    const level = data.length > 64 ? "M" : "Q";
     const code = new QRCodeStyling( {
       width: size , height: size , type: "canvas" , data: "" , image: "/img/verified.png",
-      qrOptions: { errorCorrectionLevel: level },
+      qrOptions: { errorCorrectionLevel: this.level( data ) },
       dotsOptions: { color: color , type: "classy-rounded" },
       cornersSquareOptions: { color: color , type: "extra-rounded" },
       backgroundOptions: { color: "#ffffff" },
       imageOptions: { margin: 8 },
     } );
-    const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
-    const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
-    const parts = info ? [ [ address , "Alphanumeric" ] , [ barcode , "Byte" ] , [ info , "Alphanumeric" ] ] : [ [ data , whole ] ];
-    const drawn = ( version ) => {
-      const made = qrcode( version , level );
-      parts.forEach( ( [ text , mode ] ) => made.addData( text , mode ) );
-      made.make();
-      return made;
-    };
-    const smallest = drawn( 0 ) , best = smallest.getModuleCount() === 45 ? drawn( 8 ) : smallest;
+    const best = this.layout( data );
     const paint = code._setupCanvas;
     code._setupCanvas = function () { this._qr = best; return paint.call( this ); };
     code.update( { data: data } );
