@@ -11,7 +11,6 @@ import (
 	log "log"
 	http "net/http"
 	os "os"
-	filepath "path/filepath"
 	runtime "runtime"
 	time "time"
 )
@@ -56,10 +55,7 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client ) ( up
 	key := osKey()
 	if version == "dev" || key == "" { return }
 	path := program( helper.folder )
-	running , err := os.Executable()
-	if err != nil { return }
-	if same , _ := filepath.EvalSymlinks( running ); same != "" { running = same }
-	if installed , _ := filepath.EvalSymlinks( path ); installed != running { return }
+	if installedCopy( helper.folder ) == false { return }
 	var listed struct {
 		Version string            `json:"version"`
 		Files   map[string]string `json:"files"`

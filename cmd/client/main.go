@@ -25,6 +25,7 @@ const usage = `usage: closet <command>
                          is installed)
   uninstall              remove it
   serve                  run it here
+  keep                   run it here, unless it is already running
   version                say which build this is
 
   -folder <path> <command>   keep everything in <path>, for trying it out
@@ -54,7 +55,13 @@ func main() {
 			if running() == false { command = "serve-and-open" }
 		}
 		switch command {
-		case "serve": err = serve( folder , false )
+		case "serve":
+			if adopt( folder ) { return }
+			err = serve( folder , false )
+		// What Windows runs every minute.
+		case "keep":
+			if running() { return }
+			err = serve( folder , false )
 		case "serve-and-open": err = serve( folder , true )
 		case "open": err = openCloset( folder )
 		case "install": err = install( folder , rest )

@@ -21,8 +21,8 @@ func program( folder string ) ( path string ) {
 	return
 }
 
-// install copies this program to folder, for the closet at address, starts
-// it now and at each login, puts Masters Closet among the computer's programs
+// install copies this program to folder, for the closet at address, has the
+// system start it now and keep it running, puts Masters Closet among the computer's programs
 // (it opens the closet in the browser), and opens the closet.
 func install( folder string , addresses []string ) ( err error ) {
 	if len( addresses ) != 1 {
@@ -35,7 +35,8 @@ func install( folder string , addresses []string ) ( err error ) {
 	if err != nil { return }
 	content , err := os.ReadFile( self_path )
 	if err != nil { return }
-	if err = stopRunning( folder ); err != nil { return }
+	// No longer kept running first: the system would start the old copy again.
+	if err = errors.Join( notAtLogin() , stopRunning( folder ) ); err != nil { return }
 	if same , _ := filepath.EvalSymlinks( self_path ); same != program( folder ) {
 		if err = write( program( folder ) , content ); err != nil { return }
 	}
@@ -53,6 +54,24 @@ func install( folder string , addresses []string ) ( err error ) {
 		time.Sleep( 200 * time.Millisecond )
 	}
 	err = errors.New( "it is installed, but did not start" )
+	return
+}
+
+// installedCopy says whether this program is the copy installed in folder.
+func installedCopy( folder string ) ( is bool ) {
+	running , err := os.Executable()
+	if err != nil { return }
+	if same , _ := filepath.EvalSymlinks( running ); same != "" { running = same }
+	installed , _ := filepath.EvalSymlinks( program( folder ) )
+	is = installed == running
+	return
+}
+
+// adoptable says whether this is the account's own installed copy, not one
+// being tried out: only that is handed to the system to keep running.
+func adoptable( folder string ) ( is bool ) {
+	usual , err := dataFolder()
+	is = err == nil && version != "dev" && folder == usual && installedCopy( folder )
 	return
 }
 

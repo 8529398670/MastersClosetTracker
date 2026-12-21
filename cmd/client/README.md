@@ -22,13 +22,31 @@ removes the fetched copy. A file fetched with curl is not marked as
 downloaded, so neither the browser's download checks nor Windows SmartScreen
 or macOS Gatekeeper stop it. Nothing in the command is secret.
 
-`install` copies itself into the account's own folder, starts, starts again at
-each login, puts Masters Closet among the computer's programs (it opens the
+`install` copies itself into the account's own folder, has the system start it
+and keep it running (below), puts Masters Closet among the computer's programs (it opens the
 closet in the browser), and opens the closet. No administrator is needed.
 
 `scripts/build_client.sh` builds every kind into `.run/clients/`.
 `gitPushUpdate.sh` runs it and copies them to the live server's `clients`
 folder, which `docker/run.sh` mounts at `/app/clients`.
+
+## Always running
+
+Nobody has to start it. The system starts it, and starts it again if it ends:
+
+| System | Kept running by | Starts | Back after a crash |
+|---|---|---|---|
+| Windows | The Run key, and a scheduled task (`MastersCloset-<account id>`) that starts it when it is not running | At sign-in | Within a minute |
+| macOS | A launchd agent (`org.masterscloset.client`) | At sign-in | Within seconds |
+| Linux | A systemd service of the account (`masters-closet.service`), with lingering on | With the computer | Within seconds |
+
+It belongs to the account that installed it, not to the whole computer: on
+Windows, printers and their preferences are the account's own, and a system
+service would not see them. Each account that uses the closet on a laptop
+installs it once.
+
+A Linux without systemd starts it at sign-in only. A copy installed before this
+is changed over when it updates itself.
 
 ## Printing
 
@@ -65,6 +83,7 @@ other program to print.
 | `open` | Opens the closet in the browser (what the icon does) |
 | `uninstall` | Removes it and its settings |
 | `serve` | Runs it here |
+| `keep` | Runs it here unless it is already running (what the Windows task runs) |
 | `version` | Says which build it is |
 | `-folder <path> <command>` | Keeps everything in `<path>`, for trying it without installing |
 

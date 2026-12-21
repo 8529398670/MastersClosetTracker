@@ -1,13 +1,20 @@
 package main
 
 import (
+	bytes "bytes"
+	binary "encoding/binary"
+	xml "encoding/xml"
 	errors "errors"
+	fmt "fmt"
+	log "log"
 	os "os"
 	exec "os/exec"
 	filepath "path/filepath"
 	strings "strings"
 	syscall "syscall"
+	utf16 "unicode/utf16"
 
+	windows "golang.org/x/sys/windows"
 	registry "golang.org/x/sys/windows/registry"
 )
 
@@ -16,17 +23,121 @@ const (
 	runName = "MastersCloset"
 )
 
+// taskFile is a scheduled task of the account's own, which needs no
+// administrator: every minute it starts the helper unless one is running. It
+// runs in the account, not as a system service, because printers and their
+// preferences belong to the account. Without these settings Windows would not
+// start it on battery, and would end it after three days.
+const taskFile = `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Keeps the Masters Closet print helper running.</Description></RegistrationInfo>
+  <Triggers>
+    <TimeTrigger>
+      <Repetition><Interval>PT1M</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>
+      <StartBoundary>2020-01-01T00:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author"><UserId>%s</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec><Command>%s</Command><Arguments>keep</Arguments></Exec>
+  </Actions>
+</Task>
+`
+
+// taskText is the task for the account with this id, as Windows reads it:
+// UTF-16 with its mark.
+func taskText( folder string , account string ) ( content []byte , err error ) {
+	var path bytes.Buffer
+	if err = xml.EscapeText( &path , []byte( program( folder ) ) ); err != nil { return }
+	content = []byte{ 0xff , 0xfe }
+	for _ , unit := range utf16.Encode( []rune( fmt.Sprintf( taskFile , account , path.String() ) ) ) { content = binary.LittleEndian.AppendUint16( content , unit ) }
+	return
+}
+
+// accountID is the signed-in account's SID.
+func accountID() ( id string , err error ) {
+	user , err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil { return }
+	id = user.User.Sid.String()
+	return
+}
+
+// Each account of the computer has its own task.
+func taskName( account string ) ( name string ) {
+	name = runName + "-" + account
+	return
+}
+
+func schtasks( arguments ...string ) ( err error ) {
+	command := exec.Command( filepath.Join( os.Getenv( "SystemRoot" ) , "System32" , "schtasks.exe" ) , arguments... )
+	command.SysProcAttr = &syscall.SysProcAttr{ HideWindow: true }
+	output , err := command.CombinedOutput()
+	if err != nil { err = fmt.Errorf( "schtasks: %w %s" , err , bytes.TrimSpace( output ) ) }
+	return
+}
+
+func keepRunning( folder string ) ( err error ) {
+	account , err := accountID()
+	if err != nil { return }
+	content , err := taskText( folder , account )
+	if err != nil { return }
+	path := filepath.Join( folder , "task.xml" )
+	if err = os.WriteFile( path , content , 0o600 ); err != nil { return }
+	defer os.Remove( path )
+	err = schtasks( "/Create" , "/TN" , taskName( account ) , "/XML" , path , "/F" )
+	return
+}
+
+func notKeptRunning() ( err error ) {
+	account , err := accountID()
+	if err != nil { return }
+	if missing := schtasks( "/Query" , "/TN" , taskName( account ) ); missing != nil { return }
+	err = schtasks( "/Delete" , "/TN" , taskName( account ) , "/F" )
+	return
+}
+
+// adopt gives a copy installed before there was a task its task, and leaves it
+// running.
+func adopt( folder string ) ( moved bool ) {
+	if adoptable( folder ) == false { return }
+	if err := keepRunning( folder ); err != nil { log.Printf( "the task: %v" , err ) }
+	return
+}
+
+// startAtLogin starts it now and at sign-in, and has Windows keep it running.
 func startAtLogin( folder string ) ( err error ) {
 	key , _ , err := registry.CreateKey( registry.CURRENT_USER , runKey , registry.SET_VALUE )
 	if err != nil { return }
 	defer key.Close()
 	if err = key.SetStringValue( runName , `"` + program( folder ) + `" serve` ); err != nil { return }
+	// Where an administrator forbids tasks, it still starts at sign-in.
+	if failed := keepRunning( folder ); failed != nil { log.Printf( "the task: %v" , failed ) }
 	err = background( folder )
 	return
 }
 
 func notAtLogin() ( err error ) {
+	if err = notKeptRunning(); err != nil { return }
 	key , err := registry.OpenKey( registry.CURRENT_USER , runKey , registry.SET_VALUE )
+	if errors.Is( err , registry.ErrNotExist ) { return nil }
 	if err != nil { return }
 	defer key.Close()
 	if err = key.DeleteValue( runName ); errors.Is( err , registry.ErrNotExist ) { err = nil }

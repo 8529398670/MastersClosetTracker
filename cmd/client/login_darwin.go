@@ -2,12 +2,10 @@ package main
 
 import (
 	bytes "bytes"
-	context "context"
 	xml "encoding/xml"
 	fmt "fmt"
 	log "log"
 	os "os"
-	exec "os/exec"
 	filepath "path/filepath"
 	strings "strings"
 )
@@ -63,18 +61,6 @@ func notAtLogin() ( err error ) {
 	return
 }
 
-// run answers what the command printed, in the error when it fails.
-func run( command string , arguments ...string ) ( output []byte , err error ) {
-	ctx , cancel := context.WithTimeout( context.Background() , sendWait )
-	defer cancel()
-	running := exec.CommandContext( ctx , command , arguments... )
-	output , err = running.CombinedOutput()
-	output = bytes.TrimSpace( output )
-	if ctx.Err() != nil { err = ctx.Err() }
-	if err != nil { err = fmt.Errorf( "%w %s" , err , output ) }
-	return
-}
-
 // The icon: Masters Closet in the user's Applications, which runs "open".
 const launcherPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -126,3 +112,7 @@ func relaunch( folder string ) ( err error ) {
 	os.Exit( 75 )
 	return
 }
+
+// adopt has nothing to do: every install here is a launchd agent, which starts
+// at sign-in and is started again when it ends by itself.
+func adopt( folder string ) ( moved bool ) { return }
