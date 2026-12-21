@@ -9,6 +9,7 @@ import (
 	log "log"
 	net "net"
 	http "net/http"
+	slices "slices"
 	strings "strings"
 	sync "sync"
 	time "time"
@@ -50,6 +51,8 @@ type helper struct {
 	printing sync.Mutex
 	printers func() ( []printer , error )
 	send     func( printer string , speed int , width float64 , height float64 , tickets []ticket.Ticket ) ( on paper , err error )
+	// paper says what is loaded in a printer, for the list. Nil skips it.
+	paper func( printer string ) []paper
 }
 
 // order is what the page sends to /print. Nothing in it is a path or a
@@ -78,10 +81,15 @@ func serve( folder string , show bool ) ( err error ) {
 		IdleConnTimeout:       90 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
-	helper := &helper{ folder: folder , closet: found.Closet , settings: found , stop: stop , printers: printers , send: send }
+	helper := &helper{ folder: folder , closet: found.Closet , settings: found , stop: stop , printers: printers , send: send , paper: paperIn }
 	// What an update left behind on Windows.
 	_ = os.Remove( program( folder ) + ".old" )
 	go helper.keepCurrent( ctx , &http.Client{ Transport: transport , Timeout: 5 * time.Minute } )
+	// The printers are asked what paper they have now, so that the first
+	// ticket does not wait for one to wake.
+	go func() {
+		if list , failed := printers(); failed == nil { helper.withPaper( list ) }
+	}()
 
 	server := &http.Server{ Addr: address , Handler: helper , ReadHeaderTimeout: 10 * time.Second , IdleTimeout: 2 * time.Minute , MaxHeaderBytes: 64 << 10 }
 	listener , err := net.Listen( "tcp" , address )
@@ -163,6 +171,7 @@ func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request )
 			refuse( w , http.StatusInternalServerError , "printer_failed" , err.Error() )
 			return
 		}
+		list = helper.withPaper( list )
 		reply := map[string]any{ "version": version , "printers": append( []printer{} , list... ) }
 		// Which of them the pin Closet Settings keeps names now, or null.
 		if pin := r.URL.Query().Get( "pin" ); pin != "" {
@@ -173,6 +182,33 @@ func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request )
 	case "POST /print": helper.print( w , r )
 	default: refuse( w , http.StatusNotFound , "printer_refused" , "" )
 	}
+}
+
+// paperWait is how long the list waits for printers to say what paper they
+// have. One still asking finishes on its own, and is remembered for printing.
+const paperWait = 6 * time.Second
+
+// withPaper adds what paper each printer has, as far as they answer in time.
+func ( helper *helper ) withPaper( list []printer ) ( out []printer ) {
+	out = slices.Clone( list )
+	if helper.paper == nil { return }
+	type answered struct {
+		at    int
+		ready []paper
+	}
+	answers := make( chan answered , len( out ) )
+	for at , each := range out {
+		go func() { answers <- answered{ at , helper.paper( each.Name ) } }()
+	}
+	timer := time.NewTimer( paperWait )
+	defer timer.Stop()
+	for range out {
+		select {
+		case got := <-answers: out[ got.at ].Paper = got.ready
+		case <-timer.C: return
+		}
+	}
+	return
 }
 
 func ( helper *helper ) print( w http.ResponseWriter , r *http.Request ) {

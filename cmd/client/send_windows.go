@@ -83,6 +83,7 @@ func printers() ( list []printer , err error ) {
 		usual , _ , _ = strings.Cut( device , "," )
 		settings.Close()
 	}
+	containers , models := devices()
 	for _ , name := range names {
 		each := printer{ Name: name , Default: name == usual }
 		if local , failed := registry.OpenKey( registry.LOCAL_MACHINE , `SYSTEM\CurrentControlSet\Control\Print\Printers\` + name , registry.QUERY_VALUE ); failed == nil {
@@ -93,9 +94,90 @@ func printers() ( list []printer , err error ) {
 			if id , _ , missing := plugged.GetStringValue( "DeviceInstanceId" ); missing == nil && id != "" { each.ids = append( each.ids , id ) }
 			plugged.Close()
 		}
+		if container := containers[ name ]; container != "" {
+			each.Serial = "uuid:" + container
+			each.ids = append( each.ids , each.Serial )
+			if model := models[ container ]; model != "" { each.Model = model }
+		}
 		list = append( list , each )
 	}
 	list = withPins( list )
+	return
+}
+
+// devices reads what Windows knows of the machines behind its printers: each
+// print queue's container, which is the device itself (a network printer's own
+// uuid, the same as on a Mac), by the queue's name, and each device's model by
+// its container. A renamed queue keeps its container.
+func devices() ( containers map[string]string , models map[string]string ) {
+	containers , models = map[string]string{} , map[string]string{}
+	const enum = `SYSTEM\CurrentControlSet\Enum\`
+	// The container of a device that has none of its own.
+	const none = "00000000-0000-0000-ffff-ffffffffffff"
+	each := func( path string , read func( key registry.Key ) ) {
+		parent , err := registry.OpenKey( registry.LOCAL_MACHINE , enum + path , registry.ENUMERATE_SUB_KEYS )
+		if err != nil { return }
+		defer parent.Close()
+		names , _ := parent.ReadSubKeyNames( -1 )
+		for _ , name := range names {
+			if key , err := registry.OpenKey( registry.LOCAL_MACHINE , enum + path + `\` + name , registry.QUERY_VALUE ); err == nil {
+				read( key )
+				key.Close()
+			}
+		}
+	}
+	container := func( key registry.Key ) ( id string ) {
+		id , _ , _ = key.GetStringValue( "ContainerID" )
+		id = strings.ToLower( strings.Trim( id , "{}" ) )
+		if id == none { id = "" }
+		return
+	}
+	each( `SWD\PRINTENUM` , func( key registry.Key ) {
+		name , _ , _ := key.GetStringValue( "FriendlyName" )
+		if id := container( key ); name != "" && id != "" { containers[ name ] = id }
+	} )
+	// The device's own name, such as "Brother MFC-J4535DW [b4220076eedc]",
+	// with its address left off; a USB printer's description.
+	named := func( key registry.Key ) {
+		id := container( key )
+		if id == "" || models[ id ] != "" { return }
+		model , _ , _ := key.GetStringValue( "FriendlyName" )
+		if model == "" {
+			model , _ , _ = key.GetStringValue( "DeviceDesc" )
+			if _ , after , found := strings.Cut( model , ";" ); found { model = after }
+		}
+		if open := strings.LastIndex( model , " [" ); open > 0 && strings.HasSuffix( model , "]" ) { model = model[ :open ] }
+		models[ id ] = strings.TrimSpace( model )
+	}
+	each( `SWD\DAFWSDProvider` , named )
+	usb , err := registry.OpenKey( registry.LOCAL_MACHINE , enum + `USBPRINT` , registry.ENUMERATE_SUB_KEYS )
+	if err == nil {
+		kinds , _ := usb.ReadSubKeyNames( -1 )
+		usb.Close()
+		for _ , kind := range kinds { each( `USBPRINT\` + kind , named ) }
+	}
+	return
+}
+
+// paperIn is the paper set in a printer's preferences, which is what Windows
+// prints on, or nothing when the printer cannot be opened.
+func paperIn( printer string ) ( ready []paper ) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	driver , err := windows.UTF16PtrFromString( "WINSPOOL" )
+	if err != nil { return }
+	device , err := windows.UTF16PtrFromString( printer )
+	if err != nil { return }
+	page , _ , _ := createDC.Call( uintptr( unsafe.Pointer( driver ) ) , uintptr( unsafe.Pointer( device ) ) , 0 , 0 )
+	if page == 0 { return }
+	defer deleteDC.Call( page )
+	has := func( what uintptr ) float64 {
+		answer , _ , _ := getDeviceCaps.Call( page , what )
+		return float64( int32( answer ) )
+	}
+	if across , down := has( dotsAcross ) , has( dotsDown ); across > 0 && down > 0 && has( paperWide ) > 0 && has( paperHigh ) > 0 {
+		ready = []paper{ { Width: math.Round( has( paperWide ) / across * 100 ) / 100 , Height: math.Round( has( paperHigh ) / down * 100 ) / 100 } }
+	}
 	return
 }
 

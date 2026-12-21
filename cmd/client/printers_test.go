@@ -41,3 +41,12 @@ func TestAPinFindsItsPrinter( t *testing.T ) {
 	twin.Name = "Third Zebra"
 	if found , ok := pinnedIn( []printer{ sameModel , twin } , pin ); ok { t.Errorf( "guessed %q" , found.Name ) }
 }
+
+// A network printer renamed on the network gets a new queue from the computer,
+// with a new name, uuid and address: the uuid it announces finds it again.
+func TestARenamedNetworkPrinterIsFoundAgain( t *testing.T ) {
+	before := printer{ Name: "Brother_MFC_J4535DW" , Model: "Brother MFC-J4535DW-AirPrint" , Serial: "uuid:e3248000" , ids: []string{ "urn:uuid:1" , "dnssd://Brother%20MFC._ipps._tcp.local./?uuid=e3248000" , "uuid:e3248000" } }
+	after := printer{ Name: "_4BARCODE_4B_2054N" , Model: before.Model , Serial: before.Serial , ids: []string{ "urn:uuid:2" , "dnssd://_4BARCODE_4B_2054N._ipps._tcp.local./?uuid=e3248000" , "uuid:e3248000" } }
+	other := printer{ Name: "Second Brother" , Model: before.Model , Serial: "uuid:ffff" , ids: []string{ "urn:uuid:3" , "uuid:ffff" } }
+	if found , ok := pinnedIn( []printer{ other , after } , pinOf( before ) ); ok == false || found.Name != after.Name { t.Errorf( "found %q (%v)" , found.Name , ok ) }
+}

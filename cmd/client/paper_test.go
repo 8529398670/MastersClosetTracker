@@ -20,3 +20,7 @@ func TestChoose( t *testing.T ) {
 		if got := choose( papers( each.loaded ) , 4 , 6 ); got.Name != each.want { t.Errorf( "%q: %q, not %q" , each.loaded , got.Name , each.want ) }
 	}
 }
+
+func TestPapersAreListedOnce( t *testing.T ) {
+	if got := papers( "na_letter_8.5x11in,na_letter_8.5x11in,na_index-4x6_4x6in" ); len( got ) != 2 { t.Errorf( "%+v" , got ) }
+}

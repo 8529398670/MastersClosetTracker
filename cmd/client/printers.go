@@ -13,6 +13,13 @@ type printer struct {
 	Name    string `json:"name"`
 	Model   string `json:"model"`
 	Default bool   `json:"default"`
+	// Serial is what stays the same when the printer or its queue is renamed:
+	// a USB printer's serial number, or a network printer's own uuid. Empty
+	// when the system does not say.
+	Serial string `json:"serial"`
+	// Paper is what is loaded in it, or set in its preferences on Windows.
+	// Empty when it does not say.
+	Paper []paper `json:"paper"`
 	// What Closet Settings keeps for this laptop, and sends back to print.
 	Pin string `json:"pin"`
 	// Its lasting marks, from the printing system: CUPS's printer-uuid and

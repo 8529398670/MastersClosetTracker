@@ -120,6 +120,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       text = ClosetPrinter.reason( error );
     }
     Dom.text( state , text );
+    this.listPrinters( answer ? answer.printers : [] );
     if ( !at || !answer ) return;
     const chosen = at.input.value;
     const pinned = answer.pinned || null;
@@ -129,6 +130,21 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     at.input.replaceChildren( this.printerOption( "" , null ) , ...options );
     at.input.value = chosen;
     if ( at.input.value !== chosen ) at.input.value = at.start;
+  },
+
+  // Lists what the print helper sees: each printer's model, what finds it
+  // again after a rename, and the paper loaded in it.
+  listPrinters( printers ) {
+    const list = Dom.get( "closet-printer-list" );
+    const inches = ( size ) => Math.round( size * 100 ) / 100;
+    const paper = ( each ) => ( each.paper || [] ).map( ( one ) => inches( one.width ) + " x " + inches( one.height ) + " in" ).join( ", " );
+    list.replaceChildren( ...printers.map( ( each ) => Dom.el( "li" , { text: ClosetScreens.text( "printer_detail" , {
+      name: each.name,
+      model: each.model || ClosetScreens.text( "printer_unknown_model" ),
+      id: each.serial || ClosetScreens.text( "printer_no_id" ),
+      paper: paper( each ) || ClosetScreens.text( "printer_paper_unknown" ),
+    } ) } ) ) );
+    Dom.show( list , printers.length > 0 );
   },
 
   // An option of the printer list. each: a printer the client knows, or null

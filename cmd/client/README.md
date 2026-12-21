@@ -33,18 +33,25 @@ folder, which `docker/run.sh` mounts at `/app/clients`.
 ## Printing
 
 Pick the printer in the closet, under Closet settings, This laptop. The list
-is what the client sees, with the computer's default marked. The choice is
-kept by what lasts about the printer, not its name: on macOS and Linux CUPS's
-printer uuid and device address (a USB printer's has its serial number), on
-Windows its device instance id (the same) and driver. When the computer renames
-the printer, or it comes back on another USB port as "(Copy 1)", it is still
-found. A printer that is not connected says so.
+is what the helper sees, with the computer's default marked, and for each
+printer its model, its ID and the paper loaded in it. Fax queues are left out.
 
-On a Mac or Linux, a network printer is asked what paper is in it. A ticket
-goes on its own size when that is loaded, and otherwise at that size in the
-middle of the smallest loaded paper it fits on. A printer that does not say,
-such as one on a USB cable, gets the ticket's own size. On Windows, the paper
-is the one set in the printer's preferences: set it to 4x6 for a label printer.
+The choice is kept by what lasts about the printer, not its name. Its ID is
+the device's own: a network printer's uuid (the same on a Mac and on Windows,
+where it is the print queue's container), or a USB printer's serial number.
+CUPS's queue uuid and address, and Windows's device instance id, are kept too.
+When the printer is renamed, on the computer or on the network, or it comes
+back on another USB port as "(Copy 1)", it is still found; without an ID, by
+its model and then its name. A printer that is not connected says so.
+
+On a Mac or Linux, a network printer is asked what paper is in it, when the
+helper starts and whenever the list is shown. A ticket goes on its own size
+when that is loaded, and otherwise at that size in the middle of the smallest
+loaded paper it fits on. One that is asleep and does not answer in time gets
+the paper it last said it had, or else the paper CUPS set up for it. A printer
+on a USB cable, which does not say, gets the ticket's own size. On Windows,
+the paper is the one set in the printer's preferences: set it to 4x6 for a
+label printer.
 
 On Windows it draws the ticket at the printer's own dots and hands it to
 Windows (GDI). On macOS and Linux it sends a PDF to CUPS over IPP. It runs no

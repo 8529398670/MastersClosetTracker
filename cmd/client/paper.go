@@ -3,6 +3,7 @@ package main
 import (
 	math "math"
 	regexp "regexp"
+	slices "slices"
 	strconv "strconv"
 	strings "strings"
 )
@@ -10,9 +11,9 @@ import (
 // paper is a size in inches. Its name is the one printers use for it (PWG
 // 5101.1), or empty for the size the closet asked for.
 type paper struct {
-	Name   string
-	Width  float64
-	Height float64
+	Name   string  `json:"name"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
 }
 
 var paperName = regexp.MustCompile( `_([0-9.]+)x([0-9.]+)(in|mm)$` )
@@ -30,6 +31,7 @@ func papers( list string ) ( found []paper ) {
 		height , _ := strconv.ParseFloat( parts[ 2 ] , 64 )
 		if parts[ 3 ] == "mm" { width , height = width / 25.4 , height / 25.4 }
 		if width < 1 || height < 1 { continue }
+		if slices.ContainsFunc( found , func( each paper ) bool { return each.Name == name } ) { continue }
 		found = append( found , paper{ Name: name , Width: width , Height: height } )
 	}
 	return

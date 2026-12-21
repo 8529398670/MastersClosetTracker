@@ -3,9 +3,12 @@
 package main
 
 import (
+	binary "encoding/binary"
 	errors "errors"
 	fmt "fmt"
+	url "net/url"
 	user "os/user"
+	strings "strings"
 
 	ticket "github.com/8529398670/MastersClosetTracker/cmd/client/ticket"
 )
@@ -13,7 +16,7 @@ import (
 // printers are this computer's printers, as CUPS knows them.
 func printers() ( list []printer , err error ) {
 	asked := []attribute{ { ippKeyword , "requested-attributes" , "printer-name" } }
-	for _ , more := range []string{ "printer-uuid" , "device-uri" , "printer-make-and-model" } { asked = append( asked , attribute{ ippKeyword , "" , more } ) }
+	for _ , more := range []string{ "printer-uuid" , "device-uri" , "printer-make-and-model" , "printer-type" } { asked = append( asked , attribute{ ippKeyword , "" , more } ) }
 	groups , err := ippAsk( cups , "http://localhost/" , ippRequest( ippGetPrinters , asked , nil , nil ) )
 	// There are none at all.
 	if errors.Is( err , errNotFound ) { return nil , nil }
@@ -27,14 +30,36 @@ func printers() ( list []printer , err error ) {
 	// The first group is about the answer itself.
 	for _ , group := range groups {
 		name := first( group , "printer-name" )
-		if name == "" { continue }
-		each := printer{ Name: name , Model: first( group , "printer-make-and-model" ) , Default: name == usual }
-		for _ , id := range []string{ first( group , "printer-uuid" ) , first( group , "device-uri" ) } {
+		// A fax queue shares its device with the printer: tickets are not faxed.
+		if name == "" || cupsFax( first( group , "printer-type" ) ) { continue }
+		address := first( group , "device-uri" )
+		each := printer{ Name: name , Model: first( group , "printer-make-and-model" ) , Default: name == usual , Serial: serialIn( address ) }
+		for _ , id := range []string{ first( group , "printer-uuid" ) , address , each.Serial } {
 			if id != "" { each.ids = append( each.ids , id ) }
 		}
 		list = append( list , each )
 	}
 	list = withPins( list )
+	return
+}
+
+// cupsFax answers whether a printer-type (an enum, sent as four bytes) has
+// CUPS_PRINTER_FAX.
+func cupsFax( kind string ) bool {
+	return len( kind ) == 4 && binary.BigEndian.Uint32( []byte( kind ) ) & 0x40000 != 0
+}
+
+// serialIn is what in a printer's address stays when it is renamed: a USB
+// printer's serial number, or the uuid a network printer announces itself
+// with (dnssd://Name._ipps._tcp.local./?uuid=...). Empty for other addresses.
+func serialIn( address string ) ( serial string ) {
+	at , err := url.Parse( address )
+	if err != nil { return }
+	asked := at.Query()
+	switch {
+	case asked.Get( "serial" ) != "": serial = "serial:" + asked.Get( "serial" )
+	case asked.Get( "uuid" ) != "": serial = "uuid:" + strings.ToLower( asked.Get( "uuid" ) )
+	}
 	return
 }
 

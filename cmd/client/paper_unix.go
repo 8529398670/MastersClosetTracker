@@ -17,24 +17,44 @@ import (
 // looking for one takes a moment.
 var found sync.Map
 
-// loaded is the paper in a printer, or nothing when it does not say: one on a
-// cable, switched off, or too old to know. It then gets the size asked for.
+// lastLoaded keeps the paper each network printer last said it had, by its
+// address, for when it is asleep and does not answer in time.
+var lastLoaded sync.Map
+
+// loaded is the paper in a printer. A network printer is asked; when it does
+// not answer, it is the paper it last said it had, or else the paper CUPS set
+// up for it from what it announced. A printer on a cable, or one too old to
+// say, gets nothing, and then the size asked for.
 func loaded( printer string ) ( ready []paper ) {
 	groups , err := ippAsk( cups , "http://localhost/" , ippRequest( ippGetPrinter , []attribute{
-		{ ippURI , "printer-uri" , queueURI( printer ) } , { ippKeyword , "requested-attributes" , "device-uri" },
+		{ ippURI , "printer-uri" , queueURI( printer ) } , { ippKeyword , "requested-attributes" , "device-uri" } , { ippKeyword , "" , "media-default" },
 	} , nil , nil ) )
 	if err != nil { return }
 	address := strings.Join( values( groups , "device-uri" ) , "" )
+	network := strings.HasPrefix( address , "dnssd://" ) || strings.HasPrefix( address , "ipp://" ) || strings.HasPrefix( address , "ipps://" )
+	if network == false { return }
+	if ready = asked( address ); len( ready ) > 0 {
+		lastLoaded.Store( address , ready )
+		return
+	}
+	if known , ok := lastLoaded.Load( address ); ok { return known.([]paper) }
+	ready = papers( strings.Join( values( groups , "media-default" ) , "," ) )
+	return
+}
+
+// asked is what paper a network printer says it has, or nothing when it does
+// not answer.
+func asked( address string ) ( ready []paper ) {
 	place := address
 	if known , ok := found.Load( address ); ok {
 		place = known.(string)
 	} else if strings.HasPrefix( address , "dnssd://" ) { place = find( address ) }
 	at , err := url.Parse( place )
 	if err != nil || ( at.Scheme != "ipp" && at.Scheme != "ipps" ) { return }
-	asked := *at
-	asked.Scheme = map[string]string{ "ipp": "http" , "ipps": "https" }[ at.Scheme ]
-	if at.Port() == "" { asked.Host = net.JoinHostPort( at.Hostname() , "631" ) }
-	groups , err = ippAsk( nearby , asked.String() , ippRequest( ippGetPrinter , []attribute{
+	question := *at
+	question.Scheme = map[string]string{ "ipp": "http" , "ipps": "https" }[ at.Scheme ]
+	if at.Port() == "" { question.Host = net.JoinHostPort( at.Hostname() , "631" ) }
+	groups , err := ippAsk( nearby , question.String() , ippRequest( ippGetPrinter , []attribute{
 		{ ippURI , "printer-uri" , place } , { ippKeyword , "requested-attributes" , "media-ready" },
 	} , nil , nil ) )
 	if err != nil {
@@ -44,6 +64,21 @@ func loaded( printer string ) ( ready []paper ) {
 	found.Store( address , place )
 	ready = papers( strings.Join( values( groups , "media-ready" ) , "," ) )
 	return
+}
+
+// paperIn is what loaded says, for the printer list. A network printer that
+// has said before is not waited for: that is answered, and it is asked again
+// meanwhile.
+func paperIn( printer string ) ( ready []paper ) {
+	groups , err := ippAsk( cups , "http://localhost/" , ippRequest( ippGetPrinter , []attribute{
+		{ ippURI , "printer-uri" , queueURI( printer ) } , { ippKeyword , "requested-attributes" , "device-uri" },
+	} , nil , nil ) )
+	if err != nil { return }
+	if known , ok := lastLoaded.Load( strings.Join( values( groups , "device-uri" ) , "" ) ); ok {
+		go loaded( printer )
+		return known.([]paper)
+	}
+	return loaded( printer )
 }
 
 // values are what any of the groups has under a name.
@@ -80,7 +115,7 @@ func find( address string ) ( place string ) {
 	defer socket.Close()
 	answer := make( []byte , 9000 )
 	// Wi-Fi may lose one, and a printer may be asleep.
-	for range 5 {
+	for range 8 {
 		if _ , err = socket.WriteToUDP( question , &net.UDPAddr{ IP: net.IPv4( 224 , 0 , 0 , 251 ) , Port: 5353 } ); err != nil { return }
 		_ = socket.SetReadDeadline( time.Now().Add( time.Second ) )
 		for {
