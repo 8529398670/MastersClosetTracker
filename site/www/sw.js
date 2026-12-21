@@ -14,12 +14,14 @@ self.addEventListener( "activate" , ( event ) => {
 } );
 
 // What is after the "#" is never part of a request, so one copy of the first
-// page serves every family.
+// page serves every family. Scripts and styles are kept by their version, so a
+// page never gets those of another release.
 self.addEventListener( "fetch" , ( event ) => {
   const { request } = event;
   const url = new URL( request.url );
-  if ( request.method !== "GET" || url.origin !== self.location.origin || !FILES.includes( url.pathname ) ) return;
-  event.respondWith( answer( event , url.pathname ) );
+  if ( request.method !== "GET" || url.origin !== self.location.origin ) return;
+  const path = [ url.pathname + url.search , url.pathname ].find( ( each ) => FILES.includes( each ) );
+  if ( path ) event.respondWith( answer( event , path ) );
 } );
 
 async function answer( event , path ) {

@@ -12,6 +12,7 @@ import (
 	os "os"
 	path "path"
 	filepath "path/filepath"
+	regexp "regexp"
 	slices "slices"
 	strings "strings"
 	time "time"
@@ -63,6 +64,9 @@ var words = []string{
 	"size_hint" , "size_full" , "name_needed" , "pass_label" , "logo",
 }
 
+// asked is a script or stylesheet as a page asks for it.
+var asked = regexp.MustCompile( `(src|href)="(/[^"?]+\.(?:js|css))"` )
+
 const htmlType = "text/html; charset=utf-8"
 
 type file struct {
@@ -102,8 +106,19 @@ func newSite( settings Settings , root string ) ( made *site , err error ) {
 	made.files[ "/api/language" ] = newFile( "application/json" , language )
 
 	fill := strings.NewReplacer( "{{key}}" , html.EscapeString( settings.Key ) , "{{calendar}}" , html.EscapeString( settings.Calendar ) )
+	// Pages ask for each script and stylesheet by its content: /site/phone.js?v=...
+	// A proxy like Cloudflare can tell phones to keep those for hours, whatever
+	// Cache-Control says here, and an old script cannot read a new ticket.
+	versioned := map[string]string{}
 	for _ , at := range []string{ "/" , "/join" } {
-		made.files[ at ] = newFile( htmlType , []byte( fill.Replace( string( made.files[ at ].content ) ) ) )
+		page := asked.ReplaceAllStringFunc( fill.Replace( string( made.files[ at ].content ) ) , func( found string ) string {
+			parts := asked.FindStringSubmatch( found )
+			wanted , ok := made.files[ parts[ 2 ] ]
+			if ok == false { return found }
+			versioned[ parts[ 2 ] ] = parts[ 2 ] + "?v=" + strings.Trim( wanted.tag , `"` )
+			return parts[ 1 ] + `="` + versioned[ parts[ 2 ] ] + `"`
+		} )
+		made.files[ at ] = newFile( htmlType , []byte( page ) )
 	}
 
 	// The service worker names its copy after everything in it, so a change to
@@ -114,6 +129,9 @@ func newSite( settings Settings , root string ) ( made *site , err error ) {
 	}
 	slices.Sort( list )
 	for _ , at := range list { fmt.Fprintln( whole , at , made.files[ at ].tag ) }
+	for index , at := range list {
+		if address , ok := versioned[ at ]; ok { list[ index ] = address }
+	}
 	encoded , err := json.Marshal( list )
 	if err != nil { return }
 	worker := strings.NewReplacer( "{{release}}" , hex.EncodeToString( whole.Sum( nil )[ :8 ] ) , `"{{files}}"` , string( encoded ) )
@@ -133,7 +151,8 @@ func newSite( settings Settings , root string ) ( made *site , err error ) {
 		"Cross-Origin-Resource-Policy":      "same-origin",
 		"X-Permitted-Cross-Domain-Policies": "none",
 		"Strict-Transport-Security":         "max-age=63072000",
-		// Kept copies are checked each time, so a fix reaches phones at once.
+		// Kept copies are checked each time, so a fix reaches phones at once. A
+		// proxy may change this for scripts and styles, which have versions.
 		"Cache-Control": "no-cache",
 	}
 	return

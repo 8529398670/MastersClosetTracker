@@ -46,6 +46,22 @@ func TestFiles( t *testing.T ) {
 	if worker := ask( made , "GET" , "/sw.js" , "" , nil ).Body.String(); strings.Contains( worker , "{{" ) || strings.Contains( worker , `"/join"` ) == false { t.Error( "the service worker was not filled in" ) }
 }
 
+// Pages and the service worker ask for every script and stylesheet by its
+// version, so a phone never runs a kept one from before with a new page.
+func TestVersions( t *testing.T ) {
+	made := testSite( t )
+	worker := ask( made , "GET" , "/sw.js" , "" , nil ).Body.String()
+	for _ , page := range []string{ "/" , "/join" } {
+		found := regexp.MustCompile( `(?:src|href)="(/[^"]*\.(?:js|css)[^"]*)"` ).FindAllStringSubmatch( ask( made , "GET" , page , "" , nil ).Body.String() , -1 )
+		if len( found ) == 0 { t.Errorf( "%s asks for nothing" , page ) }
+		for _ , each := range found {
+			name , version , _ := strings.Cut( each[ 1 ] , "?v=" )
+			if version == "" || `"` + version + `"` != made.files[ name ].tag { t.Errorf( "%s: %s has no version of its content" , page , each[ 1 ] ) }
+			if strings.Contains( worker , `"` + each[ 1 ] + `"` ) == false || strings.Contains( worker , `"` + name + `"` ) { t.Errorf( "the service worker does not keep %s by its version" , each[ 1 ] ) }
+		}
+	}
+}
+
 // Every word the website's scripts ask for is in what it gets.
 func TestWords( t *testing.T ) {
 	made := testSite( t )
