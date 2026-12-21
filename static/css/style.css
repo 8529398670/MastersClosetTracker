@@ -933,7 +933,7 @@ html:not([data-closet-open]) .view[data-closet] { display: none !important; }
 .closet-shared { border-left: 4px solid var(--app-btn-warning); }
 .closet-code { font-family: var(--bs-font-monospace); letter-spacing: 0.05em; overflow-wrap: anywhere; }
 .closet-fold > summary { cursor: pointer; font-weight: 600; }
-.closet-balance { max-width: 30rem; }
+.closet-balance { overflow-x: auto; }
 .closet-balance tbody th { color: inherit; font-size: inherit; font-weight: 400; letter-spacing: normal; text-transform: none; }
 [data-closet] .list-group { --bs-list-group-bg: var(--app-surface); }
 [data-closet] .form-check-input:checked { border-color: var(--app-accent); background-color: var(--app-accent); }
@@ -971,9 +971,32 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-cross { height: 2rem; width: auto; }
 [data-bs-theme="dark"] .closet-cross { filter: invert(1); }
 
+/* A screen's heading, with its search box and buttons, on one line. */
+.closet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.closet-bar .view-title { margin-right: 0.5rem; }
+
+#check-in-flash { margin-bottom: 0; }
+
 /* The family form. */
+/* Saving stays in reach under a large family. */
+@media (min-width: 768px) {
+  .closet-actions { position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * var(--bs-card-spacer-x)); margin-bottom: calc(-1 * var(--bs-card-spacer-y)); padding: 0.6rem var(--bs-card-spacer-x); border-top: 1px solid var(--app-border); border-radius: 0 0 var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius); background: var(--app-surface); }
+}
 [data-closet] legend.form-label { font-size: 1rem; }
 [data-closet] .btn > .bi + span { margin-left: 0.35rem; }
+/* On a wide desk screen the form is a few full rows, close together, so a
+   family of five fits a small laptop. */
+@media (min-width: 1200px) {
+  .closet-form > .row { --bs-gutter-y: 0.5rem; margin-bottom: 0.5rem !important; }
+  .closet-form .form-label { margin-bottom: 0.15rem; }
+  .closet-form .form-control, .closet-form .form-select { min-height: 0; padding-block: 0.3rem; }
+  .closet-form .closet-member, .closet-form .closet-code-row { margin-bottom: 0.3rem; }
+  .closet-form [data-label-word] { font-size: 0.8rem; }
+  .closet-form .closet-sex { width: 7rem; }
+  .closet-actions { padding-block: 0.4rem; }
+  [data-closet] .closet-head { margin-bottom: 0.5rem; }
+  #check-in-wait, #check-in-flash { padding-block: 0.6rem; }
+}
 .closet-member, .closet-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
 .closet-code-row { flex-wrap: nowrap; }
 .closet-age { width: 5rem; }
@@ -1022,6 +1045,15 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-ticket-with-pass .closet-ticket-pass { grid-row: 1 / span 2; max-width: 110px; font-size: 0.75rem; }
 .closet-ticket-with-qr { display: flex; flex-direction: column-reverse; align-items: center; }
 .closet-ticket .closet-code { color: #444; }
+/* Beside the family, the whole ticket fits a small laptop's screen. */
+@media (min-width: 1200px) {
+  .closet-ticket { padding: 10px 16px 12px; }
+  .closet-ticket-logo { width: 100px; margin-bottom: 4px; }
+  .closet-ticket .form-control { min-height: 0; padding-block: 0; }
+  .closet-ticket-family, #ticket-line-total, #ticket-line-guests { margin-block: 2px; }
+  .closet-ticket-each, .closet-ticket-foot { margin-top: 4px; }
+  .closet-ticket-item { margin-block: 3px; }
+}
 
 /* The pages of the browser's print window (print_page.js). They have a size
    while they are drawn, to measure text, but are never on the screen. */

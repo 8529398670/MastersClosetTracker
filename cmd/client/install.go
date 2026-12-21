@@ -6,10 +6,12 @@ import (
 	errors "errors"
 	fmt "fmt"
 	log "log"
+	io "io"
 	http "net/http"
 	os "os"
 	filepath "path/filepath"
 	runtime "runtime"
+	strings "strings"
 	time "time"
 
 )
@@ -21,16 +23,23 @@ func program( folder string ) ( path string ) {
 	return
 }
 
-// install copies this program to folder, for the closet at address, has the
-// system start it now and keep it running, puts Masters Closet among the computer's programs
-// (it opens the closet in the browser), and opens the closet.
-func install( folder string , addresses []string ) ( err error ) {
-	if len( addresses ) != 1 {
-		err = errors.New( "which closet? give its address, like https://closet.example.org" )
+// install copies this program to folder, for the closet at address, spends
+// the install token an admin made on Account on a helper token of its own,
+// has the system start it now and keep it running, puts Masters Closet among
+// the computer's programs (it opens the closet in the browser), and opens the
+// closet.
+func install( folder string , arguments []string ) ( err error ) {
+	if len( arguments ) != 2 {
+		err = errors.New( "give the closet's address and an install token, as the command on its Account page does" )
 		return
 	}
-	closet , err := closetOrigin( addresses[ 0 ] )
+	closet , err := closetOrigin( arguments[ 0 ] )
 	if err != nil { return }
+	kept := newSettings( closet )
+	// A copy installed over this one gives its token up.
+	replaces := ""
+	if before , read_err := readSettings( folder ); read_err == nil && before.Closet == closet { replaces = before.Token }
+	if kept.Token , err = register( closet , strings.TrimSpace( arguments[ 1 ] ) , replaces ); err != nil { return }
 	self_path , err := os.Executable()
 	if err != nil { return }
 	content , err := os.ReadFile( self_path )
@@ -40,7 +49,7 @@ func install( folder string , addresses []string ) ( err error ) {
 	if same , _ := filepath.EvalSymlinks( self_path ); same != program( folder ) {
 		if err = write( program( folder ) , content ); err != nil { return }
 	}
-	if err = saveSettings( folder , newSettings( closet ) ); err != nil { return }
+	if err = saveSettings( folder , kept ); err != nil { return }
 	if err = startAtLogin( folder ); err != nil { return }
 	if err = makeLauncher( folder ); err != nil { log.Printf( "the icon: %v" , err ) }
 	for range 50 {
@@ -54,6 +63,35 @@ func install( folder string , addresses []string ) ( err error ) {
 		time.Sleep( 200 * time.Millisecond )
 	}
 	err = errors.New( "it is installed, but did not start" )
+	return
+}
+
+// register spends an install token on this helper's own token.
+func register( closet string , install_token string , replaces string ) ( token string , err error ) {
+	name , _ := os.Hostname()
+	body , err := json.Marshal( map[string]string{ "name": name , "replaces": replaces } )
+	if err != nil { return }
+	request , err := http.NewRequest( http.MethodPost , closet + "/api/client/register" , bytes.NewReader( body ) )
+	if err != nil { return }
+	request.Header.Set( "Content-Type" , "application/json" )
+	request.Header.Set( tokenHeader , install_token )
+	response , err := ( &http.Client{ Timeout: 30 * time.Second } ).Do( request )
+	if err != nil { return }
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusUnauthorized {
+		err = errors.New( "the install token was refused: it works once, for 15 minutes. Make a new command on the closet's Account page" )
+		return
+	}
+	if response.StatusCode != http.StatusOK {
+		err = fmt.Errorf( "registering with the closet: %s" , response.Status )
+		return
+	}
+	var reply struct {
+		Token string `json:"token"`
+	}
+	if err = json.NewDecoder( io.LimitReader( response.Body , 64 << 10 ) ).Decode( &reply ); err != nil { return }
+	if reply.Token == "" { err = errors.New( "the closet sent no token" ) }
+	token = reply.Token
 	return
 }
 

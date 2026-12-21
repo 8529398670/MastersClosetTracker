@@ -5,18 +5,19 @@
 // It is no <form>: a scanner ends each barcode with Enter, which would send a
 // half-filled one.
 class FamilyForm {
+  // desk: how many of the 12 columns each takes on a wide desk screen.
   static fields = [
-    { path: "identity.first_name" , word: "first_name" , required: true , fill: "given-name" },
-    { path: "identity.middle_name" , word: "middle_name" , fill: "additional-name" },
-    { path: "identity.last_name" , word: "last_name" , required: true , fill: "family-name" },
-    { path: "email_address" , word: "email" , type: "email" , fill: "email" },
-    { path: "phone_number" , word: "phone" , type: "tel" , fill: "tel" },
-    { path: "family_size" , word: "family_size" , type: "number" },
-    { path: "identity.address.street_number" , word: "street_number" },
-    { path: "identity.address.street_name" , word: "street_name" },
-    { path: "identity.address.city" , word: "city" , fill: "address-level2" },
-    { path: "identity.address.state" , word: "state" , fill: "address-level1" },
-    { path: "identity.address.zipcode" , word: "zip" , fill: "postal-code" },
+    { path: "identity.first_name" , word: "first_name" , desk: 2 , required: true , fill: "given-name" },
+    { path: "identity.middle_name" , word: "middle_name" , desk: 2 , fill: "additional-name" },
+    { path: "identity.last_name" , word: "last_name" , desk: 2 , required: true , fill: "family-name" },
+    { path: "email_address" , word: "email" , desk: 4 , type: "email" , fill: "email" },
+    { path: "phone_number" , word: "phone" , desk: 2 , type: "tel" , fill: "tel" },
+    { path: "family_size" , word: "family_size" , desk: 2 , type: "number" },
+    { path: "identity.address.street_number" , word: "street_number" , desk: 2 },
+    { path: "identity.address.street_name" , word: "street_name" , desk: 3 },
+    { path: "identity.address.city" , word: "city" , desk: 3 , fill: "address-level2" },
+    { path: "identity.address.state" , word: "state" , desk: 2 , fill: "address-level1" },
+    { path: "identity.address.zipcode" , word: "zip" , desk: 2 , fill: "postal-code" },
   ];
 
   static ADULT = 18;
@@ -42,7 +43,7 @@ class FamilyForm {
     this.inputs = new Map();
     // Path -> what holds that field, with its label.
     this.cells = new Map();
-    this.members = Dom.el( "div" );
+    this.members = Dom.el( "div" , { class: phone ? "" : "row row-cols-1 row-cols-xl-2 gx-4" } );
     this.codes = Dom.el( "div" );
     this.full = Dom.el( "p" , { class: "form-text mb-0" , attrs: { role: "status" } } );
     this.addMember = ClosetPieces.button( ClosetPieces.text( "add_member" ) , () => {
@@ -61,18 +62,20 @@ class FamilyForm {
       ...FamilyForm.TICKET_NAMES.map( ( each ) => option( choice( each ) , each ) ),
     ] } );
 
-    const cell = ( path , children ) => {
-      this.cells.set( path , Dom.el( "div" , { class: "col-sm-6 col-lg-4" , children: children } ) );
+    const cell = ( path , desk , children ) => {
+      this.cells.set( path , Dom.el( "div" , { class: "col-sm-6 col-lg-4" + ( phone ? "" : " align-self-xl-end col-xl-" + desk ) , children: children } ) );
       return this.cells.get( path );
     };
-    const group = ( key , word , ...children ) => Dom.el( "fieldset" , { class: "col-lg-6" , children: [ this.label( "legend" , key , word ) , ...children ] } );
-    this.people = group( "field_family_members" , "family_members" , this.members , this.addMember , this.full );
+    const group = ( key , word , desk , ...children ) => Dom.el( "fieldset" , { class: phone ? "col-lg-6" : "col-xl-" + desk , children: [ this.label( "legend" , key , word ) , ...children ] } );
+    this.people = group( "field_family_members" , "family_members" , 9 , this.members , this.addMember , this.full );
+    // On the desk the size starts the last row, after the address.
+    const fields = phone ? FamilyForm.fields : [ ...FamilyForm.fields.filter( ( field ) => field.path !== "family_size" ) , FamilyForm.fields.find( ( field ) => field.path === "family_size" ) ];
     holder.replaceChildren( Dom.el( "div" , { class: "row g-3 mb-3" , children: [
-      ...FamilyForm.fields.map( ( field ) => cell( field.path , this.input( field ) ) ),
-      cell( "language" , [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
-      ...( names ? [ cell( "ticket_name" , [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ) ] : [] ),
+      ...fields.map( ( field ) => cell( field.path , field.desk , this.input( field ) ) ),
+      cell( "language" , 3 , [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
+      ...( names ? [ cell( "ticket_name" , 4 , [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ) ] : [] ),
       this.people,
-      ...( phone ? [] : [ group( "field_barcodes" , "barcodes" , this.codes , ClosetPieces.button( ClosetPieces.text( "add_barcode" ) , () => {
+      ...( phone ? [] : [ group( "field_barcodes" , "barcodes" , 3 , this.codes , ClosetPieces.button( ClosetPieces.text( "add_barcode" ) , () => {
         this.codeRow( "" );
         this.codes.lastElementChild.querySelector( "input" ).focus();
       } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true } ) ) ] ),

@@ -310,101 +310,111 @@
         </section>
 
         <!-- The closet's screens: one file each in js/closet, on screens.js. -->
-        <section class="view" data-view="check-in" data-path="/check-in" data-closet data-no-track hidden>
-          <h2 class="view-title" data-i18n="closet.check_in_heading"></h2>
-          <div class="card mb-3">
-            <div class="card-body">
-              <label for="check-in-lookup" class="form-label" data-i18n="closet.lookup_label"></label>
-              <div class="d-flex flex-wrap gap-2">
-                <input id="check-in-lookup" type="search" class="form-control form-control-lg closet-search" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:closet.lookup_placeholder" />
-                <button id="check-in-clear" type="button" class="btn btn-outline-secondary" data-i18n="closet.clear"></button>
-                <button id="check-in-new" type="button" class="btn btn-primary" data-i18n="closet.new_user" data-write></button>
-              </div>
-              <div id="check-in-results" class="mt-3 closet-results" role="status"></div>
-            </div>
+        <section class="view view-full" data-view="check-in" data-path="/check-in" data-closet data-no-track hidden>
+          <div class="closet-bar">
+            <h2 class="view-title" data-i18n="closet.check_in_heading"></h2>
+            <label for="check-in-lookup" class="visually-hidden" data-i18n="closet.lookup_label"></label>
+            <input id="check-in-lookup" type="search" class="form-control closet-search" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:closet.lookup_placeholder" />
+            <button id="check-in-clear" type="button" class="btn btn-outline-secondary" data-i18n="closet.clear"></button>
+            <button id="check-in-new" type="button" class="btn btn-primary" data-i18n="closet.new_user" data-write></button>
           </div>
+          <div id="check-in-results" class="closet-results" role="status"></div>
           <div id="check-in-flash" role="status" hidden><span id="check-in-flash-text"></span><span id="check-in-flash-print"></span></div>
 
-          <div id="check-in-new-panel" class="card mb-3" hidden>
+          <div id="check-in-new-panel" class="card" hidden>
             <div class="card-body">
               <div class="closet-head">
                 <h3 class="card-title" data-i18n="closet.new_user_heading"></h3>
                 <span id="check-in-form-verified"></span>
               </div>
-              <div id="check-in-form"></div>
-              <div class="row-actions">
+              <div id="check-in-form" class="closet-form"></div>
+              <div class="row-actions closet-actions">
                 <button id="check-in-create" type="button" class="btn btn-primary" data-i18n="closet.create_and_check_in" data-write></button>
                 <button id="check-in-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
               </div>
             </div>
           </div>
 
-          <div id="check-in-panel" class="card mb-3" hidden>
+          <div id="check-in-panel" class="card" hidden>
             <div class="card-body">
-              <div class="closet-head">
-                <h3 id="check-in-who" class="card-title text-break"></h3>
-                <span id="check-in-verified"></span>
-              </div>
-              <div id="check-in-wait" role="status">
-                <div id="check-in-wait-text" class="fw-semibold"></div>
-                <div id="check-in-choice" class="closet-choice"></div>
-              </div>
-              <div id="check-in-change" class="closet-change" hidden></div>
-              <div class="row-actions mb-3">
-                <button id="check-in-button" type="button" class="btn btn-primary btn-lg" data-i18n="closet.check_in" data-write></button>
-                <button id="check-in-edit" type="button" class="btn btn-outline-secondary" data-i18n="closet.edit_user"></button>
-                <button id="check-in-pass-button" type="button" class="btn btn-outline-secondary" data-i18n="closet.pass_show"></button>
-              </div>
-              <div id="check-in-pass" class="mb-3" hidden></div>
+              <div class="row g-3">
+                <div class="col-xl-7">
+                  <div class="closet-head">
+                    <h3 id="check-in-who" class="card-title text-break"></h3>
+                    <span id="check-in-verified"></span>
+                  </div>
+                  <div id="check-in-wait" role="status">
+                    <div id="check-in-wait-text" class="fw-semibold"></div>
+                    <div id="check-in-choice" class="closet-choice"></div>
+                  </div>
+                  <div id="check-in-change" class="closet-change" hidden></div>
+                  <div class="row-actions mb-3">
+                    <button id="check-in-button" type="button" class="btn btn-primary btn-lg" data-i18n="closet.check_in" data-write></button>
+                    <button id="check-in-edit" type="button" class="btn btn-outline-secondary" data-i18n="closet.edit_user"></button>
+                    <button id="check-in-pass-button" type="button" class="btn btn-outline-secondary" data-i18n="closet.pass_show"></button>
+                  </div>
+                  <div id="check-in-pass" class="mb-3" hidden></div>
 
-              <h4 class="h6" data-i18n="closet.shopping_for"></h4>
-              <div id="check-in-people" class="closet-shoppers" role="group" data-i18n-attr="aria-label:closet.shopping_for"></div>
-              <p id="check-in-guest-note" class="small text-body-secondary mb-1" role="status"></p>
-              <label id="check-in-guest-tickets-line" class="closet-inline small mb-3" hidden><input id="check-in-guest-tickets" type="checkbox" class="form-check-input" /><span data-i18n="closet.guest_tickets"></span></label>
+                  <h4 class="h6" data-i18n="closet.shopping_for"></h4>
+                  <div id="check-in-people" class="closet-shoppers" role="group" data-i18n-attr="aria-label:closet.shopping_for"></div>
+                  <p id="check-in-guest-note" class="small text-body-secondary mb-1" role="status"></p>
+                  <label id="check-in-guest-tickets-line" class="closet-inline small mb-3" hidden><input id="check-in-guest-tickets" type="checkbox" class="form-check-input" /><span data-i18n="closet.guest_tickets"></span></label>
 
-              <h4 class="h6 mt-3" data-i18n="closet.ticket_heading"></h4>
-              <!-- The words around each number are in the family's language. -->
-              <div id="closet-ticket" class="closet-ticket">
-                <img class="closet-ticket-logo" src="/img/logo.png" data-i18n-attr="alt:closet.logo" />
-                <div id="ticket-line-people" class="closet-ticket-family"><span></span><input id="ticket-shopping-for" type="number" min="0" max="1000" class="form-control" data-i18n-attr="aria-label:closet.shopping_for" /><span></span></div>
-                <div id="ticket-line-total"><span></span><span id="ticket-total"></span><span></span></div>
-                <div id="ticket-line-guests" class="fw-bold" hidden><span></span><span id="ticket-guests"></span><span></span></div>
-                <div id="ticket-each" class="closet-ticket-each">
-                  <div id="ticket-per-person" class="fw-bold"></div>
-                  <div id="ticket-line-clothing" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="clothing_per_person" data-i18n-attr="aria-label:closet.ticket_clothing" /><span></span></div>
-                  <div id="ticket-line-pants" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="pants_limit" data-i18n-attr="aria-label:closet.ticket_pants" /><span></span></div>
-                  <div id="ticket-line-shoes" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="shoes_limit" data-i18n-attr="aria-label:closet.ticket_shoes" /><span></span></div>
-                  <div id="ticket-line-accessories" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="accessories_limit" data-i18n-attr="aria-label:closet.ticket_accessories" /><span></span></div>
-                  <div id="ticket-line-seasonals" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="seasonal_limit" data-i18n-attr="aria-label:closet.ticket_seasonals" /><span></span></div>
+                  <h4 class="h6 mt-3" data-i18n="closet.balance_heading"></h4>
+                  <div class="closet-balance">
+                    <table class="table table-sm mb-0">
+                      <thead><tr>
+                        <td></td>
+                        <th scope="col" class="text-end" data-i18n="closet.item_tops"></th>
+                        <th scope="col" class="text-end" data-i18n="closet.item_bottoms"></th>
+                        <th scope="col" class="text-end" data-i18n="closet.item_dresses"></th>
+                        <th scope="col" class="text-end" data-i18n="closet.item_shoes"></th>
+                        <th scope="col" class="text-end" data-i18n="closet.item_seasonals"></th>
+                        <th scope="col" class="text-end" data-i18n="closet.item_accessories"></th>
+                      </tr></thead>
+                      <tbody id="check-in-balance"></tbody>
+                    </table>
+                  </div>
                 </div>
-                <div id="ticket-foot" class="closet-ticket-foot">
-                  <div id="ticket-pass" class="closet-ticket-pass" hidden></div>
-                  <input id="ticket-name" type="text" maxlength="200" autocomplete="off" class="form-control closet-ticket-name" data-i18n-attr="placeholder:closet.ticket_no_name,aria-label:closet.family_name" />
-                  <div id="ticket-barcode" class="closet-code"></div>
+                <div class="col-xl-5">
+                  <h4 class="h6 d-xl-none" data-i18n="closet.ticket_heading"></h4>
+                  <!-- The words around each number are in the family's language. -->
+                  <div id="closet-ticket" class="closet-ticket">
+                    <img class="closet-ticket-logo" src="/img/logo.png" data-i18n-attr="alt:closet.logo" />
+                    <div id="ticket-line-people" class="closet-ticket-family"><span></span><input id="ticket-shopping-for" type="number" min="0" max="1000" class="form-control" data-i18n-attr="aria-label:closet.shopping_for" /><span></span></div>
+                    <div id="ticket-line-total"><span></span><span id="ticket-total"></span><span></span></div>
+                    <div id="ticket-line-guests" class="fw-bold" hidden><span></span><span id="ticket-guests"></span><span></span></div>
+                    <div id="ticket-each" class="closet-ticket-each">
+                      <div id="ticket-per-person" class="fw-bold"></div>
+                      <div id="ticket-line-clothing" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="clothing_per_person" data-i18n-attr="aria-label:closet.ticket_clothing" /><span></span></div>
+                      <div id="ticket-line-pants" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="pants_limit" data-i18n-attr="aria-label:closet.ticket_pants" /><span></span></div>
+                      <div id="ticket-line-shoes" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="shoes_limit" data-i18n-attr="aria-label:closet.ticket_shoes" /><span></span></div>
+                      <div id="ticket-line-accessories" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="accessories_limit" data-i18n-attr="aria-label:closet.ticket_accessories" /><span></span></div>
+                      <div id="ticket-line-seasonals" class="closet-ticket-item"><span></span><input type="number" min="0" max="1000" class="form-control" data-limit="seasonal_limit" data-i18n-attr="aria-label:closet.ticket_seasonals" /><span></span></div>
+                    </div>
+                    <div id="ticket-foot" class="closet-ticket-foot">
+                      <div id="ticket-pass" class="closet-ticket-pass" hidden></div>
+                      <input id="ticket-name" type="text" maxlength="200" autocomplete="off" class="form-control closet-ticket-name" data-i18n-attr="placeholder:closet.ticket_no_name,aria-label:closet.family_name" />
+                      <div id="ticket-barcode" class="closet-code"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              <h4 class="h6 mt-4" data-i18n="closet.balance_heading"></h4>
-              <table class="table table-sm mb-0 closet-balance">
-                <thead><tr>
-                  <th scope="col" data-i18n="closet.balance_category"></th>
-                  <th scope="col" class="text-end" data-i18n="closet.balance_available"></th>
-                  <th scope="col" class="text-end" data-i18n="closet.balance_limit"></th>
-                  <th scope="col" class="text-end" data-i18n="closet.balance_used"></th>
-                </tr></thead>
-                <tbody id="check-in-balance"></tbody>
-              </table>
             </div>
           </div>
         </section>
 
-        <section class="view" data-view="new-user" data-path="/new-user" data-closet data-no-track hidden>
-          <h2 class="view-title" data-i18n="closet.new_user_heading"></h2>
+        <section class="view view-full" data-view="new-user" data-path="/new-user" data-closet data-no-track hidden>
+          <div class="closet-bar">
+            <h2 class="view-title" data-i18n="closet.new_user_heading"></h2>
+            <span id="new-user-verified"></span>
+          </div>
           <div id="new-user-panel" class="card" hidden>
             <div class="card-body">
-              <div class="closet-head"><span id="new-user-verified" class="ms-auto"></span></div>
-              <div id="new-user-form"></div>
-              <button id="new-user-create" type="button" class="btn btn-primary" data-i18n="closet.create_user" data-write></button>
+              <div id="new-user-form" class="closet-form"></div>
+              <div class="row-actions closet-actions">
+                <button id="new-user-create" type="button" class="btn btn-primary" data-i18n="closet.create_user" data-write></button>
+              </div>
             </div>
           </div>
           <div id="new-user-done" class="card" hidden>
@@ -424,17 +434,19 @@
           </div>
         </section>
 
-        <section class="view" data-view="clients" data-path="/users" data-closet data-no-track hidden>
-          <h2 class="view-title" data-i18n="closet.users_heading"></h2>
-          <input id="clients-search" type="search" class="form-control form-control-lg mb-3" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:closet.users_search,aria-label:closet.users_search" />
-          <div id="client-editor" class="card mb-3" hidden>
+        <section class="view view-full" data-view="clients" data-path="/users" data-closet data-no-track hidden>
+          <div class="closet-bar">
+            <h2 class="view-title" data-i18n="closet.users_heading"></h2>
+            <input id="clients-search" type="search" class="form-control closet-search" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:closet.users_search,aria-label:closet.users_search" />
+          </div>
+          <div id="client-editor" class="card" hidden>
             <div class="card-body">
               <div class="closet-head">
                 <h3 id="client-heading" class="card-title text-break"></h3>
                 <span id="client-verified"></span>
               </div>
-              <div id="client-form"></div>
-              <div class="row-actions">
+              <div id="client-form" class="closet-form"></div>
+              <div class="row-actions closet-actions">
                 <button id="client-save" type="button" class="btn btn-primary" data-i18n="ui.save" data-write></button>
                 <button id="client-cancel" type="button" class="btn btn-outline-secondary" data-i18n="ui.cancel"></button>
                 <button id="client-check-in" type="button" class="btn btn-outline-primary" data-i18n="closet.check_user_in" data-write></button>
@@ -791,6 +803,9 @@
                 <p class="mb-1" data-i18n="account.client_stopped_help"></p>
                 <button id="client-forget" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="account.client_forget"></button>
               </div>
+              <!-- Installing it: admins only, since each command carries an install
+                   token (POST /api/client/install). -->
+              <div id="client-install" hidden>
               <h4 class="h6 mt-3" data-i18n="account.client_before_heading"></h4>
               <ul class="client-steps">
                 <li data-i18n="account.client_before_printer"></li>
@@ -805,7 +820,11 @@
                 </li>
                 <li>
                   <span id="client-run"></span>
+                  <div class="mt-2">
+                    <button id="client-make" type="button" class="btn btn-outline-primary btn-sm" data-i18n="account.client_make"></button>
+                  </div>
                   <pre id="client-command" class="client-command mt-2"></pre>
+                  <p id="client-expires" class="text-body-secondary small mb-1"></p>
                   <button id="client-copy" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="ui.copy"></button>
                 </li>
                 <li data-i18n="account.client_step_install"></li>
@@ -815,6 +834,10 @@
                 <li data-i18n="account.client_step_printer"></li>
                 <li data-i18n="account.client_step_test"></li>
               </ol>
+              <h4 class="h6 mt-3" data-i18n="account.client_helpers_heading"></h4>
+              <p class="text-body-secondary small mb-1" data-i18n="account.client_helpers_description"></p>
+              <ul id="client-helpers" class="list-unstyled mb-0"></ul>
+              </div>
             </div>
           </section>
 

@@ -17,6 +17,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Webhooks](#webhooks)
 - [Monitoring](#monitoring)
 - [Closet](#closet)
+- [Print helper](#print-helper)
 - [Schemas](#schemas)
 
 ## Calling the API
@@ -25,6 +26,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 |---|---|
 | Browser session | A browser session. Its POSTs carry csrf_token in the body. The cookie's name is server.cookie_name, with the __Host- prefix while server.secure_cookies is on. |
 | API key | An API key, as Authorization: Bearer <id>.<secret>. |
+| Print helper token | A print helper token, as X-Closet-Helper: <id>.<secret>: an install token an admin made on Account, or the token a helper got for one. Only the print helper's routes believe it. |
 
 ## Errors
 
@@ -661,50 +663,9 @@ People with an active account, a page at a time: id and display name.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
-| GET | [`/api/client/binary`](#get-apiclientbinary) | The print helper's program | anyone |
-| GET | [`/api/client/version`](#get-apiclientversion) | The print helper's current version | anyone |
 | POST | [`/api/login`](#post-apilogin) | Redeem a login link | anyone |
 | POST | [`/api/login/two-factor`](#post-apilogintwo-factor) | Finish a sign-in with a code | anyone |
 | POST | [`/api/view`](#post-apiview) | Open a view link | anyone |
-
-### GET /api/client/binary
-
-The print helper's program
-
-The program for one os, as the Account screen's command fetches it and a helper updating itself does. Needs no sign-in. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.
-
-|  |  |
-|---|---|
-| Who may call | anyone |
-| Errors | 400, 429, 503 |
-
-**Parameters**
-
-| Name | In | Type | Required | Limits | Description |
-|---|---|---|---|---|---|
-| `os` | query | string | no |  | Which computer: windows, macos-arm64, macos-intel or linux. |
-
-**Reply 200**: Success
-
-Raw bytes, as `application/octet-stream`.
-
-### GET /api/client/version
-
-The print helper's current version
-
-The server's version and the sha512 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.
-
-|  |  |
-|---|---|
-| Who may call | anyone |
-| Errors | 429, 503 |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `files` | map of string | yes |  | sha512 in hex of each program this server has, by os. |
-| `version` | string | yes |  | The server's build version. A program older than it can update itself. |
 
 ### POST /api/login
 
@@ -3857,6 +3818,157 @@ Whether the closet is set up
 | `key_since` | string (date-time) or null | yes |  | When that key was made, or null. |
 | `ready` | boolean | yes |  | Whether the closet has been set up. |
 | `website_key` | string | yes |  | The public half of the website key from config.yaml, or empty. Not a secret. |
+
+## Print helper
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/client/binary`](#get-apiclientbinary) | The print helper's program | print helper token |
+| GET | [`/api/client/helpers`](#get-apiclienthelpers) | The installed print helpers | browser session only, admins |
+| POST | [`/api/client/helpers/{helper_id}/revoke`](#post-apiclienthelpershelper_idrevoke) | Revoke a print helper | browser session only, admins |
+| POST | [`/api/client/install`](#post-apiclientinstall) | Make a print helper install token | browser session only, admins |
+| POST | [`/api/client/register`](#post-apiclientregister) | Register an installed print helper | print helper token |
+| GET | [`/api/client/version`](#get-apiclientversion) | The print helper's current version | print helper token |
+
+### GET /api/client/binary
+
+The print helper's program
+
+The program for one os, as the Account screen's install command fetches it and a helper updating itself does. Needs a print helper token in the X-Closet-Helper header. 401 client_token_needed: none that works. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.
+
+|  |  |
+|---|---|
+| Who may call | print helper token |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `os` | query | string | no |  | Which computer: windows, macos-arm64, macos-intel or linux. |
+
+**Reply 200**: Success
+
+Raw bytes, as `application/octet-stream`.
+
+### GET /api/client/helpers
+
+The installed print helpers
+
+Every helper token, newest first, revoked ones too for 30 days.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `helpers` | array of object | yes |  |  |
+| `helpers[].created_at` | string (date-time) | yes |  |  |
+| `helpers[].created_by` | integer | yes |  |  |
+| `helpers[].created_by_name` | string | no |  | Empty for an admin deleted since. |
+| `helpers[].id` | string | yes |  |  |
+| `helpers[].last_used_at` | string (date-time) or null | no |  |  |
+| `helpers[].name` | string | yes |  |  |
+| `helpers[].revoked_at` | string (date-time) or null | no |  |  |
+
+### POST /api/client/helpers/{helper_id}/revoke
+
+Revoke a print helper
+
+Its token stops working at once: it no longer updates, until it is installed again.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `helper_id` | path | string | yes |  | The helper's id, from GET /api/client/helpers. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/client/install
+
+Make a print helper install token
+
+A token for one install command: it fetches the program, and the installed helper spends it once on a helper token of its own (POST /api/client/register). It works for 15 minutes.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, admins |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 201**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `expires_at` | string (date-time) | yes |  | When it stops working. It also stops once a helper has registered with it. |
+| `token` | string | yes |  | The install token, for the install command's X-Closet-Helper header and its install argument. Shown once. |
+
+### POST /api/client/register
+
+Register an installed print helper
+
+Spends the install token in the X-Closet-Helper header, once, on a helper token that works until an admin revokes it. 401 client_token_needed: no install token that works. 409 client_helper_limit: the closet has 200 helpers; revoke one.
+
+|  |  |
+|---|---|
+| Who may call | print helper token |
+| Errors | 400, 401, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | no | at most 200 characters | The computer's name, for the list of helpers. |
+| `replaces` | string | no | at most 300 characters | The helper token of the copy this install replaces, which is revoked. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `token` | string | yes |  | The helper token, for X-Closet-Helper on every later request. Shown once. |
+
+### GET /api/client/version
+
+The print helper's current version
+
+The server's version and the sha512 of each program it holds, so a helper can tell whether to fetch a new one from /api/client/binary, and check what came. Needs a print helper token in the X-Closet-Helper header, or an admin's browser session. 401 client_token_needed: neither.
+
+|  |  |
+|---|---|
+| Who may call | print helper token |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `files` | map of string | yes |  | sha512 in hex of each program this server has, by os. |
+| `version` | string | yes |  | The server's build version. A program older than it can update itself. |
 
 ## Schemas
 

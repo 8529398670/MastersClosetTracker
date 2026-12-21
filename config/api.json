@@ -2137,6 +2137,12 @@
         "scheme": "bearer",
         "type": "http"
       },
+      "printHelperToken": {
+        "description": "A print helper token, as X-Closet-Helper: <id>.<secret>: an install token an admin made on Account, or the token a helper got for one. Only the print helper's routes believe it.",
+        "in": "header",
+        "name": "X-Closet-Helper",
+        "type": "apiKey"
+      },
       "sessionCookie": {
         "description": "A browser session. Its POSTs carry csrf_token in the body. The cookie's name is server.cookie_name, with the __Host- prefix while server.secure_cookies is on.",
         "in": "cookie",
@@ -8913,7 +8919,7 @@
     },
     "/api/client/binary": {
       "get": {
-        "description": "The program for one os, as the Account screen's command fetches it and a helper updating itself does. Needs no sign-in. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+        "description": "The program for one os, as the Account screen's install command fetches it and a helper updating itself does. Needs a print helper token in the X-Closet-Helper header. 401 client_token_needed: none that works. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
         "operationId": "get_api_client_binary",
         "parameters": [
           {
@@ -8940,6 +8946,9 @@
           "400": {
             "$ref": "#/components/responses/E400"
           },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
           "429": {
             "$ref": "#/components/responses/E429"
           },
@@ -8947,16 +8956,341 @@
             "$ref": "#/components/responses/E503"
           }
         },
-        "security": [],
+        "security": [
+          {
+            "printHelperToken": []
+          }
+        ],
         "summary": "The print helper's program",
         "tags": [
-          "Sign-in"
+          "Print helper"
+        ]
+      }
+    },
+    "/api/client/helpers": {
+      "get": {
+        "description": "Every helper token, newest first, revoked ones too for 30 days.",
+        "operationId": "get_api_client_helpers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "helpers": {
+                      "items": {
+                        "properties": {
+                          "created_at": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "created_by": {
+                            "type": "integer"
+                          },
+                          "created_by_name": {
+                            "description": "Empty for an admin deleted since.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "last_used_at": {
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "revoked_at": {
+                            "format": "date-time",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "created_at",
+                          "created_by",
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "helpers"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The installed print helpers",
+        "tags": [
+          "Print helper"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/client/helpers/{helper_id}/revoke": {
+      "post": {
+        "description": "Its token stops working at once: it no longer updates, until it is installed again.",
+        "operationId": "post_api_client_helpers_helper_id_revoke",
+        "parameters": [
+          {
+            "description": "The helper's id, from GET /api/client/helpers.",
+            "in": "path",
+            "name": "helper_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Revoke a print helper",
+        "tags": [
+          "Print helper"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/client/install": {
+      "post": {
+        "description": "A token for one install command: it fetches the program, and the installed helper spends it once on a helper token of its own (POST /api/client/register). It works for 15 minutes.",
+        "operationId": "post_api_client_install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "expires_at": {
+                      "description": "When it stops working. It also stops once a helper has registered with it.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "token": {
+                      "description": "The install token, for the install command's X-Closet-Helper header and its install argument. Shown once.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "expires_at",
+                    "token"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Make a print helper install token",
+        "tags": [
+          "Print helper"
+        ],
+        "x-required-role": "admin"
+      }
+    },
+    "/api/client/register": {
+      "post": {
+        "description": "Spends the install token in the X-Closet-Helper header, once, on a helper token that works until an admin revokes it. 401 client_token_needed: no install token that works. 409 client_helper_limit: the closet has 200 helpers; revoke one.",
+        "operationId": "post_api_client_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "The computer's name, for the list of helpers.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "replaces": {
+                    "description": "The helper token of the copy this install replaces, which is revoked.",
+                    "maxLength": 300,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "token": {
+                      "description": "The helper token, for X-Closet-Helper on every later request. Shown once.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "token"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "printHelperToken": []
+          }
+        ],
+        "summary": "Register an installed print helper",
+        "tags": [
+          "Print helper"
         ]
       }
     },
     "/api/client/version": {
       "get": {
-        "description": "The server's version and the sha512 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.",
+        "description": "The server's version and the sha512 of each program it holds, so a helper can tell whether to fetch a new one from /api/client/binary, and check what came. Needs a print helper token in the X-Closet-Helper header, or an admin's browser session. 401 client_token_needed: neither.",
         "operationId": "get_api_client_version",
         "responses": {
           "200": {
@@ -8986,6 +9320,9 @@
             },
             "description": "Success"
           },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
           "429": {
             "$ref": "#/components/responses/E429"
           },
@@ -8993,10 +9330,14 @@
             "$ref": "#/components/responses/E503"
           }
         },
-        "security": [],
+        "security": [
+          {
+            "printHelperToken": []
+          }
+        ],
         "summary": "The print helper's current version",
         "tags": [
-          "Sign-in"
+          "Print helper"
         ]
       }
     },
@@ -14268,6 +14609,9 @@
     },
     {
       "name": "Closet"
+    },
+    {
+      "name": "Print helper"
     }
   ]
 }

@@ -91,13 +91,25 @@ func ( helper *helper ) update( ctx context.Context , client *http.Client ) ( up
 	return
 }
 
-// fetch asks the closet's server, which needs no sign-in for these.
+// tokenHeader carries this helper's token to the closet.
+const tokenHeader = "X-Closet-Helper"
+
+// fetch asks the closet's server, with this helper's token, which these
+// routes alone believe.
 func ( helper *helper ) fetch( ctx context.Context , client *http.Client , path string , read func( io.Reader ) error ) ( err error ) {
 	request , err := http.NewRequestWithContext( ctx , http.MethodGet , helper.closet + path , nil )
 	if err != nil { return }
+	helper.mu.Lock()
+	token := helper.settings.Token
+	helper.mu.Unlock()
+	request.Header.Set( tokenHeader , token )
 	response , err := client.Do( request )
 	if err != nil { return }
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusUnauthorized {
+		err = fmt.Errorf( "%s: the closet refused this helper's token; install it again from the closet's Account page" , path )
+		return
+	}
 	if response.StatusCode != http.StatusOK {
 		err = fmt.Errorf( "%s: %s" , path , response.Status )
 		return

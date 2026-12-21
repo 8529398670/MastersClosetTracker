@@ -55,6 +55,9 @@ const (
 	// BucketClosetLaptops is the browsers that keep an offline copy. See
 	// models/closet.go.
 	BucketClosetLaptops = "closet_laptops"
+	// BucketClientTokens is the print helper's install and helper tokens. See
+	// models/client_token.go.
+	BucketClientTokens = "client_tokens"
 	// BucketFamilyLinks is what the website shows a family through the link on
 	// their ticket, sealed in browsers. See models/family_link.go.
 	BucketFamilyLinks = "family_links"
@@ -66,7 +69,7 @@ const (
 	BucketSchema      = "schema"
 )
 
-var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketFamilyLinks , BucketRemoteBackup , BucketMeta , BucketSchema }
+var bucketNames = []string{ BucketUsers , BucketSessions , BucketLoginTokens , BucketAPIKeys , BucketInviteLinks , BucketSignInChallenges , BucketJobs , BucketWebhooks , BucketWebhookDeliveries , BucketIPNames , BucketViewLinks , BucketCloset , BucketClosetDocs , BucketClosetTombs , BucketClosetFeed , BucketClosetStaged , BucketClosetLaptops , BucketClientTokens , BucketFamilyLinks , BucketRemoteBackup , BucketMeta , BucketSchema }
 
 type Store struct {
 	bolt          *bolt.DB

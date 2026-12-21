@@ -43,7 +43,18 @@ const (
 	SessionOnly
 	// KeyOnly needs an API key.
 	KeyOnly
+	// HelperToken needs a print helper token (models.ClientToken) in
+	// X-Closet-Helper, which the route's own middleware checks: no session or
+	// API key is asked for, and none is believed in its place.
+	HelperToken
 )
+
+// Unsigned is whether the router asks for no session or API key, so there is
+// no csrf token to check either.
+func ( access Access ) Unsigned() ( result bool ) {
+	result = access == Public || access == HelperToken
+	return
+}
 
 // Roles for Op.Role. Empty is any signed-in user.
 const (
@@ -165,6 +176,7 @@ func Build( routes []Route ) ( spec map[string]any , problems []string ) {
 			"securitySchemes": map[string]any{
 				"sessionCookie": map[string]any{ "type": "apiKey" , "in": "cookie" , "name": "session" , "description": "A browser session. Its POSTs carry csrf_token in the body. The cookie's name is server.cookie_name, with the __Host- prefix while server.secure_cookies is on." },
 				"apiKey":        map[string]any{ "type": "http" , "scheme": "bearer" , "description": "An API key, as Authorization: Bearer <id>.<secret>." },
+				"printHelperToken": map[string]any{ "type": "apiKey" , "in": "header" , "name": "X-Closet-Helper" , "description": "A print helper token, as X-Closet-Helper: <id>.<secret>: an install token an admin made on Account, or the token a helper got for one. Only the print helper's routes believe it." },
 			},
 			"responses": responses,
 			"schemas":   builder.components,
@@ -242,6 +254,8 @@ func ( builder *schemas ) operation( method string , path string , typed *declar
 		operation[ "security" ] = []any{ map[string]any{ "sessionCookie": []any{} } }
 	case KeyOnly:
 		operation[ "security" ] = []any{ map[string]any{ "apiKey": []any{} } }
+	case HelperToken:
+		operation[ "security" ] = []any{ map[string]any{ "printHelperToken": []any{} } }
 	default:
 		operation[ "security" ] = []any{ map[string]any{ "sessionCookie": []any{} } , map[string]any{ "apiKey": []any{} } }
 	}
@@ -316,7 +330,7 @@ func ( builder *schemas ) parameters( path string , typed *declared ) ( result [
 			result = append( result , parameter )
 		}
 	}
-	if typed.op.BodyType != "" && typed.op.Access != Public && typed.op.NoCSRF == false { result = append( result , csrfHeader ) }
+	if typed.op.BodyType != "" && typed.op.Access.Unsigned() == false && typed.op.NoCSRF == false { result = append( result , csrfHeader ) }
 	return
 }
 

@@ -58,6 +58,7 @@ func Markdown( spec map[string]any , manifest map[string]any ) ( text []byte ) {
 	table( out , []string{ "Way in" , "How" } , [][]string{
 		{ "Browser session" , str( object( schemes[ "sessionCookie" ] )[ "description" ] ) },
 		{ "API key" , str( object( schemes[ "apiKey" ] )[ "description" ] ) },
+		{ "Print helper token" , str( object( schemes[ "printHelperToken" ] )[ "description" ] ) },
 	} )
 	out.WriteString( "## Errors\n\nAn error reply is a JSON object whose `error` says what went wrong.\n\n" )
 	responses := object( components[ "responses" ] )
@@ -413,6 +414,9 @@ func who( op map[string]any ) ( text string ) {
 	switch {
 	case len( ways ) == 0:
 		text = "anyone"
+		return
+	case ways[ "printHelperToken" ]:
+		text = "print helper token"
 		return
 	case ways[ "sessionCookie" ] && ways[ "apiKey" ]:
 		text = "browser session or API key"

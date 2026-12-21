@@ -171,7 +171,7 @@ func ( route *endpoint[ In , Out ] ) handle( c fiber.Ctx , found *declared ) ( e
 		token , _ = values[ "csrf_token" ].( string )
 		delete( values , "csrf_token" )
 	}
-	if route.op.Access != Public && reads == false && route.op.NoCSRF == false && route.op.RawBody == nil && CheckCSRF != nil {
+	if route.op.Access.Unsigned() == false && reads == false && route.op.NoCSRF == false && route.op.RawBody == nil && CheckCSRF != nil {
 		if route.op.BodyType != "" { token = c.Get( "X-CSRF-Token" ) }
 		if CheckCSRF( c , token ) == false {
 			err = answer( c , fiber.StatusForbidden , "invalid csrf token" )
@@ -701,7 +701,7 @@ func ( builder *schemas ) bodySchema( input *inputType , op Op ) ( schema map[st
 		properties[ field.name ] = source[ field.name ]
 		if field.required { required = append( required , field.name ) }
 	}
-	if op.Access != Public && op.NoCSRF == false { properties[ "csrf_token" ] = csrfProperty }
+	if op.Access.Unsigned() == false && op.NoCSRF == false { properties[ "csrf_token" ] = csrfProperty }
 	has_body = len( properties ) > 0
 	schema = map[string]any{ "type": "object" , "properties": properties , "additionalProperties": false }
 	if len( required ) > 0 {

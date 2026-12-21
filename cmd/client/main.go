@@ -19,8 +19,10 @@ var version = "dev"
 
 const usage = `usage: closet <command>
 
-  install <address>      install it for the closet at this address, like
-                         https://closet.example.org, and open the closet
+  install <address> <token>
+                         install it for the closet at this address, like
+                         https://closet.example.org, with the install token
+                         from its Account page, and open the closet
   open                   open the closet in the browser (the default when it
                          is installed)
   uninstall              remove it

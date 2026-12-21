@@ -119,7 +119,7 @@ func ( route *bulkEndpoint[ In , Out ] ) handle( c fiber.Ctx , found *declared )
 	}
 	token , _ := values[ "csrf_token" ].( string )
 	delete( values , "csrf_token" )
-	if route.op.Access != Public && route.op.NoCSRF == false && CheckCSRF != nil && CheckCSRF( c , token ) == false {
+	if route.op.Access.Unsigned() == false && route.op.NoCSRF == false && CheckCSRF != nil && CheckCSRF( c , token ) == false {
 		err = answer( c , fiber.StatusForbidden , "invalid csrf token" )
 		return
 	}
@@ -283,7 +283,7 @@ func ( input *inputType ) bulkSchema( property func( field *inputField ) map[str
 // bulkBodySchema is a bulk route's body as config/api.json writes it.
 func ( builder *schemas ) bulkBodySchema( input *inputType , op Op ) ( schema map[string]any ) {
 	source := object( builder.reflected( input.kind )[ "properties" ] )
-	schema = input.bulkSchema( func( field *inputField ) map[string]any { return object( source[ field.name ] ) } , op.Access != Public && op.NoCSRF == false )
+	schema = input.bulkSchema( func( field *inputField ) map[string]any { return object( source[ field.name ] ) } , op.Access.Unsigned() == false && op.NoCSRF == false )
 	return
 }
 

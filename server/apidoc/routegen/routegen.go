@@ -25,7 +25,8 @@
 // order, each once:
 //
 //   - apidoc.Op's fields: summary, description, tag, access (SIGNED, the
-//     default, PUBLIC, SESSION_ONLY or KEY_ONLY), role (ADMIN
+//     default, PUBLIC, SESSION_ONLY, KEY_ONLY or HELPER_TOKEN: a print helper
+//     token, checked by the route's own use=), role (ADMIN
 //     or OWNER: OWNER from a browser session, so SESSION_ONLY too), feature, mcp_http,
 //     status, errors, reply_description, body_type, reply_type, no_csrf and
 //     raw_body (a Go type); and no_switch=True, for a route that answers even
@@ -544,7 +545,7 @@ var toolKeys = map[string]keyKind{
 }
 
 // The names Python spells them with, and the apidoc constants they are.
-var accessValues = map[string]string{ "SIGNED": "Signed" , "PUBLIC": "Public" , "SESSION_ONLY": "SessionOnly" , "KEY_ONLY": "KeyOnly" }
+var accessValues = map[string]string{ "SIGNED": "Signed" , "PUBLIC": "Public" , "SESSION_ONLY": "SessionOnly" , "KEY_ONLY": "KeyOnly" , "HELPER_TOKEN": "HelperToken" }
 var roleValues = map[string]string{ "ADMIN": "Admin" , "OWNER": "Owner" }
 
 // sessionRole is a role only a browser session holds: OWNER.
@@ -791,7 +792,7 @@ func ( declared *route ) readValue( key string , key_at int , src *source ) {
 		values[ key ] = text
 	case accessKey , roleKey:
 		name := src.readName()
-		allowed , listed := accessValues , "SIGNED, PUBLIC, SESSION_ONLY or KEY_ONLY"
+		allowed , listed := accessValues , "SIGNED, PUBLIC, SESSION_ONLY, KEY_ONLY or HELPER_TOKEN"
 		if kind == roleKey { allowed , listed = roleValues , "ADMIN or OWNER" }
 		value , known := allowed[ name ]
 		if known == false {
@@ -932,6 +933,7 @@ func ( loaded *pkg ) check( declared *route , found *problems ) {
 		found.add( declared.file , line , "role=%s is a browser session: access=%s cannot go with it" , spelled( roleValues , role ) , spelled( accessValues , access ) )
 	}
 	if role != "" && access == "Public" { found.add( declared.file , line , "a PUBLIC route has no role" ) }
+	if role != "" && access == "HelperToken" { found.add( declared.file , line , "a HELPER_TOKEN route has no role" ) }
 	if sessionRole( role ) && access == "SessionOnly" { found.add( declared.file , line , "role=%s is session-only already: leave access out" , spelled( roleValues , role ) ) }
 	declared.checkBulk( found )
 	if declared.tool != nil {
@@ -1343,7 +1345,7 @@ func ( declared *route ) guards( switches map[string]bool ) ( guards []string , 
 	}
 	who := ""
 	switch {
-	case access == "Public":
+	case access == "Public" || access == "HelperToken":
 	case access == "KeyOnly":
 		who = requireAPIKey
 	case role == "Admin":
@@ -1382,7 +1384,7 @@ func ( declared *route ) errors( method string , switches map[string]bool ) ( re
 	access , _ := op[ "access" ].( string )
 	no_csrf , _ := op[ "no_csrf" ].( bool )
 	_ , raw_body := op[ "raw_body" ]
-	csrf := method != "GET" && access != "Public" && no_csrf == false && raw_body == false
+	csrf := method != "GET" && access != "Public" && access != "HelperToken" && no_csrf == false && raw_body == false
 	if csrf { statuses = append( statuses , 400 , 403 ) }
 	if len( declared.fields ) > 0 { statuses = append( statuses , 400 ) }
 	if own , ok := op[ "errors" ].( []int ); ok { statuses = append( statuses , own... ) }

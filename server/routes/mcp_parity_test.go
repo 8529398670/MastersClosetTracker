@@ -31,6 +31,8 @@ type specOperation struct {
 	KeyOK    bool
 	// Public is a route anyone may call: no security at all.
 	Public   bool
+	// HelperToken is a route only a print helper token opens.
+	HelperToken bool
 	HTTPOnly string
 }
 
@@ -61,6 +63,7 @@ func specOperations( t *testing.T ) ( operations map[string]specOperation ) {
 			entry := specOperation{ Method: strings.ToUpper( method ) , Path: path , HTTPOnly: operation.HTTPOnly , Public: len( operation.Security ) == 0 }
 			for _ , scheme := range operation.Security {
 				if _ , ok := scheme[ "apiKey" ]; ok { entry.KeyOK = true }
+				if _ , ok := scheme[ "printHelperToken" ]; ok { entry.HelperToken = true }
 			}
 			operations[ entry.name() ] = entry
 		}
@@ -138,6 +141,14 @@ func TestTheSpecSaysWhoMayCallEachRoute( t *testing.T ) {
 	}
 	for _ , name := range names {
 		operation := operations[ name ]
+		// An API key is no print helper token: even the owner's admin key is
+		// nobody here.
+		if operation.HelperToken {
+			if _ , status := call( operation , fixture.adminKey ); status != "401 Unauthorized" {
+				problems = append( problems , name + ": config/api.json says print helper token only, but a key got " + status )
+			}
+			continue
+		}
 		refused , status := call( operation , fixture.adminKey )
 		if operation.KeyOK && refused {
 			problems = append( problems , name + ": config/api.json lists apiKey, but a key is turned away" )

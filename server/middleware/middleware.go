@@ -151,8 +151,9 @@ func budgetFor( method string , request_path string ) ( budget rateBudget ) {
 	switch {
 	case method == fiber.MethodPost && signInPaths[ normalised ]:
 		budget = budgetSignIn
-	// The print helper's program: large, and needs no sign-in.
-	case normalised == "/api/client/binary":
+	// The print helper's program, which is large, and the route that spends
+	// an install token: both are places to guess a print helper token.
+	case normalised == "/api/client/binary" || ( method == fiber.MethodPost && normalised == "/api/client/register" ):
 		budget = budgetSignIn
 	// Replacing the closet key sends every record again.
 	case strings.HasPrefix( normalised , "/api/closet/" ) || strings.HasPrefix( normalised , "/api/admin/closet/" ):

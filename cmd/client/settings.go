@@ -17,6 +17,9 @@ type settings struct {
 	Closet string `json:"closet"`
 	// Secret lets a newer copy stop this one. No web page knows it.
 	Secret string `json:"secret"`
+	// Token is this helper's token from the closet (POST
+	// /api/client/register), which fetches its updates and nothing else.
+	Token string `json:"token,omitempty"`
 }
 
 func settingsPath( folder string ) ( path string ) {

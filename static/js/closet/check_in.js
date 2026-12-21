@@ -344,10 +344,11 @@ const ClosetCheckIn = ClosetScreens.add( {
     Dom.swap( Dom.get( "check-in-choice" ) , ...( result.allowed ? [] : [ last && ClosetPrinter.can( last.ULID ) && ClosetPrinter.button( last.ULID ) , ClosetScreens.button( ClosetScreens.text( "check_in_anyway" ) , () => this.checkIn( false ) , { tone: "warning" , write: true } ) ] ) );
     this.paintChange();
     const { general , shoes , seasonals , accessories } = user.balance;
-    const rows = { tops: general.tops , bottoms: general.bottoms , dresses: general.dresses , shoes: shoes , seasonals: seasonals , accessories: accessories };
-    Dom.swap( Dom.get( "check-in-balance" ) , ...Object.entries( rows ).map( ( [ item , line ] ) => Dom.el( "tr" , { children: [
-      Dom.el( "th" , { text: ClosetScreens.text( "item_" + item ) , attrs: { scope: "row" } } ),
-      ...[ "available" , "limit" , "used" ].map( ( name ) => Dom.el( "td" , { class: "text-end" , text: line[ name ] } ) ),
+    const items = [ general.tops , general.bottoms , general.dresses , shoes , seasonals , accessories ];
+    // The columns are in index.html, in this order.
+    Dom.swap( Dom.get( "check-in-balance" ) , ...[ "available" , "limit" , "used" ].map( ( name ) => Dom.el( "tr" , { children: [
+      Dom.el( "th" , { text: ClosetScreens.text( "balance_" + name ) , attrs: { scope: "row" } } ),
+      ...items.map( ( line ) => Dom.el( "td" , { class: "text-end" , text: line[ name ] } ) ),
     ] } ) ) );
   },
 

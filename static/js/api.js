@@ -97,6 +97,10 @@ const Api = {
 
   // The print helper's programs: { version , files: { system: sha512 } }.
   clientVersion()             { return this.request( "/api/client/version" ); },
+  // An install token for one install command: { token , expires_at }.
+  clientInstall()             { return this.post( "/api/client/install" ); },
+  clientHelpers()             { return this.request( "/api/client/helpers" ); },
+  revokeClientHelper( id )    { return this.post( "/api/client/helpers/" + encodeURIComponent( id ) + "/revoke" ); },
 
   // The one POST with no CSRF token: there is no session yet to hold one.
   // The server guards it by requiring this JSON body instead -- see the

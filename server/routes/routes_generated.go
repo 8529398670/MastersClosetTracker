@@ -571,18 +571,51 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.streamChanges , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.MountStream( app , "GET" , "/api/client/binary" , apidoc.Op{
 		Summary: "The print helper's program",
-		Description: "The program for one os, as the Account screen's command fetches it and a helper updating itself does. Needs no sign-in. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
-		Tag: "Sign-in",
-		Access: apidoc.Public,
+		Description: "The program for one os, as the Account screen's install command fetches it and a helper updating itself does. Needs a print helper token in the X-Closet-Helper header. 401 client_token_needed: none that works. 400 client_os_unknown: no such os. 503 client_missing: this server has no program for it.",
+		Tag: "Print helper",
+		Access: apidoc.HelperToken,
 		ReplyType: "application/octet-stream",
-		Errors: []int{ 400 , 503 },
-	} , handlers.downloadClientBinary )
+		Errors: []int{ 400 , 401 , 503 },
+	} , handlers.downloadClientBinary , handlers.requireClientToken( false ) )
+	apidoc.Mount( app , "GET" , "/api/client/helpers" , apidoc.Op{
+		Summary: "The installed print helpers",
+		Description: "Every helper token, newest first, revoked ones too for 30 days.",
+		Tag: "Print helper",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Admin,
+		Errors: []int{ 401 , 403 },
+	} , handlers.listClientHelpers , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/client/helpers/{helper_id}/revoke" , apidoc.Op{
+		Summary: "Revoke a print helper",
+		Description: "Its token stops working at once: it no longer updates, until it is installed again.",
+		Tag: "Print helper",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Admin,
+		Errors: []int{ 400 , 401 , 403 , 404 },
+	} , handlers.revokeClientHelper , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/client/install" , apidoc.Op{
+		Summary: "Make a print helper install token",
+		Description: "A token for one install command: it fetches the program, and the installed helper spends it once on a helper token of its own (POST /api/client/register). It works for 15 minutes.",
+		Tag: "Print helper",
+		Access: apidoc.SessionOnly,
+		Role: apidoc.Admin,
+		Status: 201,
+		Errors: []int{ 400 , 401 , 403 },
+	} , handlers.mintClientInstall , handlers.Guard.RequireAdmin , handlers.Guard.RequireSession )
+	apidoc.Mount( app , "POST" , "/api/client/register" , apidoc.Op{
+		Summary: "Register an installed print helper",
+		Description: "Spends the install token in the X-Closet-Helper header, once, on a helper token that works until an admin revokes it. 401 client_token_needed: no install token that works. 409 client_helper_limit: the closet has 200 helpers; revoke one.",
+		Tag: "Print helper",
+		Access: apidoc.HelperToken,
+		Errors: []int{ 400 , 401 , 409 },
+	} , handlers.registerClientHelper )
 	apidoc.Mount( app , "GET" , "/api/client/version" , apidoc.Op{
 		Summary: "The print helper's current version",
-		Description: "The server's version and the sha512 of each program it holds, so a client can tell whether to fetch a new one from /api/client/binary, and check what came. Needs no sign-in.",
-		Tag: "Sign-in",
-		Access: apidoc.Public,
-	} , handlers.clientVersion )
+		Description: "The server's version and the sha512 of each program it holds, so a helper can tell whether to fetch a new one from /api/client/binary, and check what came. Needs a print helper token in the X-Closet-Helper header, or an admin's browser session. 401 client_token_needed: neither.",
+		Tag: "Print helper",
+		Access: apidoc.HelperToken,
+		Errors: []int{ 401 },
+	} , handlers.clientVersion , handlers.requireClientToken( true ) )
 	apidoc.Mount( app , "GET" , "/api/closet/changes" , apidoc.Op{
 		Summary: "What changed in the closet",
 		Description: "Every sealed write and delete after change number since, oldest first. 410 sync_expired: start again from 0.",
