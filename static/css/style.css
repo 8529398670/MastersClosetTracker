@@ -971,13 +971,14 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-cross { height: 2rem; width: auto; }
 [data-bs-theme="dark"] .closet-cross { filter: invert(1); }
 
-/* The same cross in the top bar, in the theme's own green while the closet is
-   open and its red while it is locked. On the cards' ground, where those two
-   read well: the bar itself can be any color. */
-.app-navbar .closet-lock, .app-navbar .closet-lock:hover, .app-navbar .closet-lock:focus-visible { padding: 0.2rem 0.4rem; border: 1px solid var(--app-border); background: var(--app-surface); }
-.app-navbar .closet-lock:hover { border-color: currentColor; }
-.closet-lock-cross { display: block; width: 2.2rem; height: 2rem; background: var(--app-btn-danger-text); -webkit-mask: url("/img/verified.png") center / contain no-repeat; mask: url("/img/verified.png") center / contain no-repeat; forced-color-adjust: none; }
-.closet-lock-open .closet-lock-cross { background: var(--app-btn-success-text); }
+/* The same cross in the top bar, in the soft colors of a message box: green
+   while the closet is open, red while it is locked. It brings its own ground,
+   since the bar can be any color. */
+.closet-lock { --closet-cross: var(--bs-danger-text-emphasis); --closet-cross-ground: var(--bs-danger-bg-subtle); --closet-cross-edge: var(--bs-danger-border-subtle); }
+.closet-lock-open { --closet-cross: var(--bs-success-text-emphasis); --closet-cross-ground: var(--bs-success-bg-subtle); --closet-cross-edge: var(--bs-success-border-subtle); }
+.app-navbar .closet-lock, .app-navbar .closet-lock:hover, .app-navbar .closet-lock:focus-visible { padding: 0.2rem 0.4rem; border: 1px solid var(--closet-cross-edge); background: var(--closet-cross-ground); }
+.app-navbar .closet-lock:hover { border-color: var(--closet-cross); }
+.closet-lock-cross { display: block; width: 2.2rem; height: 2rem; background: var(--closet-cross); -webkit-mask: url("/img/verified.png") center / contain no-repeat; mask: url("/img/verified.png") center / contain no-repeat; forced-color-adjust: none; }
 
 /* A screen's heading, with its verified mark, on one line. */
 .closet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
