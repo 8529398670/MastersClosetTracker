@@ -347,13 +347,12 @@
                     <h3 id="check-in-who" class="card-title text-break"></h3>
                     <span id="check-in-verified"></span>
                   </div>
-                  <div id="check-in-wait" role="status">
-                    <div id="check-in-wait-text" class="fw-semibold"></div>
-                    <div id="check-in-choice" class="closet-choice"></div>
-                  </div>
                   <div id="check-in-change" class="closet-change" hidden></div>
                   <div class="row-actions mb-3">
-                    <button id="check-in-button" type="button" class="btn btn-primary btn-lg" data-i18n="closet.check_in" data-write></button>
+                    <div class="closet-either">
+                      <button id="check-in-button" type="button" class="btn btn-primary btn-lg" data-i18n="closet.check_in" data-write></button>
+                      <button id="check-in-anyway" type="button" class="btn btn-warning btn-lg invisible" data-i18n="closet.check_in_anyway" data-write></button>
+                    </div>
                     <button id="check-in-edit" type="button" class="btn btn-outline-secondary" data-i18n="closet.edit_user"></button>
                     <button id="check-in-pass-button" type="button" class="btn btn-outline-secondary" data-i18n="closet.pass_show"></button>
                   </div>
@@ -401,6 +400,11 @@
                       <input id="ticket-name" type="text" maxlength="200" autocomplete="off" class="form-control closet-ticket-name" data-i18n-attr="placeholder:closet.ticket_no_name,aria-label:closet.family_name" />
                       <div id="ticket-barcode" class="closet-code"></div>
                     </div>
+                  </div>
+                  <!-- Under everything else, so it moves nothing when it fills. -->
+                  <div class="closet-wait">
+                    <div id="check-in-wait-text" role="status"></div>
+                    <div id="check-in-choice" class="closet-choice"></div>
                   </div>
                 </div>
               </div>

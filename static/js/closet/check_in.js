@@ -32,7 +32,7 @@ const ClosetCheckIn = ClosetScreens.add( {
       Dom.show( Dom.get( "check-in-panel" ) , this.at !== null );
       this.lookup.focus();
     } );
-    Dom.onPress( Dom.get( "check-in-button" ) , () => this.checkIn( false ) );
+    [ "check-in-button" , "check-in-anyway" ].forEach( ( id ) => Dom.onPress( Dom.get( id ) , () => this.checkIn( false ) ) );
     Dom.get( "check-in-edit" ).addEventListener( "click" , () => ClosetScreens.go( "clients" , { family: this.at.user.uuid , back: "check-in" } ) );
     ClosetPass.toggle( Dom.get( "check-in-pass-button" ) , Dom.get( "check-in-pass" ) , async () => ( { ...this.pass( 300 ) , info: await ClosetScreens.desk.phoneInfo( this.at.user.uuid , this.at.user.barcodes[ 0 ] ) } ) );
     Dom.get( "ticket-shopping-for" ).addEventListener( "input" , () => this.paintTicket() );
@@ -335,13 +335,11 @@ const ClosetCheckIn = ClosetScreens.add( {
     const { user , result } = this.at;
     Dom.text( Dom.get( "check-in-who" ) , ClosetScreens.text( "who" , { name: user.name_string , count: Math.max( user.family_size , user.family_members.length + 1 ) } ) );
     ClosetScreens.verified( Dom.get( "check-in-verified" ) , user.verified );
-    Dom.get( "check-in-wait" ).className = "alert " + ( result.allowed ? "alert-success" : "alert-danger" );
-    Dom.text( Dom.get( "check-in-wait-text" ) , result.allowed ? ClosetScreens.text( "cleared" ) : result.days_remaining ? ClosetScreens.count( "too_soon" , result.days_remaining ) : ClosetScreens.text( "too_soon_today" ) );
     // Too soon: serving them anyway is a choice, not the plain button. So is
     // another copy of the ticket they got.
     const last = user.check_ins[ user.check_ins.length - 1 ];
-    Dom.show( Dom.get( "check-in-button" ) , result.allowed );
-    Dom.swap( Dom.get( "check-in-choice" ) , ...( result.allowed ? [] : [ last && ClosetPrinter.can( last.ULID ) && ClosetPrinter.button( last.ULID ) , ClosetScreens.button( ClosetScreens.text( "check_in_anyway" ) , () => this.checkIn( false ) , { tone: "warning" , write: true } ) ] ) );
+    this.paintWait( result.allowed , result.allowed ? "check-in-button" : "check-in-anyway" , result.allowed ? ClosetScreens.text( "cleared" ) : result.days_remaining ? ClosetScreens.count( "too_soon" , result.days_remaining ) : ClosetScreens.text( "too_soon_today" ) ,
+      !result.allowed && last && ClosetPrinter.can( last.ULID ) && ClosetPrinter.button( last.ULID , { class: "btn-sm" } ) );
     this.paintChange();
     const { general , shoes , seasonals , accessories } = user.balance;
     const items = [ general.tops , general.bottoms , general.dresses , shoes , seasonals , accessories ];
@@ -350,6 +348,18 @@ const ClosetCheckIn = ClosetScreens.add( {
       Dom.el( "th" , { text: ClosetScreens.text( "balance_" + name ) , attrs: { scope: "row" } } ),
       ...items.map( ( line ) => Dom.el( "td" , { class: "text-end" , text: line[ name ] } ) ),
     ] } ) ) );
+  },
+
+  // The ticket's outline says whether they may come. The words are under it, or
+  // only for screen readers when all is well. button: the one of the two check-in
+  // buttons to offer, if any. The other keeps its room, so nothing moves.
+  paintWait( allowed , button , text , ...choices ) {
+    Dom.get( "closet-ticket" ).classList.toggle( "closet-ticket-cleared" , allowed );
+    Dom.get( "closet-ticket" ).classList.toggle( "closet-ticket-early" , !allowed );
+    Dom.get( "check-in-wait-text" ).classList.toggle( "visually-hidden" , allowed );
+    Dom.text( Dom.get( "check-in-wait-text" ) , text );
+    [ "check-in-button" , "check-in-anyway" ].forEach( ( id ) => Dom.get( id ).classList.toggle( "invisible" , id !== button ) );
+    Dom.swap( Dom.get( "check-in-choice" ) , ...choices );
   },
 
   // ---- changes from their phone ----------------------------------------------
@@ -600,10 +610,11 @@ const ClosetCheckIn = ClosetScreens.add( {
   // They were checked in a moment ago, here or by another volunteer.
   askAgain( visit_id ) {
     this.paintFamily();
-    Dom.show( Dom.get( "check-in-button" ) , false );
-    Dom.swap( Dom.get( "check-in-choice" ),
-      Dom.el( "span" , { text: ClosetScreens.text( "just_checked_in" ) } ),
-      ClosetPrinter.can( visit_id ) && ClosetPrinter.button( visit_id ),
-      ClosetScreens.button( ClosetScreens.text( "check_in_again" ) , () => this.checkIn( true ) , { tone: "warning" , write: true } ) );
+    // Asked under the ticket, where a double click on Check in does not land.
+    this.paintWait( false , null , ClosetScreens.text( "just_checked_in" ),
+      ClosetPrinter.can( visit_id ) && ClosetPrinter.button( visit_id , { class: "btn-sm" } ),
+      ClosetScreens.button( ClosetScreens.text( "check_in_again" ) , () => this.checkIn( true ) , { tone: "warning" , class: "btn-sm" , write: true } ) );
+    // On a phone the ticket is further down than the button that was pressed.
+    Dom.reveal( Dom.get( "check-in-choice" ) );
   },
 } );

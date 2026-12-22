@@ -1007,7 +1007,7 @@ button.closet-verified:hover { border-color: var(--app-accent); }
   .closet-form .closet-sex { width: 7rem; }
   .closet-actions { padding-block: 0.4rem; }
   [data-closet] .closet-head { margin-bottom: 0.5rem; }
-  #check-in-wait, #check-in-flash { padding-block: 0.6rem; }
+  #check-in-flash { padding-block: 0.6rem; }
 }
 /* A small laptop: the sidebar already names the screen, and the search box
    says what goes in it, so their room goes to the family. */
@@ -1015,7 +1015,7 @@ button.closet-verified:hover { border-color: var(--app-accent); }
   .view[data-view="check-in"], .view[data-view="clients"] { gap: 0.5rem; }
   .view[data-view="check-in"] > .view-title, label[for="check-in-lookup"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .view[data-view="check-in"] .card-body, .view[data-view="clients"] .card-body { --bs-card-spacer-y: 0.6rem; }
-  #check-in-wait, #check-in-panel .row-actions { margin-bottom: 0.6rem !important; }
+  #check-in-panel .row-actions { margin-bottom: 0.6rem !important; }
   #check-in-panel h4 { margin-block: 0.25rem !important; }
 }
 .closet-member, .closet-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
@@ -1053,6 +1053,17 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 
 /* The ticket as it prints: white paper in every theme. */
 .closet-ticket { max-width: 360px; margin: 0 auto; padding: 18px 16px 22px; border: 2px dashed #9a9a9a; border-radius: 12px; background: #fff; color: #111; text-align: center; overflow: hidden; }
+/* Whether the family may come: the shadow thickens the line, and takes no room. */
+.closet-ticket-cleared, .closet-ticket-early { border-style: solid; border-color: var(--closet-ticket-line); box-shadow: 0 0 0 3px var(--closet-ticket-line); }
+.closet-ticket-cleared { --closet-ticket-line: #198754; }
+.closet-ticket-early { --closet-ticket-line: #dc3545; }
+/* Under the ticket: why it is red, and what can be done about it. */
+.closet-wait { max-width: 360px; margin: 0.6rem auto 0; font-weight: 600; text-align: center; }
+/* Brought into view, it stops above the undo message. */
+.closet-wait .closet-choice { justify-content: center; scroll-margin-bottom: 6rem; }
+/* Buttons that take turns in one place, as wide as the widest. */
+.closet-either { display: inline-grid; }
+.closet-either > .btn { grid-area: 1 / 1; }
 .closet-ticket .form-control { display: inline-block; width: 4.2rem; padding: 0.2rem 0.3rem; border-color: #b5b5b5; background: #fff; color: #111; text-align: center; font-weight: 700; }
 .closet-ticket .form-control::placeholder { color: #767676; }
 .closet-ticket-logo { width: 150px; height: auto; margin-bottom: 12px; }
