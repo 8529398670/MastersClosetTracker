@@ -73,7 +73,7 @@ class FamilyForm {
     holder.replaceChildren( Dom.el( "div" , { class: "row g-3 mb-3" , children: [
       ...fields.map( ( field ) => cell( field.path , field.desk , this.input( field ) ) ),
       cell( "language" , 3 , [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
-      ...( names ? [ cell( "ticket_name" , 4 , [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ) ] : [] ),
+      ...( names ? [ cell( "ticket_name" , 5 , [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ) ] : [] ),
       this.people,
       ...( phone ? [] : [ group( "field_barcodes" , "barcodes" , 3 , this.codes , ClosetPieces.button( ClosetPieces.text( "add_barcode" ) , () => {
         this.codeRow( "" );

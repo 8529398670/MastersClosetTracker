@@ -310,15 +310,19 @@
         </section>
 
         <!-- The closet's screens: one file each in js/closet, on screens.js. -->
-        <section class="view view-full" data-view="check-in" data-path="/check-in" data-closet data-no-track hidden>
-          <div class="closet-bar">
-            <h2 class="view-title" data-i18n="closet.check_in_heading"></h2>
-            <label for="check-in-lookup" class="visually-hidden" data-i18n="closet.lookup_label"></label>
-            <input id="check-in-lookup" type="search" class="form-control closet-search" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:closet.lookup_placeholder" />
-            <button id="check-in-clear" type="button" class="btn btn-outline-secondary" data-i18n="closet.clear"></button>
-            <button id="check-in-new" type="button" class="btn btn-primary" data-i18n="closet.new_user" data-write></button>
+        <section class="view" data-view="check-in" data-path="/check-in" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.check_in_heading"></h2>
+          <div class="card">
+            <div class="card-body">
+              <label for="check-in-lookup" class="form-label" data-i18n="closet.lookup_label"></label>
+              <div class="d-flex flex-wrap gap-2">
+                <input id="check-in-lookup" type="search" class="form-control form-control-lg closet-search" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:closet.lookup_placeholder" />
+                <button id="check-in-clear" type="button" class="btn btn-outline-secondary" data-i18n="closet.clear"></button>
+                <button id="check-in-new" type="button" class="btn btn-primary" data-i18n="closet.new_user" data-write></button>
+              </div>
+              <div id="check-in-results" class="mt-3 closet-results" role="status"></div>
+            </div>
           </div>
-          <div id="check-in-results" class="closet-results" role="status"></div>
           <div id="check-in-flash" role="status" hidden><span id="check-in-flash-text"></span><span id="check-in-flash-print"></span></div>
 
           <div id="check-in-new-panel" class="card" hidden>
@@ -404,7 +408,7 @@
           </div>
         </section>
 
-        <section class="view view-full" data-view="new-user" data-path="/new-user" data-closet data-no-track hidden>
+        <section class="view" data-view="new-user" data-path="/new-user" data-closet data-no-track hidden>
           <div class="closet-bar">
             <h2 class="view-title" data-i18n="closet.new_user_heading"></h2>
             <span id="new-user-verified"></span>
@@ -434,11 +438,9 @@
           </div>
         </section>
 
-        <section class="view view-full" data-view="clients" data-path="/users" data-closet data-no-track hidden>
-          <div class="closet-bar">
-            <h2 class="view-title" data-i18n="closet.users_heading"></h2>
-            <input id="clients-search" type="search" class="form-control closet-search" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:closet.users_search,aria-label:closet.users_search" />
-          </div>
+        <section class="view" data-view="clients" data-path="/users" data-closet data-no-track hidden>
+          <h2 class="view-title" data-i18n="closet.users_heading"></h2>
+          <input id="clients-search" type="search" class="form-control form-control-lg" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:closet.users_search,aria-label:closet.users_search" />
           <div id="client-editor" class="card" hidden>
             <div class="card-body">
               <div class="closet-head">

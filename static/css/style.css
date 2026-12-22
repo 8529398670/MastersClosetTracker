@@ -971,7 +971,7 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-cross { height: 2rem; width: auto; }
 [data-bs-theme="dark"] .closet-cross { filter: invert(1); }
 
-/* A screen's heading, with its search box and buttons, on one line. */
+/* A screen's heading, with its verified mark, on one line. */
 .closet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .closet-bar .view-title { margin-right: 0.5rem; }
 
@@ -991,11 +991,22 @@ button.closet-verified:hover { border-color: var(--app-accent); }
   .closet-form .form-label { margin-bottom: 0.15rem; }
   .closet-form .form-control, .closet-form .form-select { min-height: 0; padding-block: 0.3rem; }
   .closet-form .closet-member, .closet-form .closet-code-row { margin-bottom: 0.3rem; }
-  .closet-form [data-label-word] { font-size: 0.8rem; }
+  .closet-form [data-label-word] { display: inline-block; font-size: 0.8rem; }
+  .closet-form .closet-member { gap: 0.4rem; }
+  .closet-form .closet-age { width: 4rem; }
   .closet-form .closet-sex { width: 7rem; }
   .closet-actions { padding-block: 0.4rem; }
   [data-closet] .closet-head { margin-bottom: 0.5rem; }
   #check-in-wait, #check-in-flash { padding-block: 0.6rem; }
+}
+/* A small laptop: the sidebar already names the screen, and the search box
+   says what goes in it, so their room goes to the family. */
+@media (min-width: 1200px) and (max-height: 800px) {
+  .view[data-view="check-in"], .view[data-view="clients"] { gap: 0.5rem; }
+  .view[data-view="check-in"] > .view-title, label[for="check-in-lookup"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .view[data-view="check-in"] .card-body, .view[data-view="clients"] .card-body { --bs-card-spacer-y: 0.6rem; }
+  #check-in-wait, #check-in-panel .row-actions { margin-bottom: 0.6rem !important; }
+  #check-in-panel h4 { margin-block: 0.25rem !important; }
 }
 .closet-member, .closet-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
 .closet-code-row { flex-wrap: nowrap; }
