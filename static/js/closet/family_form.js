@@ -49,8 +49,12 @@ class FamilyForm {
     this.addMember = ClosetPieces.button( ClosetPieces.text( "add_member" ) , () => {
       this.memberRow( { age: -1 } );
       this.countMembers();
-      this.members.lastElementChild.querySelector( "input" ).focus();
-    } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true } );
+      this.toNew( this.members , this.addMember );
+    } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true , grows: true } );
+    this.addCode = ClosetPieces.button( ClosetPieces.text( "add_barcode" ) , () => {
+      this.codeRow( "" );
+      this.toNew( this.codes , this.addCode );
+    } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true , grows: true } );
     const option = ( text , value ) => Dom.el( "option" , { text: text , attrs: { value: value } } );
     this.language = Dom.el( "select" , { class: "form-select" , attrs: { id: this.id + "-language" } , children: ClosetLanguages.list.map( ( each ) => option( each.name , each.code ) ) } );
     this.language.addEventListener( "change" , () => ClosetLanguages.label( holder , this.language.value ) );
@@ -75,10 +79,7 @@ class FamilyForm {
       cell( "language" , 3 , [ this.label( "label" , "field_language" , "language" , this.language.id ) , this.language ] ),
       ...( names ? [ cell( "ticket_name" , 5 , [ Dom.el( "label" , { class: "form-label" , text: ClosetPieces.text( "setting_ticket_name" ) , attrs: { for: this.ticketName.id } } ) , this.ticketName ] ) ] : [] ),
       this.people,
-      ...( phone ? [] : [ group( "field_barcodes" , "barcodes" , 3 , this.codes , ClosetPieces.button( ClosetPieces.text( "add_barcode" ) , () => {
-        this.codeRow( "" );
-        this.codes.lastElementChild.querySelector( "input" ).focus();
-      } , { icon: "bi-plus-lg" , class: "btn-sm" , write: true } ) ) ] ),
+      ...( phone ? [] : [ group( "field_barcodes" , "barcodes" , 3 , this.codes , this.addCode ) ] ),
     ] } ) );
 
     this.inputs.get( "identity.address.zipcode" ).addEventListener( "input" , () => this.checkZip() );
@@ -118,6 +119,13 @@ class FamilyForm {
   }
 
   // ---- family members and barcodes ------------------------------------------
+
+  // Into the row that button just added. The page stays where it is, unless
+  // the row or the button under it is out of sight: then only as far as needed.
+  toNew( rows , button ) {
+    rows.lastElementChild.querySelector( "input" ).focus( { preventScroll: true } );
+    Dom.reveal( button );
+  }
 
   rows() { return Array.from( this.members.children ); }
 

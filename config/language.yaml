@@ -65,7 +65,9 @@ nav:
 
 # The encrypted family records (static/js/closet).
 closet:
-  lock: "Lock"
+  # The cross in the top bar, green while the closet is open, red while locked.
+  cross_open: "Unlocked. Press to lock."
+  cross_locked: "Locked. Press to unlock."
   heading_locked: "Enter the closet PIN"
   heading_new_pin: "Choose a PIN"
   heading_no_key: "This browser needs the closet key"

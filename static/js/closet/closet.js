@@ -84,7 +84,7 @@ const Closet = {
     Dom.onPress( Dom.get( "closet-made-cancel" ) , () => this.onCancelMade() );
     Dom.onPress( Dom.get( "sync-new-key" ) , () => this.takeNewKey( "" ) );
     Dom.get( "closet-repin" ).addEventListener( "click" , () => this.become( "new_pin" ) );
-    Dom.get( "closet-lock" ).addEventListener( "click" , () => this.lock( true ) );
+    Dom.get( "closet-lock" ).addEventListener( "click" , () => this.onCross() );
     Dom.onPress( Dom.get( "sync-now" ) , () => this.store.sync.sync() );
     Dom.onPress( Dom.get( "closet-new-pin" ) , () => this.onChangePin() );
     Dom.onPress( Dom.get( "closet-remove" ) , () => this.onRemove() );
@@ -549,6 +549,14 @@ const Closet = {
     return Boolean( this.settled ) && this.settled.error === "closet_key_replaced";
   },
 
+  // The cross in the top bar locks an open closet. While it is locked, it goes
+  // to where the PIN is asked for.
+  onCross() {
+    if ( this.state === "open" ) return this.lock( true );
+    if ( Dom.get( "closet-gate" ).hidden ) Nav.show( "check-in" );
+    this.paint();
+  },
+
   // ---- drawing --------------------------------------------------------------
 
   problem( text ) {
@@ -562,7 +570,12 @@ const Closet = {
     document.documentElement.toggleAttribute( "data-closet-open" , open );
     Dom.show( Dom.get( "closet-gate" ) , !open && this.state !== "loading" && ( Nav.current() === "sync" || ClosetScreens.has( Nav.current() ) ) );
     Dom.show( Dom.get( "closet-bar" ) , true );
-    Dom.show( Dom.get( "closet-lock" ) , open );
+    const cross = Dom.get( "closet-lock" );
+    const press = I18n.get( open ? "closet.cross_open" : "closet.cross_locked" );
+    cross.classList.toggle( "closet-lock-open" , open );
+    cross.setAttribute( "aria-label" , press );
+    cross.title = press;
+    Dom.show( cross , this.state !== "loading" );
     const missing = this.state === "no_key" && this.setup && !this.setup.ready;
     Dom.show( Dom.get( "closet-unlock-form" ) , this.state === "locked" );
     Dom.show( Dom.get( "closet-repin" ) , this.newKey !== "" );
@@ -592,7 +605,7 @@ const Closet = {
   },
 
   icons: {
-    locked: "bi-lock", syncing: "bi-arrow-repeat", synced: "bi-cloud-check",
+    locked: "bi-dash-circle", syncing: "bi-arrow-repeat", synced: "bi-cloud-check",
     offline: "bi-cloud-slash", problem: "bi-exclamation-triangle",
   },
 

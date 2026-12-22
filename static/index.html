@@ -54,17 +54,17 @@
           <span class="closet-wide" data-i18n="account.client_bar"></span>
           <span class="visually-hidden d-md-none" data-i18n="account.client_bar"></span>
         </a>
-        <!-- How the closet stands, and Lock. See closet/closet.js. -->
+        <!-- How the closet stands, and the cross that locks it: green while it
+             is open, red while it is locked. See closet/closet.js. -->
         <div id="closet-bar" class="d-flex align-items-center gap-2" data-no-track hidden>
           <a id="closet-bar-link" href="/sync" class="btn btn-sm btn-outline-secondary" role="status" hidden>
-            <i id="closet-standing-icon" class="bi bi-lock" aria-hidden="true"></i>
+            <i id="closet-standing-icon" class="bi bi-arrow-repeat" aria-hidden="true"></i>
             <span id="closet-standing" class="closet-wide"></span>
             <span id="closet-waiting" class="badge text-bg-warning" hidden></span>
             <span id="closet-last" class="closet-widest text-body-secondary"></span>
           </a>
-          <button id="closet-lock" type="button" class="btn btn-sm btn-outline-secondary" data-i18n-attr="aria-label:closet.lock,title:closet.lock" hidden>
-            <i class="bi bi-lock" aria-hidden="true"></i>
-            <span class="closet-wide" data-i18n="closet.lock"></span>
+          <button id="closet-lock" type="button" class="btn btn-link app-icon-button closet-lock" hidden>
+            <span class="closet-lock-cross" aria-hidden="true"></span>
           </button>
         </div>
       </div>

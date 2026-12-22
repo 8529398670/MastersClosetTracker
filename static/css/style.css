@@ -971,6 +971,14 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 .closet-cross { height: 2rem; width: auto; }
 [data-bs-theme="dark"] .closet-cross { filter: invert(1); }
 
+/* The same cross in the top bar, in the theme's own green while the closet is
+   open and its red while it is locked. On the cards' ground, where those two
+   read well: the bar itself can be any color. */
+.app-navbar .closet-lock, .app-navbar .closet-lock:hover, .app-navbar .closet-lock:focus-visible { padding: 0.2rem 0.4rem; border: 1px solid var(--app-border); background: var(--app-surface); }
+.app-navbar .closet-lock:hover { border-color: currentColor; }
+.closet-lock-cross { display: block; width: 2.2rem; height: 2rem; background: var(--app-btn-danger-text); -webkit-mask: url("/img/verified.png") center / contain no-repeat; mask: url("/img/verified.png") center / contain no-repeat; forced-color-adjust: none; }
+.closet-lock-open .closet-lock-cross { background: var(--app-btn-success-text); }
+
 /* A screen's heading, with its verified mark, on one line. */
 .closet-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .closet-bar .view-title { margin-right: 0.5rem; }
@@ -982,6 +990,8 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 @media (min-width: 768px) {
   .closet-actions { position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * var(--bs-card-spacer-x)); margin-bottom: calc(-1 * var(--bs-card-spacer-y)); padding: 0.6rem var(--bs-card-spacer-x); border-top: 1px solid var(--app-border); border-radius: 0 0 var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius); background: var(--app-surface); }
 }
+/* Brought into view, a button that adds a row stops above the saving bar. */
+.btn[data-scroll="free"] { scroll-margin-bottom: 5rem; }
 [data-closet] legend.form-label { font-size: 1rem; }
 [data-closet] .btn > .bi + span { margin-left: 0.35rem; }
 /* On a wide desk screen the form is a few full rows, close together, so a

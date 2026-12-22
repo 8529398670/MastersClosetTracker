@@ -90,7 +90,7 @@ The server's database (`app.db`) has four collections:
 - A record deleted elsewhere is not brought back by an old edit. The Sync panel shows the edit that was dropped.
 - `410 sync_expired`, or a changed feed id after a server restore, triggers a full re-download that keeps the outbox.
 - If the session has expired when wifi returns, the outbox waits and the user is asked to sign in again.
-- The top bar has Lock. Its sync status, and the Sync link in the sidebar, appear only when something needs a look: offline or no server, a problem, changes waiting, conflicts, or records that did not open. The Sync screen stays at `/sync`. A dropped live stream makes the page try the server at once, so a server that went away shows as offline.
+- The top bar has the cross: green while the closet is open, where a press locks it, and red while it is locked, where a press goes to the PIN. The bar's sync status, and the Sync link in the sidebar, appear only when something needs a look: offline or no server, a problem, changes waiting, conflicts, or records that did not open. The Sync screen stays at `/sync`. A dropped live stream makes the page try the server at once, so a server that went away shows as offline.
 
 ### Accepted limits
 

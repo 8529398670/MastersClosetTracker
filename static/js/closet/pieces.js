@@ -17,6 +17,8 @@ const ClosetPieces = {
     const attrs = { type: "button" };
     if ( options.label ) Object.assign( attrs , { "aria-label": options.label , title: options.label } );
     if ( options.write ) attrs[ "data-write" ] = "";
+    // It adds a row above itself: the button moves down, not the page.
+    if ( options.grows ) attrs[ "data-scroll" ] = "free";
     const node = Dom.el( "button" , { class: "btn btn-" + ( options.tone || "outline-secondary" ) + ( options.class ? " " + options.class : "" ) , attrs: attrs , on: { click: run } } );
     if ( options.icon ) node.append( Dom.el( "i" , { class: "bi " + options.icon , attrs: { "aria-hidden": "true" } } ) );
     if ( text ) node.append( Dom.el( "span" , { text: text } ) );

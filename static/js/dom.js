@@ -61,7 +61,8 @@ const Dom = {
   //
   // Every press also goes through Dom.steady, so whatever the handler redraws,
   // the button (or what took its place) stays where it was on screen. A button
-  // that is meant to take the reader somewhere else has data-scroll="free".
+  // that is meant to take the reader somewhere else, or that adds a row above
+  // itself, has data-scroll="free".
   press( button , handler ) {
     return ( event ) => {
       if ( button.getAttribute( "aria-busy" ) === "true" ) return;
