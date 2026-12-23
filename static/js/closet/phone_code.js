@@ -47,6 +47,7 @@
 //     uint64 on_file = 20;       // 2^n for each text field n the closet has that is not told here
 //     repeated bytes closed = 21;   // in a link's edit: details for the closet only
 //     uint32 all = 22;           // in a link's card: 1 when the phone may see every field
+//     repeated bytes hint = 23;  // in a link's card: a text field's number, then its hint
 //   }
 const PhoneCode = {
   PREFIX: "MC2-",
@@ -67,6 +68,8 @@ const PhoneCode = {
   // What a ticket has with the "minimal" choice of ticket.phone_info, and the
   // most that a phone can read on one. The ticket is printed in the language.
   MINIMAL: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" , "language" , "family_size" , "family_members" ],
+  // What a card can have a hint of, for a family to tell whether it is right.
+  HINTED: [ "phone_number" , "email_address" , ...[ "street_number" , "street_name" , "city" , "state" , "zipcode" ].map( ( name ) => "identity.address." + name ) ],
   // Only in what a phone gets when families may choose it: having it, also
   // empty, is what shows it on their form.
   TICKET_NAME: "ticket_name",
@@ -125,6 +128,24 @@ const PhoneCode = {
     return Object.fromEntries( Object.entries( sheet ).filter( ( [ , value ] ) => ( Array.isArray( value ) ? value.length : value ) ) );
   },
 
+  // A value with most of it left out: "•••-•••-0142". Always as many dots, so
+  // they do not say how long it is. One written in an unusual way shows less.
+  hint( path , value ) {
+    const dots = "•••";
+    const start = ( text ) => ( Array.from( text )[ 0 ] || "" ) + dots;
+    if ( path === "phone_number" ) {
+      const digits = value.replace( /\s*(?:x|ext|#).*$/i , "" ).replace( /\D/g , "" );
+      return digits.length < 7 ? dots : ( digits.length < 10 ? dots + "-" : dots + "-" + dots + "-" ) + digits.slice( -4 );
+    }
+    if ( path === "email_address" ) {
+      const [ , name , host , end ] = /^([^\s@]+)@([^\s@]+)\.([^\s@.]+)$/.exec( value ) || [];
+      return name ? start( name ) + "@" + start( host ) + "." + end : dots;
+    }
+    if ( path === "identity.address.zipcode" ) return /^\d{5}(?:-?\d{4})?$/.test( value ) ? value.slice( 0 , 3 ) + "••" : dots;
+    if ( path === "identity.address.state" && /^[a-z]{2}$/i.test( value ) ) return value;
+    return start( value );
+  },
+
   // ---- protobuf -------------------------------------------------------------
 
   // Numbers here pass 32 bits, where >> and & stop working.
@@ -134,10 +155,11 @@ const PhoneCode = {
     return [ ...out , number ];
   },
 
-  // { sheet , barcode , edit , sign_up , on_file , closed , all }. edit is this change's own
+  // { sheet , barcode , edit , sign_up , on_file , closed , all , hints }. edit is this change's own
   // id, in hex, and sign_up that of a family without a barcode yet, the same
   // however often they change their answers. on_file: paths of text fields.
-  pack( { sheet , barcode = "" , edit = "" , sign_up = "" , on_file = [] , closed = [] , all = false } ) {
+  // hints: { path: hint }.
+  pack( { sheet , barcode = "" , edit = "" , sign_up = "" , on_file = [] , closed = [] , all = false , hints = {} } ) {
     const out = [];
     const number = ( field , value ) => out.push( ...this.varint( field * 8 ) , ...this.varint( value ) );
     const bytes = ( field , value ) => out.push( ...this.varint( field * 8 + 2 ) , ...this.varint( value.length ) , ...value );
@@ -158,6 +180,7 @@ const PhoneCode = {
     if ( on_file.length ) number( 20 , Object.keys( this.TEXTS ).filter( ( field ) => on_file.includes( this.TEXTS[ field ] ) ).reduce( ( sum , field ) => sum + 2 ** field , 0 ) );
     closed.forEach( ( each ) => bytes( 21 , each ) );
     if ( all ) number( 22 , 1 );
+    Object.keys( this.TEXTS ).filter( ( field ) => hints[ this.TEXTS[ field ] ] ).forEach( ( field ) => bytes( 23 , [ Number( field ) , ...new TextEncoder().encode( hints[ this.TEXTS[ field ] ] ) ] ) );
     return new Uint8Array( out );
   },
 
@@ -181,7 +204,7 @@ const PhoneCode = {
       throw bad();
     };
     const text = ( bytes ) => new TextDecoder( "utf-8" , { fatal: true } ).decode( bytes ).slice( 0 , this.MOST_TEXT );
-    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" , on_file: [] , closed: [] , all: false };
+    const found = { sheet: {} , barcode: "" , edit: "" , sign_up: "" , on_file: [] , closed: [] , all: false , hints: {} };
     while ( at < packed.length ) {
       const tag = varint() , field = Math.floor( tag / 8 );
       if ( tag % 8 === 0 ) {
@@ -216,6 +239,7 @@ const PhoneCode = {
       if ( field === 18 ) found.edit = this.hex( bytes.subarray( 0 , 16 ) );
       if ( field === 19 ) found.sign_up = this.hex( bytes.subarray( 0 , 16 ) );
       if ( field === 21 ) found.closed.push( bytes.slice() );
+      if ( field === 23 && this.HINTED.includes( this.TEXTS[ bytes[ 0 ] ] ) ) found.hints[ this.TEXTS[ bytes[ 0 ] ] ] = text( bytes.subarray( 1 ) );
     }
     return found;
   },
@@ -485,13 +509,16 @@ const PhoneCode = {
   // What the family may see: { card , mark }. readable: the paths of it. The
   // mark is the same for the same card, so a laptop knows what is there
   // already, and says nothing to anyone without the key. edit: as for sealTicket.
-  async sealCard( keys , sheet , { readable , barcode = "" , edit = "" } ) {
-    const packed = this.pack( { ...this.told( sheet , readable ) , barcode: barcode , edit: edit , all: readable.includes( "phone_number" ) } );
+  // hints: whether it has one of what the closet has and they may not read.
+  async sealCard( keys , sheet , { readable , barcode = "" , edit = "" , hints = false } ) {
+    const told = this.told( sheet , readable );
+    const hinted = hints ? told.on_file.filter( ( path ) => this.HINTED.includes( path ) ).map( ( path ) => [ path , this.hint( path , sheet[ path ] ) ] ) : [];
+    const packed = this.pack( { ...told , barcode: barcode , edit: edit , all: readable.includes( "phone_number" ) , hints: Object.fromEntries( hinted ) } );
     const sum = new Uint8Array( await crypto.subtle.digest( "SHA-256" , packed ) );
     return { card: await this.linkSeal( keys , packed , "card" ) , mark: this.hex( await this.derive( keys.key , sum , "masters-closet card mark" , 12 ) ) };
   },
 
-  // { sheet , on_file , barcode , edit , all }. The sheet is as whole gives it.
+  // { sheet , on_file , barcode , edit , all , hints }. The sheet is as whole gives it.
   async openCard( keys , text ) {
     const found = await this.linkOpen( keys , text , "card" );
     return { ...found , sheet: this.whole( found ) };

@@ -311,11 +311,15 @@ async function links( ann , bob , site ) {
   await share( bob );
   const full = await lina.card();
   check( "all of it" , full.all && full.sheet.phone_number === "937-555-0144" && full.sheet[ "identity.address.city" ] === "Dayton" && !full.on_file.length , full );
+  await bob.desk.saveSettings( { "ticket.link_info": "hints" } );
+  await share( bob );
+  const hinting = await lina.card();
+  check( "hints of the rest" , !hinting.all && hinting.hints.phone_number === "•••-•••-0144" && hinting.hints[ "identity.address.city" ] === "D•••" && Object.keys( hinting.hints ).length === 2 && !/Dayton|937/.test( JSON.stringify( hinting ) ) , hinting );
   await bob.desk.saveSettings( { "ticket.link_info": "minimal" } );
   await share( bob );
   const less = ( await lina.ask() ).reply.card;
   await share( ann , bob );
-  check( "and the least again, once" , !( "phone_number" in ( await lina.card() ).sheet ) && ( await lina.ask() ).reply.card === less );
+  check( "and the least again, once" , !( "phone_number" in ( await lina.card() ).sheet ) && !Object.keys( ( await lina.card() ).hints ).length && ( await lina.ask() ).reply.card === less );
 
   // Merged: both tickets open one family. A new QR code ends both.
   const twin = await register( "Lino" );

@@ -616,6 +616,11 @@ closet:
   means_ticket_link_info_minimal: |
     See and change: name, language, and family members with ages.
     Change without seeing: phone, email and address. They say "On file at the closet".
+  choice_ticket_link_info_hints: "Minimal with hints"
+  means_ticket_link_info_hints: |
+    The same as Minimal, and phone, email and address show a hint, like •••-•••-0142 or m•••@g•••.com.
+    Families can tell whether what you have is right. The rest is never sent to the website.
+    Someone who finds the ticket sees the hints too.
   choice_ticket_link_info_all: "All"
   means_ticket_link_info_all: |
     See and change: everything, with phone, email and address.

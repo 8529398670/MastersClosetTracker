@@ -408,7 +408,7 @@ class ClosetDesk {
     if ( !write || state !== "idle" || pending > refused ) return;
     const opened = await this.readWaiting();
     const there = new Map( rows.map( ( row ) => [ row.id , row ] ) );
-    const all = this.index.values[ "ticket.link_info" ] === "all";
+    const much = this.index.values[ "ticket.link_info" ] , all = much === "all";
     const cards = [];
     if ( this.linking() ) {
       for ( const [ secret , id ] of this.links ) {
@@ -416,7 +416,7 @@ class ClosetDesk {
         there.delete( keys.id );
         if ( !family || family.readable === false ) continue;
         const { card , mark } = await PhoneCode.sealCard( keys , this.phoneSheet( family ) , {
-          readable: all ? PhoneCode.paths() : [ ...PhoneCode.MINIMAL , PhoneCode.TICKET_NAME ] , barcode: family.data.barcodes[ 0 ] || "" , edit: ClosetDesk.answered( family ),
+          readable: all ? PhoneCode.paths() : [ ...PhoneCode.MINIMAL , PhoneCode.TICKET_NAME ] , barcode: family.data.barcodes[ 0 ] || "" , edit: ClosetDesk.answered( family ) , hints: much === "hints",
         } );
         const edit = opened.get( keys.id );
         // Answered, the same as the record by now, or nothing that opens.

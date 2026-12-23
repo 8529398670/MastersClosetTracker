@@ -614,8 +614,9 @@ const ClosetSettings = {
     // they can change there. "info": the code holds the info itself. Both need
     // the website and its key (phone_code.js). "number": only the barcode.
     { path: "ticket.code_holds" , section: "code" , kind: "choice" , cards: true , def: "link" , choices: [ "link" , "info" , "number" ] },
-    // How much of their info the link shows.
-    { path: "ticket.link_info" , when: [ "ticket.code_holds" , "link" ] , section: "code" , kind: "choice" , cards: true , def: "minimal" , choices: [ "minimal" , "all" ] },
+    // How much of their info the link shows. "hints": the minimal part, and of
+    // phone, email and address a few letters (PhoneCode.hint).
+    { path: "ticket.link_info" , when: [ "ticket.code_holds" , "link" ] , section: "code" , kind: "choice" , cards: true , def: "minimal" , choices: [ "minimal" , "hints" , "all" ] },
     // How much of it is inside a ticket's QR code.
     { path: "ticket.phone_info" , when: [ "ticket.code_holds" , "info" ] , section: "code" , kind: "choice" , cards: true , def: "minimal" , choices: [ "minimal" , "all" ] },
     // Whether the minimal part of them can be read by the phone that scans it,

@@ -136,6 +136,16 @@ const BARCODE = "9123456789";
   check( "a whole card" , most.all && same( PhoneCode.sheet( PhoneCode.record( most.sheet ) ) , sheet ) && !most.on_file.length , most );
   const twin = await PhoneCode.sealCard( keys , some , { readable: PhoneCode.MINIMAL , barcode: BARCODE , edit: "00ff10a2b3c4" } );
   check( "the same card has the same mark" , twin.mark === least.mark && twin.card !== least.card && ( await PhoneCode.sealCard( keys , { ...some , language: "en" } , { readable: PhoneCode.MINIMAL , barcode: BARCODE , edit: "00ff10a2b3c4" } ) ).mark !== least.mark );
+  const hinted = await PhoneCode.sealCard( keys , sheet , { readable: PhoneCode.MINIMAL , barcode: BARCODE , hints: true } );
+  const hinting = await PhoneCode.openCard( keys , hinted.card );
+  check( "a card with hints" , same( hinting.hints , { phone_number: "•••-•••-0142" , email_address: PhoneCode.hint( "email_address" , sheet.email_address ) , ...Object.fromEntries( [ [ "street_number" , "1•••" ] , [ "street_name" , "M•••" ] , [ "city" , "D•••" ] , [ "state" , "OH" ] , [ "zipcode" , "454••" ] ].map( ( [ name , hint ] ) => [ "identity.address." + name , hint ] ) ) } ) , hinting.hints );
+  check( "and nothing more" , !hinting.all && hinting.on_file.length === 7 && !( "phone_number" in hinting.sheet ) && !/Dayton|555|Maple|45424|example/.test( JSON.stringify( hinting ) ) , hinting );
+  check( "no hints unless asked" , same( seen.hints , {} ) && ( await PhoneCode.sealCard( keys , sheet , { readable: PhoneCode.MINIMAL , barcode: BARCODE } ) ).mark !== hinted.mark );
+  for ( const [ path , value , hint ] of [
+    [ "phone_number" , "(937) 555-0142" , "•••-•••-0142" ] , [ "phone_number" , "937-555-0142 ext. 77" , "•••-•••-0142" ] , [ "phone_number" , "555-0142" , "•••-0142" ] , [ "phone_number" , "0142" , "•••" ],
+    [ "email_address" , "maria@gmail.com" , "m•••@g•••.com" ] , [ "email_address" , "m@mail.example.co.uk" , "m•••@m•••.uk" ] , [ "email_address" , "maria at gmail" , "•••" ] , [ "email_address" , "maria@gmail" , "•••" ],
+    [ "identity.address.zipcode" , "45424-1234" , "454••" ] , [ "identity.address.zipcode" , "4542" , "•••" ] , [ "identity.address.state" , "Ohio" , "O•••" ] , [ "identity.address.city" , "Örebro" , "Ö•••" ] , [ "identity.address.city" , "😀x" , "😀•••" ],
+  ] ) check( "the hint of " + value , PhoneCode.hint( path , value ) === hint , PhoneCode.hint( path , value ) );
   const closed = await PhoneCode.closeFields( keys , { phone_number: "937-555-0199" } , key.public );
   const kept_edit = await PhoneCode.sealEdit( keys , { sheet: { language: "en" } , edit: "00ff10a2b3c5" , closed: [ closed ] } );
   const by_phone = await PhoneCode.openEdit( keys , kept_edit ) , by_desk = await PhoneCode.readEdit( keys , kept_edit , key );

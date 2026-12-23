@@ -24,7 +24,7 @@ const Phone = {
     // phone" or what was typed here: { sheet , on_file }. The sheet (PhoneCode)
     // has only the fields it knows, empty where the closet has nothing. on_file:
     // the others that the closet has. With a link, all: whether it shows every
-    // field.
+    // field, and hints: { path: hint } of some that are on file.
     known: "mct-known",
     // Whether it last showed the QR code or the barcode.
     shown: "mct-pass-mode",
@@ -193,7 +193,7 @@ const Phone = {
       return "offline";
     }
     this.set( "pass" , card.barcode );
-    this.set( "known" , JSON.stringify( { sheet: card.sheet , on_file: card.on_file , all: card.all } ) );
+    this.set( "known" , JSON.stringify( { sheet: card.sheet , on_file: card.on_file , all: card.all , hints: card.hints } ) );
     const draft = this.read( "draft" );
     // Changes from another phone, or none any more once the desk answered.
     const closed = theirs ? theirs.closed.map( ( part ) => PhoneCode.toBase64( part ) ) : [];

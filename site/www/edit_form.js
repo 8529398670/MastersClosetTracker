@@ -7,7 +7,7 @@ class EditForm extends FamilyForm {
   static NAMES = [ "identity.first_name" , "identity.middle_name" , "identity.last_name" ];
   static ADDRESS = [ "street_number" , "street_name" , "city" , "state" , "zipcode" ].map( ( name ) => "identity.address." + name );
 
-  // known: { sheet , on_file } (phone.js). draft: a sheet of what they typed
+  // known: { sheet , on_file , hints } (phone.js). draft: a sheet of what they typed
   // before and the desk has not seen, or null. most: people in a family.
   constructor( holder , { known , draft , most } ) {
     super( holder , { phone: true , names: "ticket_name" in known.sheet , family: PhoneCode.record( known.sheet ) , values: { max_family_size: most } } );
@@ -32,6 +32,17 @@ class EditForm extends FamilyForm {
       section( field( "phone_number" , "phone" ) , field( "email_address" , "email" ) , this.part( EditForm.ADDRESS , "address" , "" , address , draft ) ),
       section( this.part( [ "language" ] , "field_language" , "language" , this.cells.get( "language" ) , draft ) , ...( this.names ? [ this.cells.get( "ticket_name" ) ] : [] ) ) );
     ClosetLanguages.label( holder , this.language.value );
+  }
+
+  // The hint of what the closet has there, or "". An address as it is written:
+  // "1••• M•••, D•••, OH 454••".
+  hint( paths ) {
+    const { hints } = this.known;
+    if ( !hints ) return "";
+    if ( paths !== EditForm.ADDRESS ) return hints[ paths[ 0 ] ] || "";
+    const [ number , street , city , state , zipcode ] = paths.map( ( path ) => hints[ path ] );
+    const words = ( ...parts ) => parts.filter( Boolean ).join( " " );
+    return [ words( number , street ) , city , words( state , zipcode ) ].filter( Boolean ).join( ", " );
   }
 
   // One part of the form: open, or a button that opens it.
@@ -65,6 +76,7 @@ class EditForm extends FamilyForm {
       return holder;
     }
     const kept = paths.some( ( path ) => on_file.includes( path ) );
+    const hint = kept ? this.hint( paths ) : "";
     holder.className = "site-kept";
     holder.append(
       Dom.el( "div" , { children: [
@@ -73,6 +85,7 @@ class EditForm extends FamilyForm {
           ...( kept ? [ Dom.el( "i" , { class: "bi bi-lock" , attrs: { "aria-hidden": "true" } } ) ] : [] ),
           Dom.el( "span" , { text: ClosetPieces.text( kept ? "on_file" : "not_on_phone" ) } ),
         ] } ),
+        ...( hint ? [ Dom.el( "div" , { class: "site-hint" , children: [ Dom.el( "bdi" , { text: hint , attrs: { dir: "ltr" } } ) ] } ) ] : [] ),
       ] } ),
       ClosetPieces.button( ClosetPieces.text( "change_this" ) , show , { class: "btn-sm" , label: ClosetPieces.text( "change_this" ) + ": " + name } ) );
     return holder;

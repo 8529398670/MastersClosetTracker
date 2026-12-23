@@ -24,4 +24,5 @@ body.site { display: flex; flex-direction: column; min-height: 100vh; min-height
 .site-kept { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .site-kept .form-label { margin-bottom: 0; }
 .site-kept .bi { margin-right: 0.3rem; }
+.site-hint { overflow-wrap: anywhere; }
 .site-size { float: right; font-size: 0.875rem; font-weight: 400; color: var(--bs-secondary-color); }
