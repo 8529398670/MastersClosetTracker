@@ -122,6 +122,14 @@ const ClosetPrinter = {
     return visit !== null && this.tickets( visit.data , values ).length > 0;
   },
 
+  // A visit's tickets with the family's info as it is on file now, also when
+  // the visit is an old one. A ticket without it is better than none.
+  async current( { data } ) {
+    const { desk , values } = ClosetScreens;
+    const info = await desk.ticketInfo( data.client_id , data.ticket.barcode ).catch( () => "" );
+    return this.tickets( data , values , info );
+  },
+
   // Prints a visit's tickets, the first time or again, and says how it went.
   // The visit is saved whatever happens here. quiet: only say when it failed,
   // which leaves the offer to undo the check-in on the screen.
@@ -129,11 +137,7 @@ const ClosetPrinter = {
     const { desk , values } = ClosetScreens;
     const visit = desk.index.visit( id );
     if ( !this.can( id ) ) return;
-    const { client_id , ticket } = visit.data;
-    // As it is on file now, also when an old ticket is printed again. A ticket
-    // without it is better than none.
-    const info = await desk.ticketInfo( client_id , ticket.barcode ).catch( () => "" );
-    const tickets = this.tickets( visit.data , values , info );
+    const tickets = await this.current( visit );
     try {
       if ( await this.print( tickets , values ) === "printer" && !quiet ) Dom.toast( ClosetScreens.count( "printed" , tickets.length ) , "ok" );
     } catch ( error ) {
@@ -151,5 +155,23 @@ const ClosetPrinter = {
 
   button( id , options ) {
     return ClosetScreens.button( ClosetScreens.text( "print_again" ) , () => this.visit( id ) , { icon: "bi-printer" , write: true , ...options } );
+  },
+
+  // A link to a visit's tickets as a PDF, which the helper draws, or null
+  // without one that can. A link and not a button, so that a Ctrl or Cmd click
+  // opens it in a tab in the background.
+  async pdfLink( id , options = {} ) {
+    const { desk , values } = ClosetScreens;
+    if ( !this.can( id ) ) return null;
+    try {
+      const tickets = await this.current( desk.index.visit( id ) );
+      const made = await this.ask( "/pdf" , { speed: values[ "printer.speed" ] , width: values[ "printer.page_width" ] , height: values[ "printer.page_height" ] , tickets: tickets } );
+      return made && Dom.el( "a" , { class: "btn btn-outline-secondary" + ( options.class ? " " + options.class : "" ) , attrs: { href: this.HELPER + made.path , target: "_blank" , rel: "noopener noreferrer" } , children: [
+        Dom.el( "i" , { class: "bi bi-file-earmark-pdf" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: ClosetScreens.text( "view_pdf" ) } ),
+      ] } );
+    } catch ( error ) {
+      // A helper from before this, until it updates itself.
+      return null;
+    }
   },
 };

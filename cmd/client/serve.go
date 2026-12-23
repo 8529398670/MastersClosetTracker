@@ -3,7 +3,9 @@ package main
 import (
 	os "os"
 	context "context"
+	rand "crypto/rand"
 	subtle "crypto/subtle"
+	hex "encoding/hex"
 	json "encoding/json"
 	errors "errors"
 	log "log"
@@ -53,7 +55,23 @@ type helper struct {
 	send     func( printer string , speed int , width float64 , height float64 , tickets []ticket.Ticket ) ( on paper , err error )
 	// paper says what is loaded in a printer, for the list. Nil skips it.
 	paper func( printer string ) []paper
+
+	// The tickets to look at, oldest first.
+	views []view
 }
+
+// view is a ticket's PDF, in memory only. Its id is in its address, and is all
+// that a new tab has to show for itself: it sends no Origin.
+type view struct {
+	id      string
+	content []byte
+	made    time.Time
+}
+
+const (
+	maxViews = 20
+	viewFor  = time.Hour
+)
 
 // order is what the page sends to /print. Nothing in it is a path or a
 // command: a page must not choose what runs on the laptop.
@@ -147,8 +165,10 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 		}
 		answer( w , http.StatusOK , map[string]any{ "stopping": true } )
 		helper.stop()
+	// A tab opened from the closet's page.
+	case r.Method == http.MethodGet && r.Header.Get( "Origin" ) == "" && strings.HasPrefix( r.URL.Path , "/ticket/" ): helper.view( w , r )
 	// The closet's own page, and no other (closet/printer.js).
-	case r.Header.Get( "Origin" ) == helper.closet && ( r.URL.Path == "/status" || r.URL.Path == "/print" || r.URL.Path == "/health" ):
+	case r.Header.Get( "Origin" ) == helper.closet && ( r.URL.Path == "/status" || r.URL.Path == "/print" || r.URL.Path == "/pdf" || r.URL.Path == "/health" ):
 		header.Set( "Cache-Control" , "no-store" )
 		header.Set( "Access-Control-Allow-Origin" , helper.closet )
 		helper.printerRoutes( w , r )
@@ -160,7 +180,7 @@ func ( helper *helper ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request ) {
 	header := w.Header()
 	switch r.Method + " " + r.URL.Path {
-	case "OPTIONS /status" , "OPTIONS /print" , "OPTIONS /health":
+	case "OPTIONS /status" , "OPTIONS /print" , "OPTIONS /pdf" , "OPTIONS /health":
 		header.Set( "Access-Control-Allow-Methods" , "GET, POST" )
 		header.Set( "Access-Control-Allow-Headers" , "Content-Type" )
 		// Some browsers ask this before a page may reach this computer.
@@ -182,6 +202,7 @@ func ( helper *helper ) printerRoutes( w http.ResponseWriter , r *http.Request )
 		}
 		answer( w , http.StatusOK , reply )
 	case "POST /print": helper.print( w , r )
+	case "POST /pdf": helper.pdf( w , r )
 	default: refuse( w , http.StatusNotFound , "printer_refused" , "" )
 	}
 }
@@ -213,8 +234,8 @@ func ( helper *helper ) withPaper( list []printer ) ( out []printer ) {
 	return
 }
 
-func ( helper *helper ) print( w http.ResponseWriter , r *http.Request ) {
-	var asked order
+// readOrder answers the request itself when the order is not one.
+func readOrder( w http.ResponseWriter , r *http.Request ) ( asked order , ok bool ) {
 	// Only this type makes a browser ask before it sends (CORS).
 	err := errors.New( "not json" )
 	if strings.HasPrefix( r.Header.Get( "Content-Type" ) , "application/json" ) { err = json.NewDecoder( http.MaxBytesReader( w , r.Body , maxBody ) ).Decode( &asked ) }
@@ -230,13 +251,78 @@ func ( helper *helper ) print( w http.ResponseWriter , r *http.Request ) {
 		refuse( w , http.StatusBadRequest , "printer_too_many" , "" )
 		return
 	}
+	ok = true
+	return
+}
+
+// pdf draws the tickets to look at, and answers where.
+func ( helper *helper ) pdf( w http.ResponseWriter , r *http.Request ) {
+	asked , ok := readOrder( w , r )
+	if ok == false { return }
+	content , err := ticket.PDF( asked.Width , asked.Height , asked.Width , asked.Height , asked.Tickets )
+	if err != nil {
+		log.Printf( "pdf: %v" , err )
+		refuse( w , http.StatusInternalServerError , "printer_failed" , err.Error() )
+		return
+	}
+	made := view{ id: newViewID() , content: content , made: time.Now() }
+	helper.mu.Lock()
+	helper.dropViews()
+	helper.views = append( helper.views , made )
+	if over := len( helper.views ) - maxViews; over > 0 { helper.views = slices.Delete( helper.views , 0 , over ) }
+	helper.mu.Unlock()
+	time.AfterFunc( viewFor , func() {
+		helper.mu.Lock()
+		helper.dropViews()
+		helper.mu.Unlock()
+	} )
+	answer( w , http.StatusOK , map[string]any{ "path": "/ticket/" + made.id + ".pdf" } )
+}
+
+func newViewID() ( id string ) {
+	random := make( []byte , 16 )
+	_ , _ = rand.Read( random )
+	id = hex.EncodeToString( random )
+	return
+}
+
+// dropViews forgets the old ones. The caller holds mu.
+func ( helper *helper ) dropViews() {
+	helper.views = slices.DeleteFunc( helper.views , func( each view ) bool { return time.Since( each.made ) >= viewFor } )
+}
+
+func ( helper *helper ) view( w http.ResponseWriter , r *http.Request ) {
+	helper.mu.Lock()
+	helper.dropViews()
+	var content []byte
+	for _ , each := range helper.views {
+		if r.URL.Path == "/ticket/" + each.id + ".pdf" { content = each.content }
+	}
+	helper.mu.Unlock()
+	if content == nil {
+		refuse( w , http.StatusNotFound , "printer_refused" , "" )
+		return
+	}
+	header := w.Header()
+	header.Set( "Content-Type" , "application/pdf" )
+	header.Set( "Content-Disposition" , `inline; filename="ticket.pdf"` )
+	header.Set( "Cache-Control" , "no-store" )
+	header.Set( "X-Content-Type-Options" , "nosniff" )
+	header.Set( "X-Frame-Options" , "DENY" )
+	header.Set( "Cross-Origin-Resource-Policy" , "same-origin" )
+	_ , _ = w.Write( content )
+}
+
+func ( helper *helper ) print( w http.ResponseWriter , r *http.Request ) {
+	asked , ok := readOrder( w , r )
+	if ok == false { return }
 	helper.printing.Lock()
 	defer helper.printing.Unlock()
 	// The page sends the pin Closet Settings keeps, which finds the printer
 	// under whatever name it has now.
 	list , err := helper.printers()
-	found , ok := pinnedIn( list , asked.Printer )
-	if err == nil && ok == false {
+	found , known := pinnedIn( list , asked.Printer )
+	if err == nil && known == false {
 		log.Printf( "no printer for %q" , readPin( asked.Printer ).Name )
 		refuse( w , http.StatusConflict , "printer_unknown" , readPin( asked.Printer ).Name )
 		return

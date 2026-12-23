@@ -4,7 +4,6 @@
 // it, and what the closet has but this phone does not know says so, with a
 // button to change it.
 class EditForm extends FamilyForm {
-  static NAMES = [ "identity.first_name" , "identity.middle_name" , "identity.last_name" ];
   static ADDRESS = [ "street_number" , "street_name" , "city" , "state" , "zipcode" ].map( ( name ) => "identity.address." + name );
 
   // known: { sheet , on_file , hints } (phone.js). draft: a sheet of what they typed
@@ -18,7 +17,7 @@ class EditForm extends FamilyForm {
     this.size = Dom.el( "span" , { class: "site-size" } );
     this.people.querySelector( "legend" ).append( this.size );
     this.showFull();
-    EditForm.NAMES.forEach( ( path ) => { this.inputs.get( path ).required = path !== EditForm.NAMES[ 1 ] && Boolean( known.sheet[ path ] ); } );
+    PhoneCode.NAMES.forEach( ( path ) => { this.inputs.get( path ).required = path !== PhoneCode.NAMES[ 1 ] && Boolean( known.sheet[ path ] ); } );
     // What nobody changed yet.
     this.before = this.told( PhoneCode.paths().filter( ( path ) => path in known.sheet ) );
     if ( draft ) this.fill( PhoneCode.record( draft , this.family ) );
@@ -27,7 +26,7 @@ class EditForm extends FamilyForm {
     const field = ( path , word ) => this.part( [ path ] , "field_" + path.replaceAll( "." , "_" ) , word , this.cells.get( path ) , draft );
     const section = ( ...parts ) => Dom.el( "div" , { class: "site-section" , children: parts } );
     holder.replaceChildren(
-      section( field( EditForm.NAMES[ 0 ] , "first_name" ) , field( EditForm.NAMES[ 1 ] , "middle_name" ) , field( EditForm.NAMES[ 2 ] , "last_name" ) ),
+      section( field( PhoneCode.NAMES[ 0 ] , "first_name" ) , field( PhoneCode.NAMES[ 1 ] , "middle_name" ) , field( PhoneCode.NAMES[ 2 ] , "last_name" ) ),
       section( this.part( [ PhoneCode.SIZE , PhoneCode.PEOPLE ] , "field_family_members" , "family_members" , this.people , draft ) ),
       section( field( "phone_number" , "phone" ) , field( "email_address" , "email" ) , this.part( EditForm.ADDRESS , "address" , "" , address , draft ) ),
       section( this.part( [ "language" ] , "field_language" , "language" , this.cells.get( "language" ) , draft ) , ...( this.names ? [ this.cells.get( "ticket_name" ) ] : [] ) ) );

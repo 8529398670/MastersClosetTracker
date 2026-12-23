@@ -209,11 +209,13 @@ const Phone = {
   // Sends the draft. Without an answer it stays unsent, for the next load.
   async send() {
     const { sheet , edit , closed = [] } = this.read( "draft" );
-    const { all = false } = this.known();
+    const { all = false , on_file } = this.known();
     const keys = await PhoneCode.linkKeys( this.get( "link" ) );
     // Whoever finds the ticket reads this too. What the closet does not show
-    // them, only the desk can open.
-    const open = ( path ) => all || PhoneCode.MINIMAL.includes( path ) || path === PhoneCode.TICKET_NAME;
+    // them, only the desk can open. While it hides one of their names, that is
+    // all of them, also one it did not have.
+    const nameless = PhoneCode.NAMES.some( ( path ) => on_file.includes( path ) );
+    const open = ( path ) => all || ( PhoneCode.MINIMAL.includes( path ) && !( nameless && PhoneCode.NAMES.includes( path ) ) ) || path === PhoneCode.TICKET_NAME;
     const some = ( wanted ) => Object.fromEntries( Object.entries( sheet ).filter( ( [ path ] ) => open( path ) === wanted ) );
     const parts = closed.slice( -8 ).map( ( part ) => PhoneCode.fromBase64( part ) );
     if ( Object.keys( some( false ) ).length ) parts.push( await PhoneCode.closeFields( keys , some( false ) , this.key ) );

@@ -68,8 +68,9 @@ const PhoneCode = {
   // What a ticket has with the "minimal" choice of ticket.phone_info, and the
   // most that a phone can read on one. The ticket is printed in the language.
   MINIMAL: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" , "language" , "family_size" , "family_members" ],
+  NAMES: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" ],
   // What a card can have a hint of, for a family to tell whether it is right.
-  HINTED: [ "phone_number" , "email_address" , ...[ "street_number" , "street_name" , "city" , "state" , "zipcode" ].map( ( name ) => "identity.address." + name ) ],
+  HINTED: [ "identity.first_name" , "identity.middle_name" , "identity.last_name" , "phone_number" , "email_address" , ...[ "street_number" , "street_name" , "city" , "state" , "zipcode" ].map( ( name ) => "identity.address." + name ) ],
   // Only in what a phone gets when families may choose it: having it, also
   // empty, is what shows it on their form.
   TICKET_NAME: "ticket_name",

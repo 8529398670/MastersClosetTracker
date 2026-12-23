@@ -140,6 +140,9 @@ const BARCODE = "9123456789";
   const hinting = await PhoneCode.openCard( keys , hinted.card );
   check( "a card with hints" , same( hinting.hints , { phone_number: "•••-•••-0142" , email_address: PhoneCode.hint( "email_address" , sheet.email_address ) , ...Object.fromEntries( [ [ "street_number" , "1•••" ] , [ "street_name" , "M•••" ] , [ "city" , "D•••" ] , [ "state" , "OH" ] , [ "zipcode" , "454••" ] ].map( ( [ name , hint ] ) => [ "identity.address." + name , hint ] ) ) } ) , hinting.hints );
   check( "and nothing more" , !hinting.all && hinting.on_file.length === 7 && !( "phone_number" in hinting.sheet ) && !/Dayton|555|Maple|45424|example/.test( JSON.stringify( hinting ) ) , hinting );
+  const named = { ...sheet , "identity.middle_name": "Consuelo" };
+  const unnamed = await PhoneCode.openCard( keys , ( await PhoneCode.sealCard( keys , named , { readable: PhoneCode.MINIMAL.filter( ( path ) => !PhoneCode.NAMES.includes( path ) ) , barcode: BARCODE , hints: true } ) ).card );
+  check( "hints of the names" , PhoneCode.NAMES.every( ( path ) => !( path in unnamed.sheet ) && unnamed.on_file.includes( path ) && unnamed.hints[ path ] === named[ path ][ 0 ] + "•••" ) && PhoneCode.NAMES.every( ( path ) => !JSON.stringify( unnamed ).includes( named[ path ] ) ) && unnamed.sheet.language === sheet.language , unnamed );
   check( "no hints unless asked" , same( seen.hints , {} ) && ( await PhoneCode.sealCard( keys , sheet , { readable: PhoneCode.MINIMAL , barcode: BARCODE } ) ).mark !== hinted.mark );
   for ( const [ path , value , hint ] of [
     [ "phone_number" , "(937) 555-0142" , "•••-•••-0142" ] , [ "phone_number" , "937-555-0142 ext. 77" , "•••-•••-0142" ] , [ "phone_number" , "555-0142" , "•••-0142" ] , [ "phone_number" , "0142" , "•••" ],

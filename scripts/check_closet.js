@@ -314,7 +314,7 @@ async function links( ann , bob , site ) {
   await bob.desk.saveSettings( { "ticket.link_info": "hints" } );
   await share( bob );
   const hinting = await lina.card();
-  check( "hints of the rest" , !hinting.all && hinting.hints.phone_number === "•••-•••-0144" && hinting.hints[ "identity.address.city" ] === "D•••" && Object.keys( hinting.hints ).length === 2 && !/Dayton|937/.test( JSON.stringify( hinting ) ) , hinting );
+  check( "hints of the rest" , !hinting.all && hinting.hints.phone_number === "•••-•••-0144" && hinting.hints[ "identity.address.city" ] === "D•••" && hinting.hints[ "identity.first_name" ] === "L•••" && hinting.hints[ "identity.last_name" ] === "L•••" && Object.keys( hinting.hints ).length === 4 && !/Dayton|937|Lina|Linkson/.test( JSON.stringify( hinting ) ) , hinting );
   await bob.desk.saveSettings( { "ticket.link_info": "minimal" } );
   await share( bob );
   const less = ( await lina.ask() ).reply.card;

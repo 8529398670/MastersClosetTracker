@@ -108,8 +108,11 @@ const ClosetCheckIn = ClosetScreens.add( {
     const line = Dom.get( "check-in-flash" );
     line.className = "alert " + ( bad ? "alert-warning" : "alert-success" );
     Dom.text( Dom.get( "check-in-flash-text" ) , text );
-    Dom.swap( Dom.get( "check-in-flash-print" ) , printed && ClosetPrinter.can( printed ) && ClosetPrinter.button( printed , { class: "btn-sm ms-2" } ) );
+    const button = printed && ClosetPrinter.can( printed ) && ClosetPrinter.button( printed , { class: "btn-sm ms-2" } );
+    Dom.swap( Dom.get( "check-in-flash-print" ) , button );
     Dom.show( line , true );
+    // Gone from the page by then: another message, or the closet locked.
+    if ( button ) ClosetPrinter.pdfLink( printed , { class: "btn-sm ms-2" } ).then( ( link ) => { if ( link && button.isConnected ) button.after( link ); } );
   },
 
   // ---- finding someone ------------------------------------------------------

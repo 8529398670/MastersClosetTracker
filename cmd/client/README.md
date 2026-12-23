@@ -4,7 +4,10 @@ The print helper: a small program on each closet laptop. The closet opens in
 the browser from its own server, as anywhere else, and its pages send tickets
 to this program at `http://127.0.0.1:5961`, which prints them on the label
 printer. It answers only the closet's own origin, and only `/status` (the
-printers it sees) and `/print`. It holds no sign-in, no closet key and no
+printers it sees), `/print` and `/pdf`, which draws the same tickets to look at.
+A PDF opens in a new tab at `/ticket/<random id>.pdf`, which anyone on the
+laptop with that address can open. The last 20 are kept, in memory, for an hour
+at most. It holds no sign-in, no closet key and no
 records. It holds one token from the closet, its helper token, which the
 closet believes on `/api/client/version` and `/api/client/binary` and nowhere
 else: a copy of it fetches the program and nothing more.

@@ -252,6 +252,7 @@ closet:
   check_in_again: "Check in again"
   checked_in: "{name} checked in on {date} at {time}."
   print_again: "Print ticket again"
+  view_pdf: "View PDF"
   print_visit: "Print the ticket of {name} again"
   printed: "{count} tickets sent to the printer."
   printed_one: "Ticket sent to the printer."
@@ -618,7 +619,8 @@ closet:
     Change without seeing: phone, email and address. They say "On file at the closet".
   choice_ticket_link_info_hints: "Minimal with hints"
   means_ticket_link_info_hints: |
-    The same as Minimal, and phone, email and address show a hint, like •••-•••-0142 or m•••@g•••.com.
+    See and change: language, and family members with ages.
+    Change without seeing: names, phone, email and address. Each shows a hint, like M•••, •••-•••-0142 or m•••@g•••.com.
     Families can tell whether what you have is right. The rest is never sent to the website.
     Someone who finds the ticket sees the hints too.
   choice_ticket_link_info_all: "All"
