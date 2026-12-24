@@ -3661,7 +3661,7 @@ Sealed records by id, a page at a time. A page ends early at 8 MiB of them.
 
 Save and delete closet records
 
-Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.
+Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits, and any write or delete in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.
 
 |  |  |
 |---|---|

@@ -21,7 +21,8 @@ import (
 // name or the key that opens them. What it adds is who may do what:
 //
 //   - A viewer reads, a user also writes, and only an admin deletes a family
-//     or a visit, starts the closet, or replaces its key.
+//     or a visit, writes or deletes a setting, starts the closet, or replaces
+//     its key.
 //   - Only a browser session gets here. An API key or MCP tool could not open
 //     the records, and deletes by one could not be undone by looking.
 //
@@ -47,7 +48,11 @@ var (
 
 // closetCollections is where a record may be written, and whether only an
 // admin deletes there.
-var closetCollections = map[string]bool{ "clients": true , "visits": true , "day_tallies": false , "settings": false }
+var closetCollections = map[string]bool{ "clients": true , "visits": true , "day_tallies": false , closetSettings: true }
+
+// closetSettings is what every laptop uses, the website key among them. The
+// server cannot read which setting a record is, so only an admin writes any.
+const closetSettings = "settings"
 
 var closetID = regexp.MustCompile( `^[A-Za-z0-9_-]{1,128}$` )
 
@@ -317,7 +322,7 @@ func closetOpRefused( op closetOp , is_admin bool ) ( refused error ) {
 		refused = refuse( fiber.StatusBadRequest , "bad_op" )
 	case op.IfVersion == nil && op.Op == "set":
 		refused = refuse( fiber.StatusBadRequest , "if_version_required" )
-	case op.Op == "delete" && admin_deletes && is_admin == false:
+	case is_admin == false && ( ( op.Op == "delete" && admin_deletes ) || op.Collection == closetSettings ):
 		refused = refuse( fiber.StatusForbidden , "admin_only" )
 	}
 	return
@@ -366,9 +371,9 @@ type closetBatchReply struct {
 // @route("POST /api/closet/docs/batch", summary="Save and delete closet records",
 //     tag="Closet", access=SESSION_ONLY, feature="closet", errors=(409, 413),
 //     description="Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send "
-//         "again as it was after a lost answer. Deleting in clients or visits is for admins: for anyone else "
-//         "that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 "
-//         "batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
+//         "again as it was after a lost answer. Deleting in clients or visits, and any write or delete in "
+//         "settings, is for admins: for anyone else that op's result is 403 admin_only and the others still "
+//         "apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 // )
 func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) ( reply *closetBatchReply , err error ) {
 	if _ , err = handlers.closetOpen( c ); err != nil { return }

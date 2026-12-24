@@ -652,15 +652,26 @@ async function main() {
   for ( const at of [ cat , bob , cat ] ) await at.sync();
   check( "a fast clock does not win" , ( await cat.read( id ) ).phone === "three latest" , await cat.read( id ) );
 
-  // Settings: the later one whole.
+  // Settings, on two admins' laptops: the later one whole.
+  const dee = await laptop( admin );
   const setting = "check-" + DocsCrypto.newId();
-  await ann.store.create( "settings" , { a: 1 , b: 1 } , setting );
-  for ( const at of [ ann , bob ] ) await at.sync();
-  await ann.store.edit( "settings" , setting , () => ( { a: 2 , b: 1 } ) );
+  await dee.store.create( "settings" , { a: 1 , b: 1 } , setting );
+  for ( const at of [ dee , bob ] ) await at.sync();
+  await dee.store.edit( "settings" , setting , () => ( { a: 2 , b: 1 } ) );
   await new Promise( ( resolve ) => setTimeout( resolve , 20 ) );
   await bob.store.edit( "settings" , setting , () => ( { a: 1 , b: 2 } ) );
-  for ( const at of [ ann , bob , ann ] ) await at.sync();
-  check( "a setting is whole" , DocsSync.same( await ann.read( setting , "settings" ) , { a: 1 , b: 2 } ) , await ann.read( setting , "settings" ) );
+  for ( const at of [ dee , bob , dee ] ) await at.sync();
+  check( "a setting is whole" , DocsSync.same( await dee.read( setting , "settings" ) , { a: 1 , b: 2 } ) , await dee.read( setting , "settings" ) );
+
+  // A user's change of one is refused.
+  await ann.sync();
+  await ann.store.edit( "settings" , setting , () => ( { a: 9 , b: 9 } ) );
+  await ann.sync();
+  await bob.sync();
+  const stuck = await ann.store.sync.pending();
+  check( "a user changes no setting" , stuck.length === 1 && stuck[ 0 ].error === "admin_only" && DocsSync.same( await bob.read( setting , "settings" ) , { a: 1 , b: 2 } ) , stuck );
+  await ann.store.sync.discard( "settings" , setting );
+  check( "given up, the admin's is back" , DocsSync.same( await ann.read( setting , "settings" ) , { a: 1 , b: 2 } ) , await ann.read( setting , "settings" ) );
 
   // Two check-ins of one family on one day, and one barcode twice.
   const visit = { client_id: id , day: "2026-01-02" , at: "2026-01-02T15:00:00Z" , kind: "normal" };

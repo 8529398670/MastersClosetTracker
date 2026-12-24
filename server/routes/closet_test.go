@@ -116,7 +116,8 @@ func closetGet( t *testing.T , client *browser , path string , headers map[strin
 }
 
 // TestClosetRoles: a viewer reads, a user also writes, only an admin deletes
-// a family or a visit, and one refused op leaves the rest of a queue moving.
+// a family or a visit or touches a setting, and one refused op leaves the rest
+// of a queue moving.
 func TestClosetRoles( t *testing.T ) {
 	fixture , closet := closetFixture( t )
 	viewer_account , _ := models.CreateUser( fixture.store , "Vera" , models.RoleViewer )
@@ -135,9 +136,13 @@ func TestClosetRoles( t *testing.T ) {
 
 	mixed := []fiber.Map{ closet.set( "clients" , "a" , 0 ) , remove( "clients" , "b" , nil ) , remove( "visits" , "c" , nil ) , remove( "settings" , "d" , nil ) , { "op": "set" , "collection": "elsewhere" , "id": "e" , "if_version": 0 , "body": closet.seal( "clients" , 1 ) } }
 	status , reply := send( t , user , "/api/closet/docs/batch" , fiber.Map{ "atomic": true , "ops": mixed } )
-	if status != 409 || reply[ "error" ] != "batch_refused" || statuses( reply ) != "424 403 403 424 403" { t.Errorf( "an atomic batch: %d %v" , status , reply ) }
+	if status != 409 || reply[ "error" ] != "batch_refused" || statuses( reply ) != "424 403 403 403 403" { t.Errorf( "an atomic batch: %d %v" , status , reply ) }
 	if _ , ids , _ := feedPage( t , user , 3 , "" ); ids != "" { t.Errorf( "a refused atomic batch wrote %q" , ids ) }
-	if status , reply = batch( t , user , mixed... ); status != 200 || statuses( reply ) != "200 403 403 200 403" { t.Errorf( "a user's mixed batch: %d %v" , status , reply ) }
+	if status , reply = batch( t , user , mixed... ); status != 200 || statuses( reply ) != "200 403 403 403 403" { t.Errorf( "a user's mixed batch: %d %v" , status , reply ) }
+	if _ , reply = batch( t , user , closet.set( "settings" , "new" , 0 ) , closet.set( "settings" , "d" , 1 ) ); statuses( reply ) != "403 403" || result( reply , 0 )[ "error" ] != "admin_only" { t.Errorf( "a user changed a setting: %v" , reply ) }
+	if _ , reply = batch( t , user , remove( "settings" , "d" , nil ) ); statuses( reply ) != "403" || result( reply , 0 )[ "error" ] != "admin_only" { t.Errorf( "a user deleted a setting: %v" , reply ) }
+	if _ , reply = batch( t , user , closet.set( "day_tallies" , "2026-01-02" , 0 ) ); statuses( reply ) != "200" { t.Errorf( "a user's day tally: %v" , reply ) }
+	if _ , reply = batch( t , user , remove( "day_tallies" , "2026-01-02" , nil ) ); statuses( reply ) != "200" { t.Errorf( "a user's delete of a day tally: %v" , reply ) }
 	if _ , reply = batch( t , admin , remove( "clients" , "b" , nil ) , remove( "visits" , "c" , 2 ) ); statuses( reply ) != "200 200" { t.Errorf( "an admin's deletes: %v" , reply ) }
 
 	without := closet.set( "clients" , "f" , 0 )
