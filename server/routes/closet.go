@@ -54,6 +54,10 @@ var closetCollections = map[string]bool{ "clients": true , "visits": true , "day
 // server cannot read which setting a record is, so only an admin writes any.
 const closetSettings = "settings"
 
+// closetOwnerSettings are the settings only the owner may change: the public
+// website's address and its key (static/js/closet/desk.js).
+var closetOwnerSettings = map[string]bool{ "ticket-public_url": true , "website-key": true }
+
 var closetID = regexp.MustCompile( `^[A-Za-z0-9_-]{1,128}$` )
 
 // RequireCloset makes /api/closet answer 404 while closet.enabled is off.
@@ -313,7 +317,8 @@ type closetBatchRequest struct {
 // closetOpRefused is why this account may not send op, or nil. if_version is
 // required for a write: without it one would replace whatever is there, and a
 // second send of one whose answer was lost would count as another edit.
-func closetOpRefused( op closetOp , is_admin bool ) ( refused error ) {
+func closetOpRefused( c fiber.Ctx , op closetOp ) ( refused error ) {
+	is_admin := security.ActorFrom( c ).IsAdmin()
 	admin_deletes , known := closetCollections[ op.Collection ]
 	switch {
 	case known == false:
@@ -324,6 +329,8 @@ func closetOpRefused( op closetOp , is_admin bool ) ( refused error ) {
 		refused = refuse( fiber.StatusBadRequest , "if_version_required" )
 	case is_admin == false && ( ( op.Op == "delete" && admin_deletes ) || op.Collection == closetSettings ):
 		refused = refuse( fiber.StatusForbidden , "admin_only" )
+	case op.Collection == closetSettings && closetOwnerSettings[ op.ID ] && security.IsOwner( c ) == false:
+		refused = refuse( fiber.StatusForbidden , "owner_only" )
 	}
 	return
 }
@@ -373,11 +380,10 @@ type closetBatchReply struct {
 //     description="Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send "
 //         "again as it was after a lost answer. Deleting in clients or visits, and any write or delete in "
 //         "settings, is for admins: for anyone else that op's result is 403 admin_only and the others still "
-//         "apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
+//         "apply. The public website's address and key are for the owner: 403 owner_only for another admin. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 // )
 func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) ( reply *closetBatchReply , err error ) {
 	if _ , err = handlers.closetOpen( c ); err != nil { return }
-	is_admin := security.ActorFrom( c ).IsAdmin()
 	seen := map[closetRef]bool{}
 	ops := []models.ClosetOp{}
 	for _ , op := range in.Ops {
@@ -387,7 +393,7 @@ func ( handlers *Handlers ) closetBatch( c fiber.Ctx , in *closetBatchRequest ) 
 			return
 		}
 		seen[ at ] = true
-		ops = append( ops , models.ClosetOp{ Delete: op.Op == "delete" , Collection: op.Collection , ID: op.ID , Body: op.Body , IfVersion: op.IfVersion , Refused: closetOpRefused( op , is_admin ) } )
+		ops = append( ops , models.ClosetOp{ Delete: op.Op == "delete" , Collection: op.Collection , ID: op.ID , Body: op.Body , IfVersion: op.IfVersion , Refused: closetOpRefused( c , op ) } )
 	}
 	results , applied , err := models.ClosetBatch( handlers.store( c ) , ops , in.IfFeed , in.Atomic )
 	if err != nil {

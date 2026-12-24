@@ -5,7 +5,7 @@
 // and saves invented families. The rules themselves are checked by
 // check_rules.js.
 //
-//   node scripts/check_closet.js <app url> <website url> <login link of an admin> <login link of a user> [file]
+//   node scripts/check_closet.js <app url> <website url> <login link of the owner> <login link of a user> [file]
 //
 // The app has website.enabled on, and the website (site/) is started with
 // -closet and the app's website.sock.
@@ -544,7 +544,7 @@ async function files( bob , other_key ) {
 
 async function main() {
   const [ base , site_url , admin_link , user_link , key_file ] = process.argv.slice( 2 );
-  if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <website url> <admin login link> <user login link> [file for the key]" );
+  if ( !user_link ) throw new Error( "usage: check_closet.js <app url> <website url> <owner login link> <user login link> [file for the key]" );
   let text = "";
 
   const signIn = async ( page , link ) => {

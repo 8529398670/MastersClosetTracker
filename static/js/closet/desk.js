@@ -682,3 +682,6 @@ ClosetDesk.LAPTOP = "closet-laptop";
 ClosetDesk.WEBSITE_KEY = "website-key";
 // The id of the Google Sheet's record, among the settings.
 ClosetDesk.GOOGLE_SHEET = "google-sheet";
+// The settings only the owner may change; the server refuses them from anyone
+// else (closetOwnerSettings in server/routes/closet.go).
+ClosetDesk.OWNER_SETTINGS = [ "ticket-public_url" , ClosetDesk.WEBSITE_KEY ];

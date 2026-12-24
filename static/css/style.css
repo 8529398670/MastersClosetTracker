@@ -904,6 +904,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 
 /* The closet: its screens show once it is unlocked (closet/closet.js). */
 html:not([data-closet-open]) .view[data-closet] { display: none !important; }
+/* The part of another screen that needs it unlocked, and what stands there until then. */
+html:not([data-closet-open]) [data-closet-part],
+html[data-closet-open] [data-closet-locked] { display: none !important; }
 .closet-gate { max-width: 30rem; margin-inline: auto; }
 .closet-pin { max-width: 10rem; letter-spacing: 0.4em; }
 /* Entering the PIN is the field, its show button and Unlock, on one line. */

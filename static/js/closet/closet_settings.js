@@ -2,13 +2,17 @@
 // what everyone shares; a laptop's own can be changed by whoever uses it.
 const ClosetSettingsScreen = ClosetScreens.add( {
   view: "closet-settings",
+  form: "closet-settings-form",
+  holder: "closet-settings-fields",
   inputs: new Map(),
+
+  // Whether a setting is on this screen.
+  shows( { section } ) { return section !== "site"; },
 
   init() {
     Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
-    Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
-    Dom.get( "closet-settings-fields" ).addEventListener( "input" , () => this.showLook() );
-    Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
+    Dom.onSubmit( Dom.get( this.form ) , ( event ) => this.save( event ) );
+    Dom.get( this.holder ).addEventListener( "input" , () => this.showLook() );
     Dom.onSubmit( Dom.get( "google-sheet-form" ) , ( event ) => this.saveSheet( event ) );
     Dom.onPress( Dom.get( "google-sheet-remove" ) , () => this.removeSheet() );
     Dom.onPress( Dom.get( "google-sheet-copy" ) , () => this.copyScript() );
@@ -16,51 +20,20 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   open() {
     if ( !this.editing() ) this.paint();
-    this.paintKey();
+    else this.paintCodeState();
     this.paintSheet();
     this.findPrinters();
   },
   refresh() {
     if ( !this.editing() ) this.paint();
-    this.paintKey();
+    else this.paintCodeState();
     this.paintSheet();
   },
 
   clear() {
     this.inputs.clear();
     this.lookAt = null;
-    Dom.clear( Dom.get( "closet-settings-fields" ) );
-  },
-
-  // ---- the website key (phone_code.js) --------------------------------------
-
-  // Whether the closet's key is the pair of the public half in config.yaml,
-  // which only the server knows. Offline, it says what it can.
-  async paintKey() {
-    const { desk } = ClosetScreens , key = desk.websiteKey;
-    Dom.show( Dom.get( "website-key-card" ) , ClosetScreens.admin );
-    if ( !ClosetScreens.admin ) return;
-    const status = await Api.closetStatus().catch( () => null );
-    if ( ClosetScreens.desk !== desk ) return;
-    const config = status ? status.website_key || "" : null;
-    const state = config === null ? ( key ? "website_key_unchecked" : "website_key_needed" )
-      : config === "" ? ( key ? "website_key_orphan" : "website_key_none" )
-      : !key ? "website_key_needed"
-      : key.public === config ? "website_key_ok" : "website_key_differs";
-    this.configKey = config;
-    Dom.text( Dom.get( "website-key-state" ) , ClosetScreens.text( state ) );
-    Dom.show( Dom.get( "website-key-form" ) , config !== null && config !== "" && ( !key || key.public !== config ) );
-  },
-
-  async saveKey( event ) {
-    event.preventDefault();
-    const { desk } = ClosetScreens , field = Dom.get( "website-key-private" );
-    if ( !this.configKey ) return;
-    if ( desk.websiteKey && !await Dom.confirm( ClosetScreens.text( "website_key_confirm" ) ) ) return;
-    if ( ClosetScreens.desk !== desk || !await ClosetScreens.save( "" , () => desk.setWebsiteKey( field.value , this.configKey ) ) || ClosetScreens.desk !== desk ) return;
-    field.value = "";
-    await this.paintKey();
-    Dom.toast( ClosetScreens.text( "website_key_saved" ) , "ok" );
+    Dom.clear( Dom.get( this.holder ) );
   },
 
   // ---- the Google Sheet (google_sheet.js) ----------------------------------
@@ -200,12 +173,12 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const { values , admin } = ClosetScreens;
     this.inputs.clear();
     const sections = new Map();
-    ClosetSettings.fields.forEach( ( field ) => {
+    ClosetSettings.fields.filter( ( field ) => this.shows( field ) ).forEach( ( field ) => {
       if ( !sections.has( field.section ) ) sections.set( field.section , [] );
       sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
     } );
-    sections.get( "qr" ).push( this.lookPreview( admin ) );
-    Dom.swap( Dom.get( "closet-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
+    if ( sections.has( "qr" ) ) sections.get( "qr" ).push( this.lookPreview( admin ) );
+    Dom.swap( Dom.get( this.holder ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
       Dom.el( "legend" , { class: "h5" , text: ClosetScreens.text( "section_" + section ) } ),
       ...( section === "code" ? [ Dom.el( "p" , { class: "alert" , attrs: { id: "closet-code-state" , role: "status" } } ) ] : [] ),
       Dom.el( "div" , { class: "row g-3" , children: cells } ),
@@ -216,7 +189,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   // Settings that belong to one choice of another show only with it.
   showParts() {
     ClosetSettings.fields.forEach( ( { path , when } ) => {
-      if ( when ) Dom.show( this.inputs.get( path ).cell || this.inputs.get( path ).input.parentElement , this.read( when[ 0 ] ) === when[ 1 ] );
+      if ( when && this.inputs.has( path ) ) Dom.show( this.inputs.get( path ).cell || this.inputs.get( path ).input.parentElement , this.read( when[ 0 ] ) === when[ 1 ] );
     } );
     this.paintCodeState();
   },
@@ -224,10 +197,11 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   // What tickets' QR codes do with the choices on the screen, or what is still
   // missing for them.
   paintCodeState() {
+    if ( !this.inputs.has( "ticket.code_holds" ) ) return;
     const holds = this.read( "ticket.code_holds" );
     const missing = this.read( "ticket.style" ) === "barcode" ? "code_state_no_qr"
       : holds === "number" ? ""
-      : this.read( "ticket.public_url" ).trim() === "" ? "code_state_no_site"
+      : ClosetScreens.values[ "ticket.public_url" ] === "" ? "code_state_no_site"
       : ClosetScreens.desk.websiteKey ? "" : "code_state_no_key";
     const at = Dom.get( "closet-code-state" );
     Dom.text( at , ClosetScreens.text( missing || "code_state_" + holds ) );
@@ -351,6 +325,25 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     throw ClosetRules.fail( "closet_setting_picture" );
   },
 
+  // Every time zone this browser knows, those of the United States first. The
+  // saved one is there even when the browser lists it under another name.
+  zones( id , value ) {
+    const option = ( zone , text ) => Dom.el( "option" , { text: text.replaceAll( "_" , " " ) , attrs: { value: zone } } );
+    const common = ClosetDays.COMMON_ZONES;
+    const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf( "timeZone" ) : [];
+    const areas = new Map();
+    Array.from( new Set( [ ...known , "UTC" , value ] ) ).filter( ( zone ) => !common.includes( zone ) ).sort().forEach( ( zone ) => {
+      const at = zone.indexOf( "/" );
+      const area = at < 0 ? ClosetScreens.text( "zones_other" ) : zone.slice( 0 , at );
+      areas.set( area , [ ...( areas.get( area ) || [] ) , option( zone , zone.slice( at + 1 ) ) ] );
+    } );
+    const group = ( label , options ) => Dom.el( "optgroup" , { attrs: { label: label } , children: options } );
+    return Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [
+      group( ClosetScreens.text( "zones_common" ) , common.map( ( zone ) => option( zone , ClosetScreens.text( "zone_" + zone.split( "/" )[ 1 ].toLowerCase() ) ) ) ),
+      ...Array.from( areas , ( [ area , options ] ) => group( area , options ) ),
+    ] } );
+  },
+
   field( field , value , admin ) {
     const { path , kind , laptop , low , high , choices } = field;
     const name = path.replaceAll( "." , "_" );
@@ -361,7 +354,8 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     if ( kind === "picture" ) return this.picture( field , name , id , help , value , disabled );
     if ( field.cards ) return this.cards( field , name , id , help , value , disabled );
     let input;
-    if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
+    if ( field.zones ) input = this.zones( id , value );
+    else if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
     // Filled in by findPrinters, from what the print helper sees.
     else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
     else if ( kind === "color" ) input = Dom.el( "input" , { class: "form-control form-control-color" , attrs: { id: id , type: "color" } } );
@@ -370,7 +364,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
     input.disabled = disabled;
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
-    if ( kind === "choice" || path === "ticket.public_url" ) input.addEventListener( kind === "choice" ? "change" : "input" , () => this.showParts() );
+    if ( kind === "choice" ) input.addEventListener( "change" , () => this.showParts() );
     this.inputs.set( path , { input: input , start: input.value } );
     const label = Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
     return Dom.el( "div" , { class: "col-md-6" , children: [
@@ -402,6 +396,67 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       this.wrong( error );
       return;
     }
-    Undo.saved( Dom.get( "closet-settings-form" ) );
+    Undo.saved( Dom.get( this.form ) );
+  },
+} );
+
+// The public website's address and key, on the owner's Settings screen. They
+// are sealed records like the settings above, so they show while the closet is
+// unlocked. The server refuses them from any other admin too.
+const ClosetWebsiteScreen = ClosetScreens.add( {
+  ...ClosetSettingsScreen,
+  view: "settings",
+  part: "settings-website",
+  owners: true,
+  form: "website-settings-form",
+  holder: "website-settings-fields",
+  inputs: new Map(),
+
+  shows( { section } ) { return section === "site"; },
+
+  init() {
+    Dom.onSubmit( Dom.get( this.form ) , ( event ) => this.save( event ) );
+    Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
+  },
+
+  open() { this.refresh(); },
+  refresh() {
+    if ( !Closet.me.is_owner ) return;
+    if ( !this.editing() ) this.paint();
+    this.paintKey();
+  },
+
+  clear() {
+    ClosetSettingsScreen.clear.call( this );
+    Dom.get( "website-key-private" ).value = "";
+  },
+
+  // ---- the website key (phone_code.js) --------------------------------------
+
+  // Whether the closet's key is the pair of the public half in config.yaml,
+  // which only the server knows. Offline, it says what it can.
+  async paintKey() {
+    const { desk } = ClosetScreens , key = desk.websiteKey;
+    const status = await Api.closetStatus().catch( () => null );
+    if ( ClosetScreens.desk !== desk ) return;
+    const config = status ? status.website_key || "" : null;
+    const state = config === null ? ( key ? "website_key_unchecked" : "website_key_needed" )
+      : config === "" ? ( key ? "website_key_orphan" : "website_key_none" )
+      : !key ? "website_key_needed"
+      : key.public === config ? "website_key_ok" : "website_key_differs";
+    this.configKey = config;
+    Dom.text( Dom.get( "website-key-state" ) , ClosetScreens.text( state ) );
+    Dom.show( Dom.get( "website-key-form" ) , config !== null && config !== "" && ( !key || key.public !== config ) );
+  },
+
+  async saveKey( event ) {
+    event.preventDefault();
+    const { desk } = ClosetScreens , field = Dom.get( "website-key-private" );
+    if ( !this.configKey ) return;
+    if ( desk.websiteKey && !await Dom.confirm( ClosetScreens.text( "website_key_confirm" ) ) ) return;
+    if ( ClosetScreens.desk !== desk || !await ClosetScreens.save( "" , () => desk.setWebsiteKey( field.value , this.configKey ) ) || ClosetScreens.desk !== desk ) return;
+    field.value = "";
+    await this.paintKey();
+    Dom.toast( ClosetScreens.text( "website_key_saved" ) , "ok" );
   },
 } );

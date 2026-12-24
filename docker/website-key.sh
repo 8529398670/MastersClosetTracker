@@ -6,7 +6,7 @@
 #
 # The public half goes into website.key in config.yaml, and the running
 # server picks it up by itself. The private half is printed once: paste it into
-# Closet settings > Website key on an unlocked closet laptop, where it is
+# Settings > Website key, as the owner on an unlocked closet laptop, where it is
 # sealed with the closet key. Nothing else keeps it. Then run docker/run_site.sh
 # so the public website gets the public half.
 #

@@ -99,7 +99,7 @@ const ClosetImportPage = ClosetScreens.add( {
     const { desk } = ClosetScreens , { turn } = this;
     const held = await ClosetCopy.open( this.file.copy , scope );
     await desk.refresh();
-    const plan = await ClosetImport.copy( held , desk );
+    const plan = await ClosetImport.copy( held , desk , Boolean( Closet.me.is_owner ) );
     if ( this.turn === turn && ClosetScreens.desk === desk ) this.show( plan );
   },
 

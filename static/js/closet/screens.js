@@ -10,6 +10,9 @@
 //                 is showing. Nothing typed may be lost
 //   clear()       the closet locks: no family may stay in the page
 //   admins        optional: true when only admins have it
+//   part          optional: the id of the part it has of a screen that also
+//                 works locked, whose own file shows that screen
+//   owners        optional: true when only the owner has that part
 //   editing()     optional: whether a reload would lose something typed
 //
 // at is kept in the browser's history, so Back and a reload find the same
@@ -28,13 +31,15 @@ const ClosetScreens = {
 
   init() {
     this.all.forEach( ( screen ) => {
-      Dom.show( document.querySelector( '.view[data-view="' + screen.view + '"]' ) , !screen.admins || this.admin );
+      if ( screen.part ) Dom.show( Dom.get( screen.part ) , !screen.owners || Boolean( Closet.me.is_owner ) );
+      else Dom.show( document.querySelector( '.view[data-view="' + screen.view + '"]' ) , !screen.admins || this.admin );
       screen.init();
     } );
     Fresh.holdWhile( () => this.all.some( ( screen ) => Boolean( screen.editing && screen.editing() ) ) );
   },
 
-  has( view ) { return this.all.some( ( screen ) => screen.view === view ); },
+  // Whether a screen needs the closet unlocked as a whole.
+  has( view ) { return this.all.some( ( screen ) => screen.view === view && !screen.part ); },
   showing() { return this.all.find( ( screen ) => screen.view === Nav.current() ) || null; },
 
   // Shows a screen at a family or a day.

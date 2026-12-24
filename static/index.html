@@ -655,18 +655,6 @@
               </div>
             </div>
           </form>
-          <section id="website-key-card" class="card mt-3" hidden>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="closet.website_key_heading"></h3>
-              <p class="text-body-secondary" data-i18n="closet.website_key_body"></p>
-              <p id="website-key-state" role="status"></p>
-              <form id="website-key-form" class="mb-0" hidden>
-                <label class="form-label" for="website-key-private" data-i18n="closet.website_key_paste"></label>
-                <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
-                <button type="submit" class="btn btn-primary" data-i18n="closet.website_key_save" data-write></button>
-              </form>
-            </div>
-          </section>
           <section id="google-sheet-card" class="card mt-3" hidden>
             <div class="card-body">
               <h3 class="card-title" data-i18n="closet.google_sheet_heading"></h3>
@@ -1713,6 +1701,34 @@
         <section class="view" data-view="settings" data-path="/admin/settings" id="settings-panel" hidden>
           <h2 class="view-title" data-i18n="settings.heading"></h2>
           <p class="view-description" data-i18n="settings.description"></p>
+          <!-- Kept with the closet's sealed records, not in config.yaml, so they need
+               the closet unlocked. See ClosetWebsiteScreen in closet_settings.js. -->
+          <div id="settings-website" class="vstack gap-3 mb-3" data-no-track hidden>
+            <p class="small text-body-secondary mb-0" data-i18n="closet.website_settings_note"></p>
+            <p class="alert alert-secondary mb-0" data-closet-locked data-i18n="closet.website_settings_locked"></p>
+            <div class="vstack gap-3" data-closet-part>
+              <form id="website-settings-form" class="card" autocomplete="off" novalidate>
+                <div class="card-body">
+                  <div id="website-settings-fields"></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </div>
+              </form>
+              <section id="website-key-card" class="card">
+                <div class="card-body">
+                  <h3 class="card-title" data-i18n="closet.website_key_heading"></h3>
+                  <p class="text-body-secondary" data-i18n="closet.website_key_body"></p>
+                  <p id="website-key-state" role="status"></p>
+                  <form id="website-key-form" class="mb-0" hidden>
+                    <label class="form-label" for="website-key-private" data-i18n="closet.website_key_paste"></label>
+                    <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
+                    <button type="submit" class="btn btn-primary" data-i18n="closet.website_key_save" data-write></button>
+                  </form>
+                </div>
+              </section>
+            </div>
+          </div>
           <section class="card">
             <div class="card-body">
               <p class="small text-body-secondary mb-1"><code id="settings-file"></code></p>

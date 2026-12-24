@@ -67,7 +67,7 @@ To check the laptop's scanner, scan the codes on **Scanner Test**, under **Admin
 
 2. Run `docker/run_site.sh`.
 3. Point the website's HTTPS address at that port.
-4. In the closet, under **Closet Settings**, set **Public Site Address** to that address, such as `https://example.org`.
+4. In the closet, unlocked and signed in as the owner, under **Settings**, set **Public Site Address** to that address, such as `https://example.org`.
 
 Tickets now have a QR code that opens the website and keeps the family's barcode on their phone. Changing their info needs the website key, next.
 
@@ -84,9 +84,9 @@ It has two halves. The public half goes in `config.yaml`. The private half goes 
    ```
 
 2. Copy the private half: the line of 43 characters under "The private half, shown only now". The website's build lines come after it, so scroll up. **Keep the window open until step 4 is done.** It is shown once, and must not be sent to anyone.
-3. On an unlocked laptop, signed in as an admin, go to **Closet Settings**, **Website key**. Paste it into **Private half** and press **Save website key**.
+3. On an unlocked laptop, signed in as the owner, go to **Settings**, **Website key**. Paste it into **Private half** and press **Save website key**.
 4. The card should say **In use. It matches config.yaml.** Other laptops get the key when they sync.
-5. Choose **Family Info in the Ticket's QR Code**, also in Closet Settings:
+5. Choose **Family Info in the Ticket's QR Code**, in **Closet Settings**:
 
    | Choice | What the code has, encrypted |
    |---|---|

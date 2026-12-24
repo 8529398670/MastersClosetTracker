@@ -145,6 +145,15 @@ func TestClosetRoles( t *testing.T ) {
 	if _ , reply = batch( t , user , remove( "day_tallies" , "2026-01-02" , nil ) ); statuses( reply ) != "200" { t.Errorf( "a user's delete of a day tally: %v" , reply ) }
 	if _ , reply = batch( t , admin , remove( "clients" , "b" , nil ) , remove( "visits" , "c" , 2 ) ); statuses( reply ) != "200 200" { t.Errorf( "an admin's deletes: %v" , reply ) }
 
+	// The public website's settings are the owner's.
+	owner_id , _ := models.OwnerID( fixture.store )
+	owner := fixture.signIn( t , owner_id )
+	for _ , id := range []string{ "ticket-public_url" , "website-key" } {
+		if _ , reply = batch( t , admin , closet.set( "settings" , id , 0 ) , closet.set( "settings" , "other-" + id , 0 ) ); statuses( reply ) != "403 200" || result( reply , 0 )[ "error" ] != "owner_only" { t.Errorf( "another admin set %s: %v" , id , reply ) }
+		if _ , reply = batch( t , owner , closet.set( "settings" , id , 0 ) ); statuses( reply ) != "200" { t.Errorf( "the owner set %s: %v" , id , reply ) }
+		if _ , reply = batch( t , admin , remove( "settings" , id , nil ) ); statuses( reply ) != "403" { t.Errorf( "another admin deleted %s: %v" , id , reply ) }
+	}
+
 	without := closet.set( "clients" , "f" , 0 )
 	delete( without , "if_version" )
 	if _ , reply = batch( t , admin , without ); result( reply , 0 )[ "error" ] != "if_version_required" { t.Errorf( "a write with no version: %v" , reply ) }

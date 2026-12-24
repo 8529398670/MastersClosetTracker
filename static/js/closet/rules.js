@@ -14,6 +14,9 @@ const ClosetDays = {
   MONTHS: [ "JAN" , "FEB" , "MAR" , "APR" , "MAY" , "JUN" , "JUL" , "AUG" , "SEP" , "OCT" , "NOV" , "DEC" ],
   formats: new Map(),
 
+  // Offered first where a time zone is chosen.
+  COMMON_ZONES: [ "America/New_York" , "America/Chicago" , "America/Denver" , "America/Phoenix" , "America/Los_Angeles" , "America/Anchorage" , "Pacific/Honolulu" ],
+
   // Whether zone is a name like America/New_York. Browsers also take offsets
   // ("+05:00"), which know no daylight saving.
   validZone( zone ) {
@@ -600,13 +603,13 @@ const ClosetSettings = {
     { path: "check_in_cooloff_days" , section: "check_in" , kind: "int" , def: 30 , low: 0 , high: 365 },
     { path: "similarity_threshold" , section: "check_in" , kind: "int" , def: 3 , low: 0 , high: 10 },
     { path: "auto_verify_zipcode" , section: "check_in" , kind: "text" , def: "45424" , problem: "closet_setting_zipcode" , check: ( text ) => text === "" || /^[0-9]{5}$/.test( text ) },
-    { path: "time_zone" , section: "check_in" , kind: "text" , def: "America/New_York" , problem: "closet_setting_time_zone" , check: ( text ) => ClosetDays.validZone( text ) },
+    { path: "time_zone" , section: "check_in" , kind: "text" , zones: true , def: "America/New_York" , problem: "closet_setting_time_zone" , check: ( text ) => ClosetDays.validZone( text ) },
     { path: "ical_url" , section: "check_in" , kind: "text" , def: "" , problem: "closet_setting_url" , check: ( text ) => text === "" || /^https?:\/\/\S+$/.test( text ) },
     // "qr": one code with the barcode in it. "barcode": the striped one.
     // "both": that, with the phone pass beside it.
     { path: "ticket.style" , section: "ticket" , kind: "choice" , def: "qr" , choices: [ "qr" , "barcode" , "both" ] },
     { path: "ticket.name" , section: "ticket" , kind: "choice" , def: "full" , choices: [ "full" , "last" , "none" ] },
-    { path: "ticket.public_url" , section: "code" , kind: "text" , def: "" , problem: "closet_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
+    { path: "ticket.public_url" , section: "site" , kind: "text" , def: "" , problem: "closet_setting_site" , check: ( text ) => text === "" || /^https?:\/\/[^\s\/]+$/.test( text ) },
     // cards: choices shown side by side with what each one means. when: the
     // choice that a setting belongs to.
     //

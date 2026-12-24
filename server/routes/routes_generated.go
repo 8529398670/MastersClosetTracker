@@ -642,7 +642,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.closetListDocs , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "POST" , "/api/closet/docs/batch" , apidoc.Op{
 		Summary: "Save and delete closet records",
-		Description: "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits, and any write or delete in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
+		Description: "Up to 100 writes and deletes in one transaction, with one result for each op. Safe to send again as it was after a lost answer. Deleting in clients or visits, and any write or delete in settings, is for admins: for anyone else that op's result is 403 admin_only and the others still apply. The public website's address and key are for the owner: 403 owner_only for another admin. With atomic, any refusal is 409 batch_refused and nothing is written. 409 feed_changed: the numbers if_version came from went back.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",

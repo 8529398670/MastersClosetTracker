@@ -67,7 +67,7 @@ func commandWebsiteKey( arguments []string ) ( err error ) {
 	if err = writeConfigFile( path , edited , in_place , backup ); err != nil { return }
 	fmt.Printf( "wrote the public half to website.key in %s\n\n" , path )
 	fmt.Printf( "The private half, shown only now:\n\n  %s\n\n" , private )
-	fmt.Println( "Paste it into Closet settings > Website key on an unlocked closet laptop," )
+	fmt.Println( "Paste it, as the owner, into Settings > Website key on an unlocked closet laptop," )
 	fmt.Println( "where it is kept sealed with the closet key. It is not saved anywhere else," )
 	fmt.Println( "so do that before closing this window. Then run docker/run_site.sh so the" )
 	fmt.Println( "website gets the public half." )
