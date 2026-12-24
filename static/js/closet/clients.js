@@ -14,7 +14,7 @@ const ClosetClients = ClosetScreens.add( {
       if ( this.form && !this.form.changed() ) this.close( false );
       this.paintList();
     } );
-    [ "clients-today" , "clients-duplicates" ].forEach( ( id ) => this.rememberOpen( Dom.get( id ) ) );
+    [ "clients-today" , "clients-duplicates" ].forEach( ( id ) => ClosetScreens.rememberOpen( Dom.get( id ) , () => this.paintPanels() ) );
     Dom.onPress( Dom.get( "client-save" ) , () => this.save() );
     Dom.get( "client-cancel" ).addEventListener( "click" , () => this.leave() );
     Dom.get( "client-check-in" ).addEventListener( "click" , () => ClosetScreens.go( "check-in" , { family: this.id } ) );
@@ -23,16 +23,6 @@ const ClosetClients = ClosetScreens.add( {
     ClosetPass.toggle( Dom.get( "client-pass-button" ) , Dom.get( "client-pass" ) , async () => {
       const [ barcode ] = this.form.family.barcodes;
       return { site: ClosetScreens.values[ "ticket.public_url" ] , barcode: barcode , size: 300 , info: await ClosetScreens.desk.phoneInfo( this.id , barcode ) };
-    } );
-  },
-
-  // Whether each part was left open is this browser's.
-  rememberOpen( part ) {
-    const key = "closet-open-" + part.id;
-    try { part.open = window.localStorage.getItem( key ) === "1"; } catch ( error ) { /* closed */ }
-    part.addEventListener( "toggle" , () => {
-      try { window.localStorage.setItem( key , part.open ? "1" : "0" ); } catch ( error ) { /* not remembered */ }
-      if ( ClosetScreens.desk ) this.paintPanels();
     } );
   },
 

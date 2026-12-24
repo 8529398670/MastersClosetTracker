@@ -5,13 +5,13 @@
 // The shapes and the room for the picture follow qr-code-styling 1.9.2 (MIT),
 // which drew these codes before.
 const ClosetLook = {
-  // "none", "cross", "icon" (the app's own) or "picture" (one of theirs).
-  CENTERS: [ "cross" , "icon" , "picture" , "none" ],
+  // "none", "icon" (the app's own) or "picture" (one of theirs).
+  CENTERS: [ "icon" , "picture" , "none" ],
   DOTS: [ "classy-rounded" , "classy" , "extra-rounded" , "rounded" , "dots" , "square" ],
   CORNERS: [ "extra-rounded" , "square" ],
   // "match": in the shape of the dots.
   CORNER_DOTS: [ "match" , "dot" , "square" ],
-  DEFAULT: { center: "cross" , picture: "" , dots: "classy-rounded" , corners: "extra-rounded" , corner_dots: "match" , color: "#913c67" , corner_color: "#913c67" },
+  DEFAULT: { center: "icon" , picture: "" , dots: "classy-rounded" , corners: "extra-rounded" , corner_dots: "match" , color: "#913c67" , corner_color: "#913c67" },
 
   // The longest address of a picture. Every family's phone gets it.
   PICTURE_MAX: 60000,
@@ -51,14 +51,14 @@ const ClosetLook = {
 
   // ---- the picture in the middle --------------------------------------------
 
-  // The app and the website both serve these.
-  CROSS: "/img/verified.png",
-  ICON: "/icon.png",
+  // The same cross as static/icon.png, with no border at all. The app and the
+  // website both serve it.
+  ICON: "/img/verified.png",
 
   // The look with its picture ready to draw as image, or null: a code without
   // one still scans.
   async load( look ) {
-    const source = { cross: this.CROSS , icon: this.ICON , picture: look.picture }[ look.center ];
+    const source = { icon: this.ICON , picture: look.picture }[ look.center ];
     if ( !source ) return { ...look , image: null };
     const image = new Image();
     image.src = source;

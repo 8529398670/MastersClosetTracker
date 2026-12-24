@@ -533,12 +533,12 @@ closet:
   import_undone_kept_one: "The import was undone, but 1 record was changed or used since then and stays"
 
   settings_heading: "Closet Settings"
-  settings_body: "Admins change what every laptop uses. Settings under This laptop are only for this browser."
+  settings_unsaved: "Not saved"
   section_allowance: "Allowance"
   section_check_in: "Check-In"
   section_ticket: "Ticket"
   section_code: "QR Code and Phones"
-  section_laptop: "This laptop"
+  section_laptop: "This Laptop"
   setting_max_family_size: "Max Family Size"
   help_max_family_size: "Largest family a user may have, counting the account holder. 0 means no limit."
   setting_balance_general_total: "Clothing Items per Person"
@@ -663,9 +663,6 @@ closet:
   section_qr: "QR Code Style"
   setting_qr_center: "Middle of the Code"
   help_qr_center: "Every QR code looks like this: tickets, families' phones, login links, invite links and two-factor setup. Tickets print in black. Phones follow when they are next online."
-  choice_qr_center_cross: "Cross"
-  means_qr_center_cross: |
-    The Master's Closet's cross.
   choice_qr_center_icon: "App icon"
   means_qr_center_icon: |
     The icon in this page's browser tab.
@@ -699,13 +696,14 @@ closet:
   look_screen: "On a screen"
   look_ticket: "On a ticket"
   look_reset: "Use the Default Style"
-  look_help: "Point a phone at one to try it: it opens no family's info. Try a new style with the desk's scanner too, on Scanner Test. Tickets with a lot of info inside leave out an icon or picture, so that they still scan."
+  look_help: "Point a phone at one to try it: it opens no family's info. Try a new style with the desk's scanner too, on Scanner Test. Tickets with a lot of info inside leave out your own picture, so that they still scan."
   scanner_info_minimal: "Info inside: Minimal"
   scanner_info_all: "Info inside: All"
   section_site: "Public Website"
   website_settings_note: "The public website's address and key are kept encrypted with the closet's records, not in config.yaml."
   website_settings_locked: "Unlock the closet, with the cross at the top, to see and change them."
-  website_key_heading: "Website key"
+  website_key_heading: "Website Key"
+  website_key_wanted: "Needs the key"
   website_key_body: "It encrypts what families type on the public website, so that only an unlocked closet can read it. The owner makes it on the server with docker/website-key.sh, which puts its public half in config.yaml and prints its private half once, to paste here."
   website_key_none: "There is no website key in config.yaml yet. The owner makes one on the server with docker/website-key.sh."
   website_key_ok: "In use. It matches config.yaml."

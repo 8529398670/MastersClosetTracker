@@ -54,8 +54,8 @@ const ClosetPass = {
   // letters a QR code packs tighter, which it only does for a whole text, so the
   // parts are told apart here.
   //
-  // The cross can cover that mark, but not in version 7, which some scanners then
-  // cannot read. With another picture the next version without a mark is used.
+  // The app's icon can cover that mark, but not in version 7, which some scanners
+  // then cannot read. With another picture the next version without a mark is used.
   // small: never that much larger, as for a ticket.
   layout( data , { center } = this.look || ClosetLook.DEFAULT , small = false ) {
     const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
@@ -69,7 +69,7 @@ const ClosetPass = {
       return made;
     };
     const smallest = drawn( 0 ) , version = this.version( smallest );
-    if ( center === "cross" ) return version === 7 ? drawn( 8 ) : smallest;
+    if ( center === "icon" ) return version === 7 ? drawn( 8 ) : smallest;
     if ( center === "none" || small || !this.marked( version ) ) return smallest;
     return drawn( version < 14 ? 14 : 28 );
   },
@@ -133,7 +133,7 @@ const ClosetPass = {
     if ( !look ) await this.ready;
     const use = look || this.look || ClosetLook.DEFAULT;
     const made = this.layout( data , use , true );
-    const bare = use.center !== "cross" && this.marked( this.version( made ) );
+    const bare = use.center !== "icon" && this.marked( this.version( made ) );
     return this.sheet( made , data , 960 , ClosetLook.printed( use , bare ) , 0 ).toDataURL( "image/png" );
   },
 

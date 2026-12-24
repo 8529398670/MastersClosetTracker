@@ -640,43 +640,115 @@
             </section>
         </section>
 
-        <section class="view" data-view="closet-settings" data-path="/closet-settings" data-closet data-no-track hidden>
-          <h2 class="view-title" data-i18n="closet.settings_heading"></h2>
-          <p class="text-body-secondary" data-i18n="closet.settings_body"></p>
-          <form id="closet-settings-form" class="card" autocomplete="off" novalidate>
-            <div class="card-body">
-              <div id="closet-settings-fields"></div>
-              <!-- With This laptop's settings, which are the last. -->
-              <p id="closet-printer-state" class="small text-body-secondary" role="status"></p>
-              <ul id="closet-printer-list" class="small text-body-secondary ps-3" hidden></ul>
-              <div class="row-actions">
-                <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
-                <button id="closet-printer-test" type="button" class="btn btn-outline-secondary" data-i18n="closet.printer_test" data-write></button>
-              </div>
+        <section class="view view-full" data-view="closet-settings" data-path="/closet-settings" data-closet data-no-track hidden>
+          <h2 class="visually-hidden" data-i18n="closet.settings_heading"></h2>
+          <!-- Two stacks, so that opening a card moves only the ones under it. -->
+          <div class="row g-3">
+            <div class="col-lg-6 vstack gap-3">
+              <details id="closet-settings-allowance" class="card card-collapse" data-settings="allowance">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_allowance"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="closet-settings-check_in" class="card card-collapse" data-settings="check_in">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_check_in"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="closet-settings-ticket" class="card card-collapse" data-settings="ticket">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_ticket"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="closet-settings-code" class="card card-collapse" data-settings="code">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_code"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <p id="closet-code-state" class="alert" role="status"></p>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
             </div>
-          </form>
-          <section id="google-sheet-card" class="card mt-3" hidden>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="closet.google_sheet_heading"></h3>
-              <p class="text-body-secondary" data-i18n="closet.google_sheet_body"></p>
-              <ol class="text-body-secondary">
-                <li data-i18n="closet.google_sheet_step_sheet"></li>
-                <li data-i18n="closet.google_sheet_step_script"></li>
-                <li data-i18n="closet.google_sheet_step_deploy"></li>
-                <li data-i18n="closet.google_sheet_step_connect"></li>
-              </ol>
-              <p><button id="google-sheet-copy" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="closet.google_sheet_copy"></button>
-                <a class="btn btn-link btn-sm" href="/google_sheet.txt" target="_blank" rel="noopener" data-i18n="closet.google_sheet_show"></a></p>
-              <pre id="google-sheet-script" hidden></pre>
-              <p id="google-sheet-state" role="status"></p>
-              <form id="google-sheet-form" class="mb-0">
-                <label class="form-label" for="google-sheet-line" data-i18n="closet.google_sheet_paste"></label>
-                <input id="google-sheet-line" class="form-control mb-2" name="line" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" data-secret required />
-                <button type="submit" class="btn btn-primary" data-i18n="closet.google_sheet_save" data-write></button>
-                <button id="google-sheet-remove" type="button" class="btn btn-outline-danger" data-i18n="closet.google_sheet_remove" data-write hidden></button>
-              </form>
+            <div class="col-lg-6 vstack gap-3">
+              <details id="closet-settings-laptop" class="card card-collapse" data-settings="laptop">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_laptop"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <p id="closet-printer-state" class="small text-body-secondary" role="status"></p>
+                  <ul id="closet-printer-list" class="small text-body-secondary ps-3" hidden></ul>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                    <button id="closet-printer-test" type="button" class="btn btn-outline-secondary" data-i18n="closet.printer_test" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="closet-settings-qr" class="card card-collapse" data-settings="qr">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_qr"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
+                  </div>
+                </form>
+              </details>
+              <details id="google-sheet-card" class="card card-collapse" hidden>
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.google_sheet_heading"></h3>
+                </summary>
+                <div class="card-body">
+                  <p class="text-body-secondary" data-i18n="closet.google_sheet_body"></p>
+                  <ol class="text-body-secondary">
+                    <li data-i18n="closet.google_sheet_step_sheet"></li>
+                    <li data-i18n="closet.google_sheet_step_script"></li>
+                    <li data-i18n="closet.google_sheet_step_deploy"></li>
+                    <li data-i18n="closet.google_sheet_step_connect"></li>
+                  </ol>
+                  <p><button id="google-sheet-copy" type="button" class="btn btn-outline-secondary btn-sm" data-i18n="closet.google_sheet_copy"></button>
+                    <a class="btn btn-link btn-sm" href="/google_sheet.txt" target="_blank" rel="noopener" data-i18n="closet.google_sheet_show"></a></p>
+                  <pre id="google-sheet-script" hidden></pre>
+                  <p id="google-sheet-state" role="status"></p>
+                  <form id="google-sheet-form" class="mb-0">
+                    <label class="form-label" for="google-sheet-line" data-i18n="closet.google_sheet_paste"></label>
+                    <input id="google-sheet-line" class="form-control mb-2" name="line" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" data-secret required />
+                    <button type="submit" class="btn btn-primary" data-i18n="closet.google_sheet_save" data-write></button>
+                    <button id="google-sheet-remove" type="button" class="btn btn-outline-danger" data-i18n="closet.google_sheet_remove" data-write hidden></button>
+                  </form>
+                </div>
+              </details>
             </div>
-          </section>
+          </div>
         </section>
 
         <section class="view" data-view="sync" data-path="/sync" id="sync-panel" data-closet data-no-track hidden>
@@ -1707,26 +1779,33 @@
             <p class="small text-body-secondary mb-0" data-i18n="closet.website_settings_note"></p>
             <p class="alert alert-secondary mb-0" data-closet-locked data-i18n="closet.website_settings_locked"></p>
             <div class="vstack gap-3" data-closet-part>
-              <form id="website-settings-form" class="card" autocomplete="off" novalidate>
-                <div class="card-body">
-                  <div id="website-settings-fields"></div>
+              <details id="closet-settings-site" class="card card-collapse" data-settings="site">
+                <summary class="card-header">
+                  <h3 class="card-title" data-i18n="closet.section_site"></h3>
+                  <span class="badge text-bg-warning" data-i18n="closet.settings_unsaved" data-unsaved hidden></span>
+                </summary>
+                <form class="card-body" autocomplete="off" novalidate>
+                  <div class="row g-3 mb-3" data-fields></div>
                   <div class="row-actions">
                     <button type="submit" class="btn btn-primary" data-i18n="ui.save" data-write></button>
                   </div>
-                </div>
-              </form>
-              <section id="website-key-card" class="card">
-                <div class="card-body">
+                </form>
+              </details>
+              <details id="website-key-card" class="card card-collapse">
+                <summary class="card-header">
                   <h3 class="card-title" data-i18n="closet.website_key_heading"></h3>
+                  <span id="website-key-wanted" class="badge text-bg-warning" data-i18n="closet.website_key_wanted" hidden></span>
+                </summary>
+                <div class="card-body">
                   <p class="text-body-secondary" data-i18n="closet.website_key_body"></p>
-                  <p id="website-key-state" role="status"></p>
-                  <form id="website-key-form" class="mb-0" hidden>
+                  <p id="website-key-state" class="mb-0" role="status"></p>
+                  <form id="website-key-form" class="mt-3" hidden>
                     <label class="form-label" for="website-key-private" data-i18n="closet.website_key_paste"></label>
                     <input id="website-key-private" class="form-control mb-2" name="private" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" data-secret required />
                     <button type="submit" class="btn btn-primary" data-i18n="closet.website_key_save" data-write></button>
                   </form>
                 </div>
-              </section>
+              </details>
             </div>
           </div>
           <section class="card">

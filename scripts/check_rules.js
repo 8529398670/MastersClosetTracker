@@ -139,8 +139,8 @@ async function main() {
   const same = ( a , b ) => JSON.stringify( a ) === JSON.stringify( b );
   check( "the default look" , same( ClosetLook.of( ClosetSettings.values( new Map() ) ) , ClosetLook.DEFAULT ) );
   check( "a look is checked" , refused( "qr.color" , "#ffe14d" ) === "closet_setting_color" && refused( "qr.color" , "red" ) === "closet_setting_color" && refused( "qr.dots" , "stars" ) === "closet_setting_choice" && refused( "qr.picture" , "https://example.org/a.png" ) === "closet_setting_picture" && refused( "qr.color" , "#1d4ed8" ) === "" );
-  const odd = ClosetLook.read( { center: "icon" , color: "#ffffff" , dots: 3 , picture: "https://example.org/a.png" , corners: "square" , more: "x" } );
-  check( "a look from elsewhere" , same( odd , { ...ClosetLook.DEFAULT , center: "icon" , corners: "square" } ) && ClosetLook.read( null ).center === "cross" , odd );
+  const odd = ClosetLook.read( { center: "none" , color: "#ffffff" , dots: 3 , picture: "https://example.org/a.png" , corners: "square" , more: "x" } );
+  check( "a look from elsewhere" , same( odd , { ...ClosetLook.DEFAULT , center: "none" , corners: "square" } ) && ClosetLook.read( null ).center === "icon" && ClosetLook.read( { center: "cross" } ).center === "icon" , odd );
   for ( let count = 21; count <= 177; count += 4 ) for ( const aspect of [ 0.05 , 0.2 , 0.375 , 98 / 107 , 1 , 2 , 5 , 20 ] ) for ( const level of [ "M" , "Q" ] ) {
     const [ across , down ] = ClosetLook.hole( count , aspect , level );
     check( "the hole for the picture" , across > 0 && across % 2 === 1 && down % 2 === 1 && across <= count - 14 && down <= count - 14 && across * down <= 0.4 * ClosetLook.LOSS[ level ] * count * count && ClosetLook.lost( count , level , across , down ) <= 0.8 , [ count , aspect , level , across , down ] );

@@ -1,21 +1,31 @@
 // The closet's own settings (ClosetSettings in rules.js). An admin changes
 // what everyone shares; a laptop's own can be changed by whoever uses it.
+// Each section is a card that folds away, with a form and a Save of its own.
 const ClosetSettingsScreen = ClosetScreens.add( {
   view: "closet-settings",
-  form: "closet-settings-form",
-  holder: "closet-settings-fields",
   inputs: new Map(),
-
-  // Whether a setting is on this screen.
-  shows( { section } ) { return section !== "site"; },
+  // Section -> its card.
+  cardOf: new Map(),
+  // What the last look for printers answered, and the choice it was about.
+  found: null,
 
   init() {
     Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
-    Dom.onSubmit( Dom.get( this.form ) , ( event ) => this.save( event ) );
-    Dom.get( this.holder ).addEventListener( "input" , () => this.showLook() );
+    this.wireCards();
+    ClosetScreens.rememberOpen( Dom.get( "google-sheet-card" ) );
     Dom.onSubmit( Dom.get( "google-sheet-form" ) , ( event ) => this.saveSheet( event ) );
     Dom.onPress( Dom.get( "google-sheet-remove" ) , () => this.removeSheet() );
     Dom.onPress( Dom.get( "google-sheet-copy" ) , () => this.copyScript() );
+  },
+
+  // The cards that are on this screen.
+  wireCards() {
+    Dom.all( '.view[data-view="' + this.view + '"] [data-settings]' ).forEach( ( card ) => {
+      this.cardOf.set( card.dataset.settings , card );
+      ClosetScreens.rememberOpen( card );
+      Dom.onSubmit( card.querySelector( "form" ) , ( event ) => this.save( event , card.dataset.settings ) );
+      card.addEventListener( "input" , () => this.changed() );
+    } );
   },
 
   open() {
@@ -33,7 +43,9 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   clear() {
     this.inputs.clear();
     this.lookAt = null;
-    Dom.clear( Dom.get( this.holder ) );
+    this.found = null;
+    this.cardOf.forEach( ( card ) => Dom.clear( card.querySelector( "[data-fields]" ) ) );
+    this.markUnsaved();
   },
 
   // ---- the Google Sheet (google_sheet.js) ----------------------------------
@@ -86,17 +98,27 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   async findPrinters() {
     const state = Dom.get( "closet-printer-state" );
     const at = this.inputs.get( "printer.printer_name" );
+    const asked = at ? at.start : "";
     Dom.text( state , ClosetScreens.text( "printer_looking" ) );
     let answer = null , text;
     try {
-      answer = await ClosetPrinter.status( at ? at.start : "" );
+      answer = await ClosetPrinter.status( asked );
       text = answer === null ? ClosetScreens.text( "printer_no_helper" ) : ClosetScreens.count( "printer_found" , answer.printers.length );
     } catch ( error ) {
       text = ClosetPrinter.reason( error );
     }
     Dom.text( state , text );
     this.listPrinters( answer ? answer.printers : [] );
-    if ( !at || !answer ) return;
+    this.found = { asked: asked , answer: answer };
+    this.offerPrinters();
+  },
+
+  // Puts the printers that were found in the field, unless they were asked for
+  // with another choice saved.
+  offerPrinters() {
+    const at = this.inputs.get( "printer.printer_name" );
+    if ( !at || !this.found || !this.found.answer || this.found.asked !== at.start ) return;
+    const { answer } = this.found;
     const chosen = at.input.value;
     const pinned = answer.pinned || null;
     // The saved choice keeps its own value, under the name it has now.
@@ -105,6 +127,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     at.input.replaceChildren( this.printerOption( "" , null ) , ...options );
     at.input.value = chosen;
     if ( at.input.value !== chosen ) at.input.value = at.start;
+    this.markUnsaved();
   },
 
   // Lists what the print helper sees: each printer's model, what finds it
@@ -149,11 +172,12 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     this.findPrinters();
   },
 
-  // Says what is wrong with a setting, beside it.
+  // Says what is wrong with a setting, beside it, in its card opened.
   wrong( error ) {
     const at = this.inputs.get( error.path );
     const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
     if ( !at ) return App.showError( text );
+    this.cardOf.get( this.sectionOf( error.path ) ).open = true;
     Dom.fieldError( at.input.node || at.input , text );
     at.input.focus();
   },
@@ -163,27 +187,47 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     return cards ? input.querySelector( "input:checked" ).value : input.value;
   },
 
-  edits() {
-    return Object.fromEntries( Array.from( this.inputs ).filter( ( [ path , { input , start } ] ) => !input.disabled && this.read( path ) !== start ).map( ( [ path ] ) => [ path , this.read( path ) ] ) );
+  sectionOf( path ) { return ClosetSettings.field( path ).section; },
+
+  // What was changed and not saved, in one section or in all of them.
+  edits( section ) {
+    return Object.fromEntries( Array.from( this.inputs )
+      .filter( ( [ path , { input , start } ] ) => ( !section || this.sectionOf( path ) === section ) && !input.disabled && this.read( path ) !== start )
+      .map( ( [ path ] ) => [ path , this.read( path ) ] ) );
   },
 
   editing() { return Object.keys( this.edits() ).length > 0; },
 
-  paint() {
-    const { values , admin } = ClosetScreens;
-    this.inputs.clear();
-    const sections = new Map();
-    ClosetSettings.fields.filter( ( field ) => this.shows( field ) ).forEach( ( field ) => {
-      if ( !sections.has( field.section ) ) sections.set( field.section , [] );
-      sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
-    } );
-    if ( sections.has( "qr" ) ) sections.get( "qr" ).push( this.lookPreview( admin ) );
-    Dom.swap( Dom.get( this.holder ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
-      Dom.el( "legend" , { class: "h5" , text: ClosetScreens.text( "section_" + section ) } ),
-      ...( section === "code" ? [ Dom.el( "p" , { class: "alert" , attrs: { id: "closet-code-state" , role: "status" } } ) ] : [] ),
-      Dom.el( "div" , { class: "row g-3" , children: cells } ),
-    ] } ) ) );
+  changed() {
     this.showParts();
+    this.showLook();
+    this.markUnsaved();
+  },
+
+  // A folded card still says that something in it is not saved.
+  markUnsaved() {
+    const unsaved = new Set( Object.keys( this.edits() ).map( ( path ) => this.sectionOf( path ) ) );
+    this.cardOf.forEach( ( card , section ) => Dom.show( card.querySelector( "[data-unsaved]" ) , unsaved.has( section ) ) );
+  },
+
+  // Fills the cards of these sections. The others keep what was typed.
+  paint( sections = Array.from( this.cardOf.keys() ) ) {
+    const { values , admin } = ClosetScreens;
+    sections.forEach( ( section ) => {
+      const card = this.cardOf.get( section );
+      const fields = ClosetSettings.fields.filter( ( field ) => field.section === section );
+      fields.forEach( ( { path } ) => this.inputs.delete( path ) );
+      const cells = fields.map( ( field ) => this.field( field , values[ field.path ] , admin ) );
+      if ( section === "qr" ) cells.push( this.lookPreview( admin ) );
+      Dom.swap( card.querySelector( "[data-fields]" ) , ...cells );
+      Dom.show( card.querySelector( "[type=submit]" ) , App.currentUser.role !== "viewer" && ( admin || fields.some( ( { laptop } ) => laptop ) ) );
+    } );
+    if ( sections.includes( "laptop" ) && this.found ) {
+      if ( this.found.asked === this.inputs.get( "printer.printer_name" ).start ) this.offerPrinters();
+      else this.findPrinters();
+    }
+    this.showParts();
+    this.markUnsaved();
   },
 
   // Settings that belong to one choice of another show only with it.
@@ -197,7 +241,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   // What tickets' QR codes do with the choices on the screen, or what is still
   // missing for them.
   paintCodeState() {
-    if ( !this.inputs.has( "ticket.code_holds" ) ) return;
+    if ( !this.inputs.has( "ticket.code_holds" ) || !this.inputs.has( "ticket.style" ) ) return;
     const holds = this.read( "ticket.code_holds" );
     const missing = this.read( "ticket.style" ) === "barcode" ? "code_state_no_qr"
       : holds === "number" ? ""
@@ -251,8 +295,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       if ( cards ) input.querySelector( 'input[value="' + def + '"]' ).checked = true;
       else input.value = def;
     } );
-    this.showParts();
-    this.showLook();
+    this.changed();
   },
 
   // A choice as cards: each with its name and, line by line, what it means.
@@ -260,7 +303,6 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const holder = Dom.el( "fieldset" , { class: "closet-options" , children: choices.map( ( each ) => {
       const radio = Dom.el( "input" , { class: "form-check-input" , attrs: { type: "radio" , name: id , id: id + "-" + each , value: each , "aria-describedby": id + "-" + each + "-means" } } );
       radio.checked = each === value;
-      radio.addEventListener( "change" , () => this.showParts() );
       const title = Dom.el( "span" , { class: "closet-option-name" , children: [ radio , Dom.el( "span" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) } ) ] } );
       if ( each === def ) title.append( Dom.el( "span" , { class: "closet-pill" , text: ClosetScreens.text( "choice_default" ) } ) );
       const means = ClosetScreens.text( "means_" + name + "_" + each ).trim().split( "\n" );
@@ -277,7 +319,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   picture( { path , widest , check } , name , id , help , value , disabled ) {
     const shown = Dom.el( "img" , { class: "closet-logo" , attrs: { alt: ClosetScreens.text( "shown_" + name ) } } );
     const file = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: "file" , accept: "image/*" , "aria-describedby": id + "-help" } } );
-    const none = ClosetScreens.button( ClosetScreens.text( "remove_" + name ) , () => put( "" ) , { class: "btn-sm" } );
+    const none = ClosetScreens.button( ClosetScreens.text( "remove_" + name ) , () => { put( "" ); this.changed(); } , { class: "btn-sm" } );
     const at = { input: file , start: value , picture: true };
     // What a file field answers is only its name.
     const held = { value: value };
@@ -288,12 +330,12 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       Dom.show( shown , next !== "" );
       Dom.show( none , next !== "" && !disabled );
       if ( !next ) file.value = "";
-      this.showLook();
     };
     file.addEventListener( "change" , async () => {
       if ( !file.files.length ) return;
       try {
         put( await this.small( file.files[ 0 ] , widest , check ) );
+        this.changed();
       } catch ( error ) {
         file.value = "";
         Dom.fieldError( file , I18n.get( "errors.closet_setting_picture" ) );
@@ -364,20 +406,19 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );
     input.disabled = disabled;
     if ( help ) input.setAttribute( "aria-describedby" , id + "-help" );
-    if ( kind === "choice" ) input.addEventListener( "change" , () => this.showParts() );
     this.inputs.set( path , { input: input , start: input.value } );
     const label = Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } );
-    return Dom.el( "div" , { class: "col-md-6" , children: [
+    return Dom.el( "div" , { class: "col-sm-6 col-lg-12 col-xl-6" , children: [
       label,
       input,
       ...( help ? [ Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ) ] : [] ),
     ] } );
   },
 
-  async save( event ) {
+  async save( event , section ) {
     event.preventDefault();
     const { desk } = ClosetScreens;
-    const edits = this.edits();
+    const edits = this.edits( section );
     const before = Object.fromEntries( Object.keys( edits ).map( ( path ) => [ path , ClosetScreens.values[ path ] ] ) );
     if ( !Object.keys( edits ).length ) {
       Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
@@ -388,7 +429,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     if ( ClosetScreens.desk !== desk ) return;
     const set = async ( values ) => {
       await desk.saveSettings( values );
-      if ( ClosetScreens.desk === desk ) this.paint();
+      if ( ClosetScreens.desk === desk ) this.paint( [ section ] );
     };
     try {
       await Undo.run( { label: ClosetScreens.text( "undo_settings" ) , toast: true , do: () => set( edits ) , undo: () => set( before ) } );
@@ -396,7 +437,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       this.wrong( error );
       return;
     }
-    Undo.saved( Dom.get( this.form ) );
+    Undo.saved( this.cardOf.get( section ) );
   },
 } );
 
@@ -408,14 +449,12 @@ const ClosetWebsiteScreen = ClosetScreens.add( {
   view: "settings",
   part: "settings-website",
   owners: true,
-  form: "website-settings-form",
-  holder: "website-settings-fields",
   inputs: new Map(),
-
-  shows( { section } ) { return section === "site"; },
+  cardOf: new Map(),
 
   init() {
-    Dom.onSubmit( Dom.get( this.form ) , ( event ) => this.save( event ) );
+    this.wireCards();
+    ClosetScreens.rememberOpen( Dom.get( "website-key-card" ) );
     Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
   },
 
@@ -446,7 +485,9 @@ const ClosetWebsiteScreen = ClosetScreens.add( {
       : key.public === config ? "website_key_ok" : "website_key_differs";
     this.configKey = config;
     Dom.text( Dom.get( "website-key-state" ) , ClosetScreens.text( state ) );
-    Dom.show( Dom.get( "website-key-form" ) , config !== null && config !== "" && ( !key || key.public !== config ) );
+    const wanted = config !== null && config !== "" && ( !key || key.public !== config );
+    Dom.show( Dom.get( "website-key-form" ) , wanted );
+    Dom.show( Dom.get( "website-key-wanted" ) , wanted );
   },
 
   async saveKey( event ) {

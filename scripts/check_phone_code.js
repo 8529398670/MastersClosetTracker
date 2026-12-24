@@ -163,11 +163,11 @@ const BARCODE = "9123456789";
   check( "it is no barcode, and a barcode is no link" , ClosetPass.barcode( short ) === "" && ClosetPass.secret( "https://example.org/#" + BARCODE ) === null );
   // Every ninth length, which still has every version.
   const versions = ( center , small ) => new Set( Array.from( { length: 122 } , ( _ , at ) => ClosetPass.version( ClosetPass.layout( "A".repeat( at * 9 + 20 ) , { center: center } , small ) ) ) );
-  const plain = versions( "none" ) , cross = versions( "cross" ) , icon = versions( "icon" );
+  const plain = versions( "none" ) , icon = versions( "icon" ) , picture = versions( "picture" );
   check( "the lengths have every version" , Array.from( { length: 21 } , ( _ , at ) => at + 2 ).every( ( each ) => plain.has( each ) ) , [ ...plain ] );
-  check( "the cross is never in version 7" , !cross.has( 7 ) && cross.has( 6 ) && cross.has( 8 ) );
-  check( "another picture never covers a mark" , ![ ...icon ].some( ( each ) => ClosetPass.marked( each ) ) && icon.has( 14 ) );
-  check( "a ticket's code is no larger for a picture" , same( [ ...versions( "icon" , true ) ] , [ ...plain ] ) );
+  check( "the app's icon is never in version 7" , !icon.has( 7 ) && icon.has( 6 ) && icon.has( 8 ) );
+  check( "their own picture never covers a mark" , ![ ...picture ].some( ( each ) => ClosetPass.marked( each ) ) && picture.has( 14 ) );
+  check( "a ticket's code is no larger for a picture" , same( [ ...versions( "picture" , true ) ] , [ ...plain ] ) );
   const squares = ( text ) => ClosetPass.layout( text ).getModuleCount();
   const inside = ClosetPass.code( "https://example.org" , BARCODE , 12 , await PhoneCode.sealTicket( sheet , BARCODE , key.public , { sealed: [] , readable: PhoneCode.MINIMAL } ) );
   check( "a link's code is smaller" , squares( short ) < squares( inside ) );

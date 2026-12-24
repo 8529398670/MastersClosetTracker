@@ -76,6 +76,20 @@ const ClosetScreens = {
 
   ...ClosetPieces,
 
+  // Whether a part that folds was left open is this browser's. Until then it
+  // is as index.html has it. toggled() runs when it opens or shuts, unlocked.
+  rememberOpen( part , toggled ) {
+    const key = "closet-open-" + part.id;
+    try {
+      const left = window.localStorage.getItem( key );
+      if ( left !== null ) part.open = left === "1";
+    } catch ( error ) { /* as it is */ }
+    part.addEventListener( "toggle" , () => {
+      try { window.localStorage.setItem( key , part.open ? "1" : "0" ); } catch ( error ) { /* not remembered */ }
+      if ( toggled && this.desk ) toggled();
+    } );
+  },
+
   pill( text , tone ) {
     return Dom.el( "span" , { class: "closet-pill" + ( tone ? " closet-pill-" + tone : "" ) , text: text } );
   },
