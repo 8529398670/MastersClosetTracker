@@ -229,6 +229,31 @@ const Phone = {
     this.set( "draft" , nothing ? "" : JSON.stringify( { sheet: sheet , edit: edit , closed: closed } ) );
   },
 
+  // ---- how the QR codes look (look.js) --------------------------------------
+
+  LOOK: "closet-look",
+
+  // As it was the last time, for a phone without a signal.
+  look() {
+    let kept = null;
+    try { kept = JSON.parse( window.localStorage.getItem( this.LOOK ) ); } catch ( error ) { /* the default */ }
+    return ClosetLook.read( kept );
+  },
+
+  // As the admins have it now, or as it was without an answer.
+  async askLook() {
+    try {
+      const response = await fetch( "/look" , { cache: "no-store" , signal: AbortSignal.timeout( this.WAIT_MS ) } );
+      const { look } = await response.json();
+      if ( !response.ok || typeof look !== "string" ) return this.look();
+      const read = ClosetLook.read( look ? JSON.parse( look ) : null );
+      try { window.localStorage.setItem( this.LOOK , JSON.stringify( read ) ); } catch ( error ) { /* for this visit */ }
+      return read;
+    } catch ( error ) {
+      return this.look();
+    }
+  },
+
   // ---- what the form makes --------------------------------------------------
 
   // The code goes on working as theirs after they are registered, because the

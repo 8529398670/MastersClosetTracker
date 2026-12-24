@@ -389,23 +389,26 @@ class ClosetDesk {
   }
 
   // Fetches what families sent, and gives the website their info as it is now.
-  // write: false for a viewer, who only looks. Once at a time.
-  shareLinks( write = true ) {
-    if ( !this.sharing ) this.sharing = this.shareNow( write ).finally( () => { this.sharing = null; } );
+  // write: false for a viewer, who only looks. admin: whether this is one, who
+  // also gives it the look of the QR codes. Once at a time.
+  shareLinks( write = true , admin = false ) {
+    if ( !this.sharing ) this.sharing = this.shareNow( write , admin ).finally( () => { this.sharing = null; } );
     return this.sharing;
   }
 
-  async shareNow( write ) {
+  async shareNow( write , admin ) {
     if ( !this.websiteKey ) return;
     // The list first: a family whose link is in it is then surely among the
     // records fetched after it.
-    const { links: rows } = await this.store.client.api.get( "/api/links" );
+    const { links: rows , look: shown } = await this.store.client.api.get( "/api/links" );
     await this.store.sync.sync();
     const { state , pending , refused } = await this.store.sync.status();
     await this.store.holdEdits( rows.filter( ( { edit } ) => edit ).map( ( { id , edit } ) => ( { id: id , edit: edit } ) ) );
     await this.refresh();
     // A laptop that is behind would put old info back.
     if ( !write || state !== "idle" || pending > refused ) return;
+    const look = JSON.stringify( ClosetLook.of( this.index.values ) );
+    if ( admin && shown !== look ) await this.store.client.api.post( "/api/links" , { look: look } , true );
     const opened = await this.readWaiting();
     const there = new Map( rows.map( ( row ) => [ row.id , row ] ) );
     const much = this.index.values[ "ticket.link_info" ] , hints = much === "hints";

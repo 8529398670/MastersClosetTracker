@@ -18,8 +18,8 @@ import (
 // The link on a ticket: a phone asks here for the family's card, and sends what
 // they changed. Both are sealed with a key that is only in the link, after the
 // "#", so this server and the closet app pass them on without reading them. The
-// closet app is asked over a unix socket that answers these two calls and
-// nothing else (server/website).
+// closet app is asked over a unix socket that answers these two calls, and
+// one for how the QR codes look, and nothing else (server/website).
 
 // linkMost is above what the closet app takes, which has the say.
 const linkMost = 12 << 10
@@ -76,13 +76,29 @@ func ( made *links ) allowed( name string , now time.Time ) ( ok bool ) {
 	return
 }
 
-func ( made *links ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
+// refusal answers with why, never kept by the phone.
+func refusal( w http.ResponseWriter ) ( refuse func( int , string ) ) {
 	w.Header().Set( "Cache-Control" , "no-store" )
-	refuse := func( status int , why string ) {
+	return func( status int , why string ) {
 		w.Header().Set( "Content-Type" , "application/json" )
 		w.WriteHeader( status )
 		json.NewEncoder( w ).Encode( map[string]string{ "error": why } )
 	}
+}
+
+// look is how the admins want the QR codes to look (static/js/closet/look.js).
+func ( made *links ) look( w http.ResponseWriter , r *http.Request ) {
+	refuse := refusal( w )
+	if r.Method != http.MethodGet {
+		w.Header().Set( "Allow" , "GET" )
+		refuse( http.StatusMethodNotAllowed , "method not allowed" )
+		return
+	}
+	made.pass( w , r , "/look" , nil , refuse )
+}
+
+func ( made *links ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
+	refuse := refusal( w )
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
 		w.Header().Set( "Allow" , "GET, POST" )
 		refuse( http.StatusMethodNotAllowed , "method not allowed" )
@@ -97,6 +113,13 @@ func ( made *links ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 		refuse( http.StatusBadRequest , "bad link" )
 		return
 	}
+	var body io.Reader
+	if r.Method == http.MethodPost { body = http.MaxBytesReader( w , r.Body , linkMost ) }
+	made.pass( w , r , "/links/" + id , body , refuse )
+}
+
+// pass asks the closet app for path, and hands on its answer.
+func ( made *links ) pass( w http.ResponseWriter , r *http.Request , path string , body io.Reader , refuse func( int , string ) ) {
 	if made == nil {
 		refuse( http.StatusServiceUnavailable , "unavailable" )
 		return
@@ -106,9 +129,7 @@ func ( made *links ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 		refuse( http.StatusTooManyRequests , "slow down" )
 		return
 	}
-	var body io.Reader
-	if r.Method == http.MethodPost { body = http.MaxBytesReader( w , r.Body , linkMost ) }
-	asked , err := http.NewRequestWithContext( r.Context() , r.Method , "http://closet/links/" + id , body )
+	asked , err := http.NewRequestWithContext( r.Context() , r.Method , "http://closet" + path , body )
 	if err != nil {
 		refuse( http.StatusBadRequest , "bad request" )
 		return
@@ -124,5 +145,5 @@ func ( made *links ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	defer answer.Body.Close()
 	w.Header().Set( "Content-Type" , "application/json" )
 	w.WriteHeader( answer.StatusCode )
-	io.Copy( w , io.LimitReader( answer.Body , 64 << 10 ) )
+	io.Copy( w , io.LimitReader( answer.Body , 128 << 10 ) )
 }

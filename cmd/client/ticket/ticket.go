@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	fmt "fmt"
 	image "image"
+	png "image/png"
 	math "math"
 
 	gofpdf "github.com/jung-kurt/gofpdf"
@@ -45,9 +46,10 @@ type Ticket struct {
 	Items   []Item `json:"items"`
 	Name    string `json:"name"`
 	Barcode string `json:"barcode"`
-	// Pass is drawn as a QR code: beside the barcode, or under the name without
-	// one. It holds the phone pass's link, or only the family's barcode.
-	Pass string `json:"pass"`
+	// Pass is the QR code, a PNG that the page drew (ClosetPass.picture in
+	// static/js/closet/pass.js) without a white edge. It goes beside the barcode,
+	// or under the name without one.
+	Pass []byte `json:"pass"`
 	// RTL: the language reads from right to left.
 	RTL bool `json:"rtl"`
 }
@@ -90,6 +92,17 @@ func Dots( width float64 , height float64 , across float64 , down float64 , tick
 		if err = draw( page , text , each , at ); err != nil { return }
 		if err = use( page.finish() ); err != nil { return }
 	}
+	return
+}
+
+// passMost is above any size the page draws, so that a small file cannot unpack
+// to one that fills the memory.
+const passMost = 2000
+
+func checkPass( content []byte ) ( err error ) {
+	about , err := png.DecodeConfig( bytes.NewReader( content ) )
+	if err != nil { return fmt.Errorf( "the QR code is not a PNG: %w" , err ) }
+	if about.Width != about.Height || about.Width > passMost { err = fmt.Errorf( "the QR code is %d by %d" , about.Width , about.Height ) }
 	return
 }
 
@@ -146,7 +159,7 @@ func draw( on canvas , text *writer , ticket Ticket , at int ) ( err error ) {
 	// A name may be in another script than the language.
 	text.prefer( ticket.Name )
 	name_x , name_y , name_max , code_y := center , 5.4 , centerMax , 5.5
-	if ticket.Pass != "" {
+	if len( ticket.Pass ) > 0 {
 		// Big enough for a phone's camera.
 		size , top := 1.2 , 4.68
 		// The name's place is free without one.
@@ -161,9 +174,8 @@ func draw( on canvas , text *writer , ticket Ticket , at int ) ( err error ) {
 			name_max = edge - column
 			name_x , name_y , code_y = column + name_max / 2 , 5.1 , 5.25
 		}
-		var pass []byte
-		if pass , err = passPNG( ticket.Pass , passLevel( ticket.Pass ) ); err != nil { return }
-		if err = on.picture( fmt.Sprintf( "pass-%d" , at ) , pass , left , top , size ); err != nil { return }
+		if err = checkPass( ticket.Pass ); err != nil { return }
+		if err = on.picture( fmt.Sprintf( "pass-%d" , at ) , ticket.Pass , left , top , size ); err != nil { return }
 	}
 	text.centered( text.shape( ticket.Name , false ) , 16 , 8 , name_max , name_x , name_y )
 	if ticket.Barcode != "" {

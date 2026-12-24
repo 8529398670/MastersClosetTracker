@@ -8,7 +8,7 @@ const fs = require( "fs" );
 const path = require( "path" );
 const { loadRules } = require( "./closet_page.js" );
 
-const { ClosetDays , ClosetText , ClosetRules , ClosetSettings , ClosetIndex , ClosetExport , ClosetLanguages } = loadRules();
+const { ClosetDays , ClosetText , ClosetRules , ClosetSettings , ClosetIndex , ClosetExport , ClosetLanguages , ClosetLook } = loadRules();
 
 // Go writes an empty list as null and no time as the year 1, where records
 // here have [] and "". A saved ticket has no "again": it only ever was false.
@@ -129,6 +129,34 @@ async function main() {
     failed += 1;
     console.error( "FAIL ticket wording: " + code + " " + name + ": " + phrase );
   } ) );
+  // How the QR codes look (look.js).
+  const check = ( name , ok , more ) => {
+    if ( ok ) return;
+    failed += 1;
+    console.error( "FAIL " + name + ( more === undefined ? "" : " " + JSON.stringify( more ) ) );
+  };
+  const refused = ( path , value ) => { try { ClosetSettings.read( path , value ); return ""; } catch ( error ) { return error.code || String( error ); } };
+  const same = ( a , b ) => JSON.stringify( a ) === JSON.stringify( b );
+  check( "the default look" , same( ClosetLook.of( ClosetSettings.values( new Map() ) ) , ClosetLook.DEFAULT ) );
+  check( "a look is checked" , refused( "qr.color" , "#ffe14d" ) === "closet_setting_color" && refused( "qr.color" , "red" ) === "closet_setting_color" && refused( "qr.dots" , "stars" ) === "closet_setting_choice" && refused( "qr.picture" , "https://example.org/a.png" ) === "closet_setting_picture" && refused( "qr.color" , "#1d4ed8" ) === "" );
+  const odd = ClosetLook.read( { center: "icon" , color: "#ffffff" , dots: 3 , picture: "https://example.org/a.png" , corners: "square" , more: "x" } );
+  check( "a look from elsewhere" , same( odd , { ...ClosetLook.DEFAULT , center: "icon" , corners: "square" } ) && ClosetLook.read( null ).center === "cross" , odd );
+  for ( let count = 21; count <= 177; count += 4 ) for ( const aspect of [ 0.05 , 0.2 , 0.375 , 98 / 107 , 1 , 2 , 5 , 20 ] ) for ( const level of [ "M" , "Q" ] ) {
+    const [ across , down ] = ClosetLook.hole( count , aspect , level );
+    check( "the hole for the picture" , across > 0 && across % 2 === 1 && down % 2 === 1 && across <= count - 14 && down <= count - 14 && across * down <= 0.4 * ClosetLook.LOSS[ level ] * count * count && ClosetLook.lost( count , level , across , down ) <= 0.8 , [ count , aspect , level , across , down ] );
+  }
+  // The blocks are the ones that vendor/qrcode.js makes: [ how many , codewords , of them data ] , ...
+  const source = fs.readFileSync( path.join( __dirname , ".." , "static" , "vendor" , "qrcode.js" ) , "utf8" );
+  const table = source.slice( source.indexOf( "RS_BLOCK_TABLE = [" ) );
+  const rows = [ ...table.slice( 0 , table.indexOf( "];" ) ).matchAll( /^\s*\[([\d, ]+)\]/gm ) ].map( ( [ , row ] ) => row.split( "," ).map( Number ) );
+  check( "the versions" , rows.length === 160 , rows.length );
+  for ( let version = 1; version <= 40; version += 1 ) for ( const [ level , at ] of [ [ "M" , 1 ] , [ "Q" , 2 ] ] ) {
+    const row = rows[ ( version - 1 ) * 4 + at ];
+    let blocks = 0 , total = 0;
+    for ( let each = 0; each < row.length; each += 3 ) { blocks += row[ each ]; total += row[ each ] * row[ each + 1 ]; }
+    check( "the blocks" , ClosetLook.BLOCKS[ level ][ version - 1 ] === blocks && ClosetLook.CORRECTION[ level ][ version - 1 ] === row[ 1 ] - row[ 2 ] && ClosetLook.codewords( version * 4 + 17 ).total === total , [ version , level ] );
+  }
+
   const unused = Object.keys( rules ).filter( ( name ) => !seen.has( name ) );
   if ( failed || unused.length ) throw new Error( failed + " of " + ( failed + passed ) + " cases differ" + ( unused.length ? "; no cases for " + unused.join( ", " ) : "" ) );
   console.log( "ok: " + passed + " cases as the Go app answered them" );

@@ -28,7 +28,6 @@ var shared = map[string]string{
 	"/vendor/bootstrap-icons.min.css":     "text/css; charset=utf-8",
 	"/vendor/fonts/bootstrap-icons.woff2": "font/woff2",
 	"/vendor/qrcode.js":                   "text/javascript; charset=utf-8",
-	"/vendor/qr-code-styling.min.js":      "text/javascript; charset=utf-8",
 	"/css/style.css":                      "text/css; charset=utf-8",
 	"/img/logo.png":                       "image/png",
 	"/img/verified.png":                   "image/png",
@@ -38,6 +37,7 @@ var shared = map[string]string{
 	"/js/closet/pieces.js":                "text/javascript; charset=utf-8",
 	"/js/closet/languages.js":             "text/javascript; charset=utf-8",
 	"/js/closet/phone_code.js":            "text/javascript; charset=utf-8",
+	"/js/closet/look.js":                  "text/javascript; charset=utf-8",
 	"/js/closet/pass.js":                  "text/javascript; charset=utf-8",
 	"/js/closet/print_page.js":            "text/javascript; charset=utf-8",
 	"/js/closet/family_form.js":           "text/javascript; charset=utf-8",
@@ -184,6 +184,10 @@ func ( made *site ) ServeHTTP( w http.ResponseWriter , r *http.Request ) {
 	}
 	if strings.HasPrefix( r.URL.Path , "/link/" ) {
 		made.links.ServeHTTP( w , r )
+		return
+	}
+	if r.URL.Path == "/look" {
+		made.links.look( w , r )
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {

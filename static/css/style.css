@@ -1051,6 +1051,11 @@ button.closet-verified:hover { border-color: var(--app-accent); }
 /* A QR code keeps its white edge in the dark theme, or phones cannot read it. */
 .closet-pass { max-width: 100%; padding: 6px; border-radius: 8px; background: #fff; }
 .closet-pass canvas { display: block; width: 100%; height: 100%; }
+/* Closet Settings: how the codes look, and a picture for them. */
+.closet-look { width: 200px; height: 200px; }
+.closet-look-ticket { padding: 20px; border-radius: 8px; background: #fff; }
+.closet-look-ticket img { display: block; width: 100%; height: 100%; }
+.closet-logo { display: block; max-width: 14rem; max-height: 6rem; padding: 0.5rem; border: 1px solid var(--app-border); border-radius: var(--bs-border-radius); background: #fff; }
 
 /* The ticket as it prints: white paper in every theme. */
 .closet-ticket { max-width: 360px; margin: 0 auto; padding: 18px 16px 22px; border: 2px dashed #9a9a9a; border-radius: 12px; background: #fff; color: #111; text-align: center; overflow: hidden; }

@@ -87,6 +87,26 @@ func PutFamilyCards( store *db.Store , cards []FamilyCard , remove []string , no
 	} )
 }
 
+// PassLookMaxBytes is the largest a look may be: its picture is most of it
+// (PICTURE_MAX in static/js/closet/look.js).
+const PassLookMaxBytes = 64 * 1024
+
+const metaPassLookKey = "pass_look"
+
+// PassLook is how QR codes look, as JSON, or empty before an admin's laptop
+// sent it. It is one of the closet's settings, which are sealed, so the
+// website gets this copy. Every family's phone sees it: it is no secret.
+func PassLook( store *db.Store ) ( look string , err error ) {
+	err = store.Get( db.BucketMeta , []byte( metaPassLookKey ) , &look )
+	if errors.Is( err , db.ErrNotFound ) { err = nil }
+	return
+}
+
+func SetPassLook( store *db.Store , look string ) ( err error ) {
+	err = store.Put( db.BucketMeta , []byte( metaPassLookKey ) , look )
+	return
+}
+
 // SetFamilyEdit keeps what a family changed, in place of what they sent
 // before. Only for a link that has a card, so nobody can fill the database.
 func SetFamilyEdit( store *db.Store , id string , edit string , now time.Time ) ( err error ) {

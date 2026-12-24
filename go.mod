@@ -10,7 +10,6 @@ require (
 	github.com/gofiber/fiber/v3 v3.6.1
 	github.com/invopop/jsonschema v0.14.0
 	github.com/jung-kurt/gofpdf v1.16.2
-	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/symbolicsoft/kyber-k2so v1.1.1
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/crypto v0.58.0

@@ -336,6 +336,17 @@ async function links( ann , bob , site ) {
   const fresh = await phone( bob.desk , made.uuid );
   check( "a new QR code" , fresh.secret !== lina.secret && await fresh.card() && ( await lina.ask() ).status === 404 && ( await lino.ask() ).status === 404 && ann.desk.byLink( lina.secret ) === null && ann.desk.waitingEdit( made.uuid ) === null );
 
+  // How the QR codes look, which only an admin's laptop sends.
+  const look = async () => JSON.parse( ( await ( await fetch( site + "/look" ) ).json() ).look || "{}" );
+  await bob.desk.saveSettings( { "qr.center": "none" , "qr.color": "#1d4ed8" } );
+  await ann.sync();
+  await ann.desk.refresh();
+  await share( ann );
+  check( "a user's laptop does not send the look" , ( await look() ).color !== "#1d4ed8" );
+  await bob.desk.shareLinks( true , true );
+  const shown = await look();
+  check( "the look on the website" , shown.color === "#1d4ed8" && shown.center === "none" && shown.dots === "classy-rounded" , shown );
+
   // The other kinds end links, and a removed family has none.
   await bob.desk.saveSettings( { "ticket.code_holds": "number" } );
   await share( bob );

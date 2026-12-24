@@ -24,6 +24,8 @@ const Fresh = {
   asked: 0,
   version: "",
   newer: "",
+  // The page started without the server, which answers again (App.cameBack).
+  partial: false,
   offered: "",
   holds: [],
   saving: false,

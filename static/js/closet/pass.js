@@ -43,17 +43,21 @@ const ClosetPass = {
 
   // ---- the QR code ----------------------------------------------------------
 
-  // A long one corrects fewer errors, which keeps its dots large enough to scan
-  // (passLevel in cmd/client/ticket/qr.go does the same).
+  // A long one corrects fewer errors, which keeps its dots large enough to scan.
   level( data ) { return data.length > 64 ? "M" : "Q"; },
 
+  // Versions 7 to 13 and 21 to 27 have a mark for scanners in the very middle,
+  // where a picture would cover it.
+  marked( version ) { return ( version >= 7 && version <= 13 ) || ( version >= 21 && version <= 27 ); },
+
   // The code's squares, from vendor/qrcode.js. The details in a link are in
-  // letters a QR code packs tighter, which qr-code-styling only does for a
-  // whole text, so the code is worked out here.
+  // letters a QR code packs tighter, which it only does for a whole text, so the
+  // parts are told apart here.
   //
-  // Never version 7: the cross covers the mark in its middle, and some scanners
-  // then cannot read it (passCode in qr.go does the same).
-  layout( data ) {
+  // The cross can cover that mark, but not in version 7, which some scanners then
+  // cannot read. With another picture the next version without a mark is used.
+  // small: never that much larger, as for a ticket.
+  layout( data , { center } = this.look || ClosetLook.DEFAULT , small = false ) {
     const [ , address , barcode , info ] = /^([^#a-z]+)(#[^./]+)([./][A-Z2-7]+)$/.exec( data ) || [];
     const whole = /^\d+$/.test( data ) ? "Numeric" : /^[0-9A-Z $%*+\-.\/:]+$/.test( data ) ? "Alphanumeric" : "Byte";
     const [ , front , secret ] = /^([^#a-z]+)#(\.[A-Z2-7]{26}(?:-\d+)?)$/.exec( data ) || [];
@@ -64,34 +68,53 @@ const ClosetPass = {
       made.make();
       return made;
     };
-    const smallest = drawn( 0 );
-    return smallest.getModuleCount() === 45 ? drawn( 8 ) : smallest;
+    const smallest = drawn( 0 ) , version = this.version( smallest );
+    if ( center === "cross" ) return version === 7 ? drawn( 8 ) : smallest;
+    if ( center === "none" || small || !this.marked( version ) ) return smallest;
+    return drawn( version < 14 ? 14 : 28 );
+  },
+  version( made ) { return ( made.getModuleCount() - 17 ) / 4; },
+
+  // The look of every code here, from ClosetLook.load, and when it is there:
+  // await ready before drawing.
+  look: null,
+  ready: Promise.resolve(),
+  using: "",
+
+  // look: from ClosetLook.of or read. Answers when it is ready.
+  use( look ) {
+    const using = JSON.stringify( look );
+    if ( using === this.using ) return this.ready;
+    this.using = using;
+    this.ready = ClosetLook.load( look ).then( ( loaded ) => { if ( this.using === using ) this.look = loaded; } );
+    return this.ready;
   },
 
-  // Every QR code here is in this one style, with the cross in the middle.
-  styled( data , size , color ) {
-    const code = new QRCodeStyling( {
-      width: size , height: size , type: "canvas" , data: "" , image: "/img/verified.png",
-      qrOptions: { errorCorrectionLevel: this.level( data ) },
-      dotsOptions: { color: color , type: "classy-rounded" },
-      cornersSquareOptions: { color: color , type: "extra-rounded" },
-      backgroundOptions: { color: "#ffffff" },
-      imageOptions: { margin: 8 },
-    } );
-    const best = this.layout( data );
-    const paint = code._setupCanvas;
-    code._setupCanvas = function () { this._qr = best; return paint.call( this ); };
-    code.update( { data: data } );
-    return code;
+  // Draws made, which layout answered for data, on a canvas of at most size
+  // dots with a white edge of quiet squares.
+  sheet( made , data , size , look , quiet ) {
+    const across = made.getModuleCount() + 2 * quiet;
+    const canvas = Dom.el( "canvas" );
+    const dot = Math.max( Math.floor( size / across ) , 1 );
+    canvas.width = canvas.height = dot * across;
+    // Drawn without the graphics card, which can answer another canvas's dots
+    // when a busy browser reads one back.
+    const context = canvas.getContext( "2d" , { willReadFrequently: true } );
+    context.fillStyle = "#ffffff";
+    context.fillRect( 0 , 0 , canvas.width , canvas.height );
+    ClosetLook.draw( context , made , this.level( data ) , look , quiet * dot , dot );
+    return canvas;
+  },
+
+  canvas( data , size , look = this.look || ClosetLook.DEFAULT ) {
+    return this.sheet( this.layout( data , look ) , data , size , look , 4 );
   },
 
   // Draws data into holder.
-  paint( holder , data , size ) {
-    // Twice the size it is shown at, for sharp screens.
-    const code = this.styled( data , size * 2 , "#913C67" );
-    const frame = Dom.el( "div" , { class: "closet-pass" , attrs: { role: "img" , "aria-label": I18n.get( "closet.pass_label" ) } } );
+  paint( holder , data , size , look ) {
+    // Three times the size it is shown at, for sharp screens.
+    const frame = Dom.el( "div" , { class: "closet-pass" , attrs: { role: "img" , "aria-label": I18n.get( "closet.pass_label" ) } , children: [ this.canvas( data , size * 3 , look ) ] } );
     frame.style.width = frame.style.height = size + "px";
-    code.append( frame );
     holder.replaceChildren( frame );
   },
 
@@ -103,16 +126,15 @@ const ClosetPass = {
     else Dom.text( holder , I18n.get( barcode ? "closet.pass_no_site" : "closet.pass_no_barcode" ) );
   },
 
-  // The code as a picture's data: address. Black for a ticket, because the label
-  // printer has nothing else.
-  async picture( data , color = "#000000" ) {
-    const drawn = await this.styled( data , 960 , color ).getRawData( "png" );
-    return new Promise( ( resolve , reject ) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve( reader.result );
-      reader.onerror = () => reject( reader.error );
-      reader.readAsDataURL( drawn );
-    } );
+  // The code as a ticket has it, as a PNG's data: address: black, in this look,
+  // and without a white edge, which the ticket's paper is. A picture that would
+  // cover a mark (marked) is left out: a larger code has dots too small to print.
+  async picture( data , look = null ) {
+    if ( !look ) await this.ready;
+    const use = look || this.look || ClosetLook.DEFAULT;
+    const made = this.layout( data , use , true );
+    const bare = use.center !== "cross" && this.marked( this.version( made ) );
+    return this.sheet( made , data , 960 , ClosetLook.printed( use , bare ) , 0 ).toDataURL( "image/png" );
   },
 
   // How long a code with details anyone can read stays on the screen.
@@ -127,6 +149,7 @@ const ClosetPass = {
       const asked = {};
       holder._asked = asked;
       const found = await of();
+      await this.ready;
       if ( holder._asked !== asked ) return;
       this.draw( holder , found );
       if ( found.info ) {

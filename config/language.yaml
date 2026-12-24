@@ -651,6 +651,46 @@ closet:
   choice_ticket_name_by_family_on: "Families too"
   means_ticket_name_by_family_on: |
     The form on their phone also asks which name to print. You approve it like any other change.
+  section_qr: "QR Code Style"
+  setting_qr_center: "Middle of the Code"
+  help_qr_center: "Every QR code looks like this: tickets, families' phones, login links, invite links and two-factor setup. Tickets print in black. Phones follow when they are next online."
+  choice_qr_center_cross: "Cross"
+  means_qr_center_cross: |
+    The Master's Closet's cross.
+  choice_qr_center_icon: "App icon"
+  means_qr_center_icon: |
+    The icon in this page's browser tab.
+  choice_qr_center_picture: "Your own picture"
+  means_qr_center_picture: |
+    The one chosen below.
+  choice_qr_center_none: "Nothing"
+  means_qr_center_none: |
+    Only the code.
+  setting_qr_picture: "Your Own Picture"
+  help_qr_picture: "A simple, square, dark one works best. Tickets print it in pure black and white."
+  shown_qr_picture: "The picture for the QR codes"
+  remove_qr_picture: "Remove Picture"
+  setting_qr_dots: "Dots"
+  choice_qr_dots_classy-rounded: "Leaf, very round"
+  choice_qr_dots_classy: "Leaf"
+  choice_qr_dots_extra-rounded: "Very round"
+  choice_qr_dots_rounded: "Round"
+  choice_qr_dots_dots: "Separate dots"
+  choice_qr_dots_square: "Square"
+  setting_qr_color: "Dot Color"
+  setting_qr_corners: "Corner Frames"
+  choice_qr_corners_extra-rounded: "Rounded"
+  choice_qr_corners_square: "Square"
+  setting_qr_corner_color: "Corner Color"
+  setting_qr_corner_dots: "Corner Centers"
+  choice_qr_corner_dots_match: "Like the dots"
+  choice_qr_corner_dots_dot: "Circle"
+  choice_qr_corner_dots_square: "Square"
+  look_preview: "Preview"
+  look_screen: "On a screen"
+  look_ticket: "On a ticket"
+  look_reset: "Use the Default Style"
+  look_help: "Point a phone at one to try it: it opens no family's info. Try a new style with the desk's scanner too, on Scanner Test. Tickets with a lot of info inside leave out an icon or picture, so that they still scan."
   scanner_info_minimal: "Info inside: Minimal"
   scanner_info_all: "Info inside: All"
   website_key_heading: "Website key"
@@ -733,12 +773,6 @@ site:
   link_edit_body: "Update anything that is different, then save. You can come back and change it again."
   no_form: "The form is not available right now. Please ask at the front desk."
   failed: "That did not work. Please ask at the front desk."
-
-# The page started without reaching the server.
-offline:
-  body: "Working offline. The closet's screens work, and changes are sent once the connection is back."
-  back: "Connected again. Reload to use the other screens."
-  reload: "Reload"
 
 # Short confirmations shown as a toast at the bottom of the screen.
 ui:
@@ -1731,6 +1765,8 @@ errors:
   closet_setting_int: "Enter a whole number from {low} to {high}."
   closet_setting_float: "Enter a number from {low} to {high}."
   closet_setting_choice: "Choose one from the list."
+  closet_setting_color: "That color is too light for scanners. Choose a darker one."
+  closet_setting_picture: "That picture could not be used. Try a smaller PNG or JPEG."
   closet_setting_text: "Enter text."
   # The print helper (Account screen, closet/printer.js).
   client_os_unknown: "That is not a kind of computer this closet has a program for."

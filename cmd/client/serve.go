@@ -30,7 +30,7 @@ const self = "http://" + address
 const sendWait = 45 * time.Second
 
 const (
-	maxBody = 1 << 20
+	maxBody = 8 << 20
 	// A mistyped number of guests must not empty the roll.
 	maxTickets = 60
 	secretHeader = "X-Client-Secret"

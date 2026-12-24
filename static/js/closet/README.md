@@ -24,7 +24,8 @@ The encrypted family records: the key and PIN, the offline copy, and syncing.
 | `pieces.js` | Text and buttons that the screens and the public website share |
 | `printer.js` | Words a visit's tickets and prints them, through the print helper (`cmd/client`) or the browser |
 | `print_page.js` | Draws the tickets for the browser's own print window |
-| `pass.js` | The phone pass and a ticket's QR code: the links and how they are drawn |
+| `pass.js` | The phone pass and a ticket's QR code: the links, their size and where they are drawn |
+| `look.js` | How the QR codes look: the shapes, the colors and the picture in the middle |
 | `docs_crypto.js`, `docs_client.js`, `docs_api.js`, `docs_sync.js` | E2EEDB's browser client |
 
 The four `docs_*.js` files began as E2EEDB's browser client and are this app's
@@ -32,7 +33,7 @@ own now: change them here. Keep the format of what they seal as it is, so the
 remote E2EEDB backup still reads it. `vendor/sodium.js` is libsodium.js 0.8.4
 (sumo) as released, run as WebAssembly.
 
-The public website also loads `pieces.js`, `languages.js`, `pass.js`,
+The public website also loads `pieces.js`, `languages.js`, `look.js`, `pass.js`,
 `print_page.js` and `family_form.js`, so those run without the other files. The
 list is in `site/files.go` and `docker/site/Dockerfile`.
 

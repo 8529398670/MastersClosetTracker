@@ -682,7 +682,7 @@ func ( handlers *Handlers ) mountDeclared( app *fiber.App ) {
 	} , handlers.listFamilyLinks , handlers.featureGuards()[ "closet" ] , handlers.Guard.RequireLogin , handlers.Guard.RequireSession )
 	apidoc.Mount( app , "POST" , "/api/closet/links" , apidoc.Op{
 		Summary: "Give the website families' info",
-		Description: "Keeps cards and forgets links, all or nothing. Safe to send again.",
+		Description: "Keeps cards and forgets links, all or nothing. Safe to send again. look is for admins: from anyone else the request is 403.",
 		Tag: "Closet",
 		Access: apidoc.SessionOnly,
 		Feature: "closet",

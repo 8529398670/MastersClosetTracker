@@ -110,7 +110,7 @@ func TestKeep( t *testing.T ) {
 	if got := ask( made , "GET" , "/keep" , "" , nil ); got.Code != http.StatusMethodNotAllowed { t.Error( got.Code ) }
 }
 
-// A link's two calls go to the closet app's socket and nowhere else.
+// A link's two calls and the look go to the closet app's socket and nowhere else.
 func TestLinks( t *testing.T ) {
 	folder , err := os.MkdirTemp( "" , "mct" )
 	if err != nil { t.Fatal( err ) }
@@ -143,7 +143,9 @@ func TestLinks( t *testing.T ) {
 	} {
 		if got := ask( made , each.method , each.path , "" , each.headers ); got.Code != each.code { t.Errorf( "%s: %d" , name , got.Code ) }
 	}
-	if want := "GET /links/" + id + " |POST /links/" + id + ` {"edit":"a"}`; strings.Join( seen , "|" ) != want { t.Errorf( "the closet app was asked %q" , seen ) }
+	if got = ask( made , "GET" , "/look" , "" , nil ); got.Code != 200 || got.Header().Get( "Cache-Control" ) != "no-store" { t.Errorf( "the look: %d" , got.Code ) }
+	if got = ask( made , "POST" , "/look" , "" , good ); got.Code != 405 { t.Errorf( "setting the look: %d" , got.Code ) }
+	if want := "GET /links/" + id + " |POST /links/" + id + ` {"edit":"a"}|GET /look `; strings.Join( seen , "|" ) != want { t.Errorf( "the closet app was asked %q" , seen ) }
 
 	// Many calls from one visitor, whatever address of theirs, and not another's.
 	from := func( address string ) ( code int ) { return ask( made , "GET" , "/link/" + id , "" , map[string]string{ "CF-Connecting-IP": address } ).Code }

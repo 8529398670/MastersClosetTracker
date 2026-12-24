@@ -74,6 +74,7 @@ const TwoFactor = {
     try {
       const started = await Api.startTwoFactor();
       Dom.text( Dom.get( "two-factor-secret" ) , started.secret );
+      await Qr.ready();
       Qr.draw( Dom.get( "two-factor-qr" ) , this.otpauthUri( started.secret ) );
       Dom.get( "two-factor-code" ).value = "";
       this.show( "setup" );

@@ -3775,12 +3775,13 @@ Every link the public website knows, with what its family changed there and the 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `links` | array of [`FamilyLink`](#familylink) | yes |  |  |
+| `look` | string | yes |  | How QR codes look on the website, as JSON, or empty. Not sealed. |
 
 ### POST /api/closet/links
 
 Give the website families' info
 
-Keeps cards and forgets links, all or nothing. Safe to send again.
+Keeps cards and forgets links, all or nothing. Safe to send again. look is for admins: from anyone else the request is 403.
 
 |  |  |
 |---|---|
@@ -3793,6 +3794,7 @@ Keeps cards and forgets links, all or nothing. Safe to send again.
 |---|---|---|---|---|
 | `cards` | array of [`FamilyCard`](#familycard) | no |  |  |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `look` | string | no |  | How QR codes look, as a JSON object. Only from an admin. |
 | `remove` | array of string | no |  | Links that no longer open anything. |
 
 **Reply 200**: Success

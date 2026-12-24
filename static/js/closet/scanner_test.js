@@ -47,7 +47,7 @@ const ClosetScannerTest = ClosetScreens.add( {
   // What the codes depend on.
   settings() {
     const { desk , values } = ClosetScreens;
-    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , ...[ "public_url" , "code_holds" , "fill_form" , "name_by_family" ].map( ( name ) => values[ "ticket." + name ] ) ] );
+    return JSON.stringify( [ desk.websiteKey ? desk.websiteKey.public : "" , ...[ "public_url" , "code_holds" , "fill_form" , "name_by_family" ].map( ( name ) => values[ "ticket." + name ] ) , ClosetLook.of( values ) ] );
   },
 
   clear() {
@@ -141,7 +141,8 @@ const ClosetScannerTest = ClosetScreens.add( {
   },
 
   async square( much , text , wide ) {
-    const across = ClosetPass.layout( text ).getModuleCount();
+    await ClosetPass.ready;
+    const across = ClosetPass.layout( text , undefined , true ).getModuleCount();
     const title = ClosetScreens.text( [ "number" , "link" ].includes( much ) ? "choice_ticket_code_holds_" + much : "scanner_info_" + much );
     const picture = Dom.el( "img" , { attrs: { alt: title , src: await ClosetPass.picture( text ) } } );
     await picture.decode();

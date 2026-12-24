@@ -12,7 +12,13 @@ const Home = {
       Phone.forget();
       this.paint();
     } );
+    await ClosetPass.use( Phone.look() );
     this.paint();
+    Phone.askLook().then( async ( look ) => {
+      if ( JSON.stringify( look ) === ClosetPass.using ) return;
+      await ClosetPass.use( look );
+      this.paint();
+    } );
     const found = await Phone.load();
     if ( Phone.get( "link" ) ) this.paint();
     if ( found === "gone" ) Phone.notice( "link_gone" );
@@ -97,7 +103,8 @@ const Home = {
     context.fillRect( 0 , 0 , canvas.width , canvas.height );
     const logo = await this.load( "/img/logo.png" );
     context.drawImage( logo , 200 , 30 , 500 , 500 * logo.height / logo.width );
-    context.drawImage( await this.load( await ClosetPass.picture( this.data , "#913C67" ) ) , 60 , 300 , 780 , 780 );
+    const code = ClosetPass.canvas( this.data , 780 );
+    context.drawImage( code , Math.round( ( canvas.width - code.width ) / 2 ) , 300 + Math.round( ( 780 - code.height ) / 2 ) );
     if ( this.pass ) {
       context.fillStyle = "#212529";
       context.font = "600 52px ui-monospace, Menlo, Consolas, monospace";

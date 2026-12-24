@@ -17,7 +17,7 @@ import (
 )
 
 // The links on tickets, from both ends: laptops over the API, and the website
-// over the socket, which answers its two calls and nothing else.
+// over the socket, which answers its own calls and nothing else.
 func TestFamilyLinks( t *testing.T ) {
 	fixture , _ := closetFixture( t )
 	viewer_account , _ := models.CreateUser( fixture.store , "Vera" , models.RoleViewer )
@@ -88,7 +88,20 @@ func TestFamilyLinks( t *testing.T ) {
 	send( t , user , "/api/closet/links" , card( func( each fiber.Map ) { each[ "answers" ] = 2 } ) )
 	if edit , version := row(); edit != "" || version != 2 { t.Errorf( "answered: %q %v" , edit , version ) }
 
-	for _ , each := range [][2]string{ { "GET" , "/links" } , { "GET" , "/links/" } , { "GET" , "/" } , { "GET" , "/api/health" } , { "GET" , "/api/closet/links" } , { "DELETE" , "/links/" + id } , { "PUT" , "/links/" + id } } {
+	admin := fixture.signIn( t , fixture.owner.ID )
+	// How the QR codes look: an admin's to say.
+	look := `{"center":"icon"}`
+	if status , reply := call( "GET" , "/look" , "" ); status != 200 || reply[ "look" ] != "" { t.Errorf( "no look yet: %d %v" , status , reply ) }
+	if status , _ := send( t , user , "/api/closet/links" , fiber.Map{ "look": look } ); status != 403 { t.Errorf( "a user set the look: %d" , status ) }
+	for name , bad := range map[string]string{ "not JSON": "hello" , "null": "null" , "a list": "[]" , "too large": `{"picture":"` + strings.Repeat( "a" , models.PassLookMaxBytes ) + `"}` } {
+		if status , _ := send( t , admin , "/api/closet/links" , fiber.Map{ "look": bad } ); status != 400 { t.Errorf( "a look that is %s: %d" , name , status ) }
+	}
+	if status , reply := send( t , admin , "/api/closet/links" , fiber.Map{ "look": look } ); status != 200 { t.Errorf( "a look: %d %v" , status , reply ) }
+	send( t , admin , "/api/closet/links" , card( nil ) )
+	if status , reply := call( "GET" , "/look" , "" ); status != 200 || reply[ "look" ] != look { t.Errorf( "the look: %d %v" , status , reply ) }
+	if _ , reply := viewer.do( t , http.MethodGet , "/api/closet/links" , nil ); reply[ "look" ] != look { t.Errorf( "the look for laptops: %v" , reply ) }
+
+	for _ , each := range [][2]string{ { "POST" , "/look" } , { "GET" , "/links" } , { "GET" , "/links/" } , { "GET" , "/" } , { "GET" , "/api/health" } , { "GET" , "/api/closet/links" } , { "DELETE" , "/links/" + id } , { "PUT" , "/links/" + id } } {
 		if status , _ := call( each[ 0 ] , each[ 1 ] , "" ); status != 404 && status != 405 { t.Errorf( "the socket answers %s %s: %d" , each[ 0 ] , each[ 1 ] , status ) }
 	}
 	send( t , user , "/api/closet/links" , fiber.Map{ "remove": []string{ id } } )

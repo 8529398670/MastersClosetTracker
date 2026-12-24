@@ -5,9 +5,11 @@
 //
 //	GET  /links/<id>   { card , edit }
 //	POST /links/<id>   { edit }
+//	GET  /look         { look }
 //
-// Both are sealed (models/family_link.go). There is no password: whoever has
-// the id has the link, and the website is the only one who can ask.
+// A link's are sealed (models/family_link.go). The look is that of the QR codes.
+// There is no password: whoever has the id has the link, and the website is the
+// only one who can ask.
 package website
 
 import (
@@ -67,6 +69,14 @@ func Handler( store *db.Store , tell func( string ) ) ( handler http.Handler ) {
 			return
 		}
 		answer( w , http.StatusOK , linkReply{ Card: link.Card , Edit: link.Edit } )
+	} )
+	mux.HandleFunc( "GET /look" , func( w http.ResponseWriter , r *http.Request ) {
+		look , err := models.PassLook( store )
+		if err != nil {
+			refuse( w , err )
+			return
+		}
+		answer( w , http.StatusOK , map[string]string{ "look": look } )
 	} )
 	mux.HandleFunc( "POST /links/{id}" , func( w http.ResponseWriter , r *http.Request ) {
 		id := r.PathValue( "id" )

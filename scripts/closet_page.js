@@ -9,6 +9,7 @@ const root = path.join( __dirname , ".." , "static" );
 
 // The scripts with nothing but rules in them, in the order they load.
 const RULES = [
+  [ "js/closet/look.js" , "ClosetLook" ],
   [ "js/closet/rules.js" , "ClosetDays" , "ClosetText" , "ClosetRules" , "ClosetSettings" ],
   [ "js/closet/search.js" , "ClosetIndex" ],
   [ "js/closet/export.js" , "ClosetExport" ],

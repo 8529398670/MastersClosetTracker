@@ -7,6 +7,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   init() {
     Dom.onPress( Dom.get( "closet-printer-test" ) , () => this.test() );
     Dom.onSubmit( Dom.get( "closet-settings-form" ) , ( event ) => this.save( event ) );
+    Dom.get( "closet-settings-fields" ).addEventListener( "input" , () => this.showLook() );
     Dom.onSubmit( Dom.get( "website-key-form" ) , ( event ) => this.saveKey( event ) );
     Dom.onSubmit( Dom.get( "google-sheet-form" ) , ( event ) => this.saveSheet( event ) );
     Dom.onPress( Dom.get( "google-sheet-remove" ) , () => this.removeSheet() );
@@ -27,6 +28,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
 
   clear() {
     this.inputs.clear();
+    this.lookAt = null;
     Dom.clear( Dom.get( "closet-settings-fields" ) );
   },
 
@@ -179,7 +181,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const at = this.inputs.get( error.path );
     const text = Dom.worded( error ).replace( "{low}" , error.low ).replace( "{high}" , error.high );
     if ( !at ) return App.showError( text );
-    Dom.fieldError( at.input , text );
+    Dom.fieldError( at.input.node || at.input , text );
     at.input.focus();
   },
 
@@ -202,6 +204,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
       if ( !sections.has( field.section ) ) sections.set( field.section , [] );
       sections.get( field.section ).push( this.field( field , values[ field.path ] , admin ) );
     } );
+    sections.get( "qr" ).push( this.lookPreview( admin ) );
     Dom.swap( Dom.get( "closet-settings-fields" ) , ...Array.from( sections , ( [ section , cells ] ) => Dom.el( "fieldset" , { class: "mb-4" , children: [
       Dom.el( "legend" , { class: "h5" , text: ClosetScreens.text( "section_" + section ) } ),
       ...( section === "code" ? [ Dom.el( "p" , { class: "alert" , attrs: { id: "closet-code-state" , role: "status" } } ) ] : [] ),
@@ -213,7 +216,7 @@ const ClosetSettingsScreen = ClosetScreens.add( {
   // Settings that belong to one choice of another show only with it.
   showParts() {
     ClosetSettings.fields.forEach( ( { path , when } ) => {
-      if ( when ) Dom.show( this.inputs.get( path ).input.parentElement , this.read( when[ 0 ] ) === when[ 1 ] );
+      if ( when ) Dom.show( this.inputs.get( path ).cell || this.inputs.get( path ).input.parentElement , this.read( when[ 0 ] ) === when[ 1 ] );
     } );
     this.paintCodeState();
   },
@@ -230,6 +233,52 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     Dom.text( at , ClosetScreens.text( missing || "code_state_" + holds ) );
     at.classList.toggle( "alert-warning" , missing !== "" );
     at.classList.toggle( "alert-info" , missing === "" );
+  },
+
+  // ---- how the QR codes look (look.js) --------------------------------------
+
+  // A code as the form has it now, saved or not: on a screen, and on a ticket.
+  // Its link opens nothing.
+  SAMPLE: "SAMPLESAMPLESAMPLESAMPLESA",
+  lookPreview( admin ) {
+    this.lookAt = Dom.el( "div" , { class: "closet-look" } );
+    this.printAt = Dom.el( "img" , { attrs: { alt: ClosetScreens.text( "look_ticket" ) } } );
+    const reset = ClosetScreens.button( ClosetScreens.text( "look_reset" ) , () => this.resetLook() , { class: "btn-sm" } );
+    Dom.show( reset , admin );
+    this.showLook();
+    const shown = ( name , at ) => Dom.el( "div" , { children: [ Dom.el( "div" , { class: "small text-body-secondary mb-1" , text: ClosetScreens.text( name ) } ) , at ] } );
+    return Dom.el( "div" , { class: "col-12" , children: [
+      Dom.el( "div" , { class: "form-label" , text: ClosetScreens.text( "look_preview" ) } ),
+      Dom.el( "div" , { class: "d-flex flex-wrap align-items-end gap-3" , children: [
+        shown( "look_screen" , this.lookAt ) , shown( "look_ticket" , Dom.el( "div" , { class: "closet-look closet-look-ticket" , children: [ this.printAt ] } ) ) , reset,
+      ] } ),
+      Dom.el( "div" , { class: "form-text" , text: ClosetScreens.text( "look_help" ) } ),
+    ] } );
+  },
+
+  async showLook() {
+    const at = this.lookAt , print = this.printAt;
+    if ( !at ) return;
+    const values = Object.fromEntries( Array.from( this.inputs.keys() ).filter( ( path ) => path.startsWith( "qr." ) ).map( ( path ) => [ path , this.read( path ) ] ) );
+    const asked = {};
+    at._asked = asked;
+    const look = await ClosetLook.load( ClosetLook.of( values ) );
+    if ( at._asked !== asked ) return;
+    const site = ClosetScreens.values[ "ticket.public_url" ] || "https://example.org";
+    ClosetPass.paint( at , ClosetPass.code( site , "" , 0 , { link: this.SAMPLE } ) , 200 , look );
+    const picture = await ClosetPass.picture( ClosetPass.code( site , "" , 12 , { link: this.SAMPLE } ) , look );
+    if ( at._asked === asked ) print.src = picture;
+  },
+
+  // Puts the default look in the form, to be saved. Their own picture stays.
+  resetLook() {
+    ClosetSettings.fields.filter( ( { path } ) => path.startsWith( "qr." ) && path !== "qr.picture" ).forEach( ( { path , def } ) => {
+      const { input , cards } = this.inputs.get( path );
+      if ( cards ) input.querySelector( 'input[value="' + def + '"]' ).checked = true;
+      else input.value = def;
+    } );
+    this.showParts();
+    this.showLook();
   },
 
   // A choice as cards: each with its name and, line by line, what it means.
@@ -249,6 +298,59 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     return Dom.el( "div" , { class: "col-12" , children: [ holder ] } );
   },
 
+  // A picture: what is chosen is made small enough for a QR code, and
+  // kept as the address of its own data. "" is none.
+  picture( { path , widest , check } , name , id , help , value , disabled ) {
+    const shown = Dom.el( "img" , { class: "closet-logo" , attrs: { alt: ClosetScreens.text( "shown_" + name ) } } );
+    const file = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: "file" , accept: "image/*" , "aria-describedby": id + "-help" } } );
+    const none = ClosetScreens.button( ClosetScreens.text( "remove_" + name ) , () => put( "" ) , { class: "btn-sm" } );
+    const at = { input: file , start: value , picture: true };
+    // What a file field answers is only its name.
+    const held = { value: value };
+    at.input = { get value() { return held.value; } , get disabled() { return file.disabled; } , node: file , focus: () => file.focus() };
+    const put = ( next ) => {
+      held.value = next;
+      if ( next ) shown.src = next;
+      Dom.show( shown , next !== "" );
+      Dom.show( none , next !== "" && !disabled );
+      if ( !next ) file.value = "";
+      this.showLook();
+    };
+    file.addEventListener( "change" , async () => {
+      if ( !file.files.length ) return;
+      try {
+        put( await this.small( file.files[ 0 ] , widest , check ) );
+      } catch ( error ) {
+        file.value = "";
+        Dom.fieldError( file , I18n.get( "errors.closet_setting_picture" ) );
+      }
+    } );
+    file.disabled = disabled;
+    put( value );
+    this.inputs.set( path , at );
+    at.cell = Dom.el( "div" , { class: "col-12" , children: [
+      Dom.el( "label" , { class: "form-label" , text: ClosetScreens.text( "setting_" + name ) , attrs: { for: id } } ),
+      Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-3" , children: [ shown , file , none ] } ),
+      Dom.el( "div" , { class: "form-text" , text: help , attrs: { id: id + "-help" } } ),
+    ] } );
+    return at.cell;
+  },
+
+  // A PNG no wider or higher than widest, smaller still until it passes check.
+  async small( file , widest , check ) {
+    const picture = await createImageBitmap( file );
+    for ( let most = widest; most >= 100; most = Math.round( most * 0.75 ) ) {
+      const scale = Math.min( 1 , most / Math.max( picture.width , picture.height ) );
+      const canvas = Dom.el( "canvas" );
+      canvas.width = Math.max( 1 , Math.round( picture.width * scale ) );
+      canvas.height = Math.max( 1 , Math.round( picture.height * scale ) );
+      canvas.getContext( "2d" ).drawImage( picture , 0 , 0 , canvas.width , canvas.height );
+      const address = canvas.toDataURL( "image/png" );
+      if ( check( address ) ) return address;
+    }
+    throw ClosetRules.fail( "closet_setting_picture" );
+  },
+
   field( field , value , admin ) {
     const { path , kind , laptop , low , high , choices } = field;
     const name = path.replaceAll( "." , "_" );
@@ -256,11 +358,13 @@ const ClosetSettingsScreen = ClosetScreens.add( {
     const help = ClosetScreens.text( "help_" + name );
     const printer = path === "printer.printer_name";
     const disabled = App.currentUser.role === "viewer" || ( !admin && !laptop );
+    if ( kind === "picture" ) return this.picture( field , name , id , help , value , disabled );
     if ( field.cards ) return this.cards( field , name , id , help , value , disabled );
     let input;
     if ( kind === "choice" ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: choices.map( ( each ) => Dom.el( "option" , { text: ClosetScreens.text( "choice_" + name + "_" + each ) , attrs: { value: each } } ) ) } );
     // Filled in by findPrinters, from what the print helper sees.
     else if ( printer ) input = Dom.el( "select" , { class: "form-select" , attrs: { id: id } , children: [ this.printerOption( "" , null ) , ...( value ? [ this.printerOption( value , null ) ] : [] ) ] } );
+    else if ( kind === "color" ) input = Dom.el( "input" , { class: "form-control form-control-color" , attrs: { id: id , type: "color" } } );
     else input = Dom.el( "input" , { class: "form-control" , attrs: { id: id , type: kind === "text" ? "text" : "number" , autocomplete: "off" } } );
     input.value = value;
     if ( kind === "int" || kind === "float" ) Object.assign( input , { min: low , max: high , step: kind === "int" ? 1 : "any" } );

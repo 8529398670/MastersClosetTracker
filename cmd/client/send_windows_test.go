@@ -3,6 +3,8 @@ package main
 import (
 	bytes "bytes"
 	binary "encoding/binary"
+	image "image"
+	png "image/png"
 	os "os"
 	filepath "path/filepath"
 	testing "testing"
@@ -18,7 +20,9 @@ func TestSpool( t *testing.T ) {
 	if _ , ok := pinnedIn( list , printer ); ok == false { t.Skip( "this computer does not have " + printer ) }
 	path := filepath.Join( t.TempDir() , "ticket.pdf" )
 	if keep := os.Getenv( "CLOSET_TICKET" ); keep != "" { path = keep }
-	each := ticket.Ticket{ Family: "Family Size ( 2 )" , Total: "Total ( 12 )" , Each: "Per Person :" , Items: []ticket.Item{ { Text: "( 6 ) Clothing Items" } } , Name: "Testina Sample" , Barcode: "abC-9" , Pass: "https://example.org/#abC-9" }
+	var pass bytes.Buffer
+	png.Encode( &pass , image.NewGray( image.Rect( 0 , 0 , 100 , 100 ) ) )
+	each := ticket.Ticket{ Family: "Family Size ( 2 )" , Total: "Total ( 12 )" , Each: "Per Person :" , Items: []ticket.Item{ { Text: "( 6 ) Clothing Items" } } , Name: "Testina Sample" , Barcode: "abC-9" , Pass: pass.Bytes() }
 	on , err := spool( printer , path , 4 , 6 , []ticket.Ticket{ each , each } )
 	if err != nil { t.Fatal( err ) }
 	content , err := os.ReadFile( path )

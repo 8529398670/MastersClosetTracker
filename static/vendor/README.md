@@ -35,8 +35,7 @@ Commit what lands here. It is part of the app, not a build artifact.
 |---|---|
 | `bootstrap.min.css`, `bootstrap.bundle.min.js` | Bootstrap 5.3.8 (the bundle includes Popper) |
 | `bootstrap-icons.min.css`, `fonts/bootstrap-icons.woff2`, `fonts/bootstrap-icons.woff` | Bootstrap Icons 1.13.1 |
-| `qrcode.js` | qrcode-generator 1.4.4 (MIT), for the two-factor setup screen |
-| `qr-code-styling.min.js` | qr-code-styling 1.9.2 (MIT), for the phone pass QR code |
+| `qrcode.js` | qrcode-generator 1.4.4 (MIT), for every QR code |
 | `marked/marked.min.js` | marked 15.0.12 (MIT): Markdown to HTML for the /docs pages |
 | `dompurify/purify.min.js` | DOMPurify 3.2.6: sanitises that HTML before it touches the page |
 | `sodium.js` | libsodium.js 0.8.4 (ISC), sumo, unchanged from `dist/browsers-sumo/sodium.js` of its 0.8.4 release. It runs as WebAssembly, which the CSP allows with `'wasm-unsafe-eval'` |

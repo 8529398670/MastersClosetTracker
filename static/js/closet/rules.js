@@ -626,6 +626,14 @@ const ClosetSettings = {
     // Whether families can choose the name on their tickets themselves. Staff
     // always can, on the Users screen.
     { path: "ticket.name_by_family" , section: "code" , kind: "choice" , cards: true , def: "off" , choices: [ "off" , "on" ] },
+    // How QR codes look (look.js), which a preview shows.
+    { path: "qr.center" , section: "qr" , kind: "choice" , cards: true , def: ClosetLook.DEFAULT.center , choices: ClosetLook.CENTERS },
+    { path: "qr.picture" , when: [ "qr.center" , "picture" ] , section: "qr" , kind: "picture" , widest: 240 , def: ClosetLook.DEFAULT.picture , problem: "closet_setting_picture" , check: ( text ) => ClosetLook.validPicture( text ) },
+    { path: "qr.dots" , section: "qr" , kind: "choice" , def: ClosetLook.DEFAULT.dots , choices: ClosetLook.DOTS },
+    { path: "qr.color" , section: "qr" , kind: "color" , def: ClosetLook.DEFAULT.color , problem: "closet_setting_color" , check: ( text ) => ClosetLook.validColor( text ) },
+    { path: "qr.corners" , section: "qr" , kind: "choice" , def: ClosetLook.DEFAULT.corners , choices: ClosetLook.CORNERS },
+    { path: "qr.corner_color" , section: "qr" , kind: "color" , def: ClosetLook.DEFAULT.corner_color , problem: "closet_setting_color" , check: ( text ) => ClosetLook.validColor( text ) },
+    { path: "qr.corner_dots" , section: "qr" , kind: "choice" , def: ClosetLook.DEFAULT.corner_dots , choices: ClosetLook.CORNER_DOTS },
     { path: "printer.printer_name" , section: "laptop" , kind: "text" , laptop: true , def: "" },
     { path: "printer.speed" , section: "laptop" , kind: "int" , laptop: true , def: 2 , low: 1 , high: 20 },
     { path: "printer.page_width" , section: "laptop" , kind: "float" , laptop: true , def: 4 , low: 1 , high: 20 },

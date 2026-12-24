@@ -1,9 +1,9 @@
 package ticket
 
 import (
-	strings "strings"
 	bytes "bytes"
 	image "image"
+	png "image/png"
 	slices "slices"
 	testing "testing"
 )
@@ -31,7 +31,7 @@ func TestBarcode( t *testing.T ) {
 }
 
 func TestPDF( t *testing.T ) {
-	each := Ticket{ Family: "Family Size ( 2 )" , Total: "Total ( 12 )" , Each: "Per Person :" , Items: []Item{ { Text: "( 6 ) Clothing Items" } } , Name: "Testina Sample" , Barcode: "abC-9" , Pass: "https://example.org/#abC-9" }
+	each := Ticket{ Family: "Family Size ( 2 )" , Total: "Total ( 12 )" , Each: "Per Person :" , Items: []Item{ { Text: "( 6 ) Clothing Items" } } , Name: "Testina Sample" , Barcode: "abC-9" , Pass: pass( 100 , 100 ) }
 	guest := each
 	guest.Guest = "Guest ( 1 )"
 	content , err := PDF( 4 , 6 , 4 , 6 , []Ticket{ each , guest , {} } )
@@ -40,7 +40,7 @@ func TestPDF( t *testing.T ) {
 
 // Every module of a barcode is as wide as the next, and nothing is grey.
 func TestDots( t *testing.T ) {
-	each := Ticket{ Family: "Family Size ( 2 )" , Name: "Testina Sample" , Barcode: "abC-9" , Pass: "https://example.org/#abC-9" }
+	each := Ticket{ Family: "Family Size ( 2 )" , Name: "Testina Sample" , Barcode: "abC-9" , Pass: pass( 100 , 100 ) }
 	widths , _ := barcodeWidths( each.Barcode )
 	for _ , dots := range []float64{ 203 , 300 , 600 } {
 		pages := 0
@@ -66,17 +66,23 @@ func TestDots( t *testing.T ) {
 	}
 }
 
-// The cross would cover the middle mark of a version 7 code.
-func TestPassCode( t *testing.T ) {
-	seen := map[int]bool{}
-	for size := 20; size < 400; size++ {
-		data := strings.Repeat( "A" , size )
-		code , err := passCode( data , passLevel( data ) )
-		if err != nil { t.Fatal( err ) }
-		seen[ code.VersionNumber ] = true
+// pass is a QR code's stand-in: wide by high dots, black.
+func pass( wide int , high int ) ( content []byte ) {
+	var out bytes.Buffer
+	png.Encode( &out , image.NewGray( image.Rect( 0 , 0 , wide , high ) ) )
+	content = out.Bytes()
+	return
+}
+
+func TestPass( t *testing.T ) {
+	for name , content := range map[string][]byte{ "text": []byte( "https://example.org/#abC-9" ) , "not square": pass( 100 , 50 ) , "too large": pass( passMost + 1 , passMost + 1 ) } {
+		if _ , err := PDF( 4 , 6 , 4 , 6 , []Ticket{ { Pass: content } } ); err == nil { t.Errorf( "%s was taken" , name ) }
 	}
-	// A ticket's link has as many squares as in the browser (check_phone_code.js).
-	link := "HTTPS://EXAMPLE.ORG/#.ABCDEFGHIJKLMNOPQRSTUVWXYZ-12"
-	if code , err := passCode( link , passLevel( link ) ); err != nil || code.VersionNumber != 4 { t.Errorf( "a link: %v" , err ) }
-	if seen[ 7 ] || seen[ 6 ] == false || seen[ 8 ] == false { t.Errorf( "versions %v" , seen ) }
+	// It is where the page's own print window has it (print_page.js).
+	Dots( 4 , 6 , 203 , 203 , []Ticket{ { Barcode: "abC-9" , Pass: pass( 100 , 100 ) } } , func( page *image.Gray ) ( err error ) {
+		for _ , place := range [][3]float64{ { 0.35 , 4.65 , 0 } , { 1.45 , 5.75 , 0 } , { 0.25 , 5 , 0xff } , { 1.55 , 5 , 0xff } , { 1 , 5.85 , 0xff } } {
+			if dot := page.GrayAt( int( place[ 0 ] * 203 ) , int( place[ 1 ] * 203 ) ).Y; dot != uint8( place[ 2 ] ) { t.Errorf( "%v: %d" , place , dot ) }
+		}
+		return
+	} )
 }

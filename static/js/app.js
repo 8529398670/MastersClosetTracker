@@ -118,8 +118,6 @@ const App = {
   // the closet's own screens work without it, and the rest are left out.
   async renderOffline( me ) {
     Dom.all( ".view" ).forEach( ( view ) => Dom.show( view , false ) );
-    Dom.show( Dom.get( "offline-banner" ) , true );
-    Dom.get( "offline-reload" ).addEventListener( "click" , () => window.location.reload() );
     Dom.show( Dom.get( "app-nav" ) , true );
     this.showViewOnly( me );
     this.labelAccount();
@@ -133,12 +131,13 @@ const App = {
     Nav.init();
   },
 
-  // The closet reached the server after renderOffline.
+  // The closet reached the server after renderOffline. The screens left out then
+  // come once the closet is locked (Closet.lockUp): loading the page again sooner
+  // would ask for the PIN in the middle of something.
   cameBack( me ) {
     this.currentUser = me;
     this.showViewOnly( me );
-    Dom.text( Dom.get( "offline-text" ) , I18n.get( "offline.back" ) );
-    Dom.show( Dom.get( "offline-reload" ) , true );
+    Fresh.partial = true;
   },
 
   renderSignedOut() {

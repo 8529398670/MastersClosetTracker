@@ -106,11 +106,16 @@ const ClosetPrinter = {
 
   // ---- printing -------------------------------------------------------------
 
+  // tickets as the helper takes them: each QR code drawn, as a PNG in base64.
+  drawn( tickets ) {
+    return Promise.all( tickets.map( async ( ticket ) => ( { ...ticket , pass: ticket.pass ? ( await ClosetPass.picture( ticket.pass ) ).split( "," )[ 1 ] : "" } ) ) );
+  },
+
   // Answers "printer" or "browser", whichever it went to. values: the settings.
   async print( tickets , values ) {
     const size = { width: values[ "printer.page_width" ] , height: values[ "printer.page_height" ] };
     const printer = values[ "printer.printer_name" ];
-    if ( printer && await this.ask( "/print" , { printer: printer , speed: values[ "printer.speed" ] , ...size , tickets: tickets } ) ) return "printer";
+    if ( printer && await this.ask( "/print" , { printer: printer , speed: values[ "printer.speed" ] , ...size , tickets: await this.drawn( tickets ) } ) ) return "printer";
     await ClosetPrintPage.open( tickets , size );
     return "browser";
   },
@@ -165,7 +170,7 @@ const ClosetPrinter = {
     if ( !this.can( id ) ) return null;
     try {
       const tickets = await this.current( desk.index.visit( id ) );
-      const made = await this.ask( "/pdf" , { speed: values[ "printer.speed" ] , width: values[ "printer.page_width" ] , height: values[ "printer.page_height" ] , tickets: tickets } );
+      const made = await this.ask( "/pdf" , { speed: values[ "printer.speed" ] , width: values[ "printer.page_width" ] , height: values[ "printer.page_height" ] , tickets: await this.drawn( tickets ) } );
       return made && Dom.el( "a" , { class: "btn btn-outline-secondary" + ( options.class ? " " + options.class : "" ) , attrs: { href: this.HELPER + made.path , target: "_blank" , rel: "noopener noreferrer" } , children: [
         Dom.el( "i" , { class: "bi bi-file-earmark-pdf" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: ClosetScreens.text( "view_pdf" ) } ),
       ] } );
