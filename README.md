@@ -45,7 +45,7 @@ The manuals of the scanners used so far are in [misc/scanner-manuals](misc/scann
 
 ## Development
 
-`scripts/run.sh` builds and runs the app from a checkout, without Docker. `go test ./...` runs the tests, and `node scripts/check_phone_code.js` checks the QR codes between phones and the desk.
+`scripts/run.sh` builds and runs the app from a checkout, without Docker. `scripts/install.sh`, or `scripts\install.bat` on Windows, also has it start with the computer: see [Without Docker](INSTALL.md#without-docker). `go test ./...` runs the tests, and `node scripts/check_phone_code.js` checks the QR codes between phones and the desk.
 
 This repository is public. Never commit family data, keys, configs or logs.
 

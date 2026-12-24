@@ -1,6 +1,6 @@
 # Setup
 
-Masters Closet is always installed with Docker: the app and the public website each run in a container on the server.
+Install Masters Closet with Docker: the app and the public website each run in a container on the server. To try the app on one computer, see [Without Docker](#without-docker).
 
 Steps 1 to 4 give a working closet. Steps 5 and 6 add the public website and the family info in tickets' QR codes.
 
@@ -134,3 +134,18 @@ The app makes a backup every day in its data folder and keeps seven. That does n
 3. As the owner, add the access key on the **Jobs** screen.
 
 Keep that access key and the closet key away from the server. Rebuilding needs both. [PLAN.md](PLAN.md#backups) has the recovery steps.
+
+## Without Docker
+
+For trying the app on one computer, or an internal one. It has none of the container's isolation, no public website, and does not offer the print helper's downloads. Use Docker for the real closet.
+
+You need [Go](https://go.dev/dl/) and the code. In the project folder, as your normal account:
+
+| System | Command |
+|---|---|
+| Linux with systemd, macOS | `scripts/install.sh` |
+| Windows | `scripts\install.bat` |
+
+It builds the app, starts it, and has it start with the computer, before anyone signs in. It asks for an administrator once, to register with the system, and prints the owner's sign-in link the first time. A Mac with FileVault starts it once the disk is unlocked.
+
+Run the same command again after getting new code or moving the folder. To remove it, add `uninstall`: the config, key and database stay.
